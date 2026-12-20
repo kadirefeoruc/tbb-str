@@ -1,7 +1,7 @@
-import {teams} from './fen.js?v=fen24';
+import {teams} from './fen.js?v=role30';
 
 // Eğitim senaryosu. Kullanıcı hesaplarından ve gerçek iletişim bilgilerinden bağımsızdır.
-// Her satırda önce şef, ardından amirlik ve büroların görev sırasına göre personel bulunur.
+// Her satırda önce şef, ardından sorumluluk ve büroların görev sırasına göre personel bulunur.
 const roster=[
  [
   ['Deniz Akalın','İnşaat mühendisi','Etüt raporuyla projenin aynı sınır ve kotları kullandığını doğrular. Onaylı çizimlerin son sürümünü uygulama ekibine iletir.','Proje kontrol listesi ve revizyon çizelgesi'],

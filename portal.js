@@ -1,17 +1,17 @@
 import {pageModel,identity,editCopy,isPageText} from './page-copy.js?v=copy29';
-import {staffFor} from './fen-staff.js?v=staff28';
+import {staffFor} from './fen-staff.js?v=role30';
 import {attainment,unitAttainment} from './budget-progress.js?v=budget27';
 import {standards} from './standards.js?v=rev26';
-import {publicGuide} from './public-guide.js?v=rev26';
+import {publicGuide} from './public-guide.js?v=role30';
 import {breakdown} from './expenses.js?v=cost25';
 import {lanes} from './lanes.js?v=fen24';
-import {managerDuty,structure,articles as fenArticles,sequence} from './fen.js?v=fen24';
+import {managerDuty,structure,articles as fenArticles,sequence} from './fen.js?v=role30';
 import {contact,contactCard,civicNav,publicPage,editorial} from './civic.js?v=copy29';
 import {components,assignmentText,tasks} from './workshop.js';
 import {conditions as rules} from './conditions.js';
-import {directory,deputies,allocation} from './directorates.js?v=fen24';
+import {directory,deputies,allocation} from './directorates.js?v=role30';
 import {goals as baseGoals,objectives as baseObjectives} from './plan-data.js';
-import {examples,latest,measure,categories} from './flow-model.js?v=fen24';
+import {examples,latest,measure,categories} from './flow-model.js?v=role30';
 import {draw} from './flow-drawing.js?v=diamond1';
 
 function el(parent,tag,text='',cls=''){
@@ -556,7 +556,7 @@ export function createPortal(request){
    el(head,'span',p.mail);
    const duty=box(detail,'jobDescription');
    el(duty,'strong','Görev tanımı');
-   el(duty,'small',p.ref+' · Revizyon No. 01 · 21.12.2026','recordStamp');
+   el(duty,'small',p.ref+' · Revizyon No. '+(p.unit.endsWith(' Sorumluluğu')?'02':'01')+' · 21.12.2026','recordStamp');
    el(duty,'p',p.task);
    for(const [k,v] of [['Kontrol sorumluluğu',p.control],['Hazırladığı kayıtlar',p.record],['Bağlı olduğu yönetici',p.supervisor]]){
     el(duty,'b',k);el(duty,'p',v);
@@ -597,7 +597,7 @@ export function createPortal(request){
    documentRef(card,d,'OŞ');
    el(card,'h3',d.name+' Müdürü','fenBoss');
    const branches=d.id===0?structure(d):d.teams.split('/').map(t=>[t.trim(),'',[]]);
-   el(card,'p',d.id===0?'Şeflik başlığından ekip listesine, amirlik veya bürodan görev tanımına ulaşabilirsiniz. İsimler ve iletişim bilgileri kurgudur.':'Personel bilgileri için şeflik başlığını seçin.','muted');
+   el(card,'p',d.id===0?'Şeflik başlığından ekip listesine, alt birim adından görev tanımına ulaşabilirsiniz. İsimler ve iletişim bilgileri kurgudur.':'Personel bilgileri için şeflik başlığını seçin.','muted');
    const tree=box(card,'fenTree');
    tree.style.gridTemplateColumns='repeat('+Math.min(4,branches.length)+',minmax(0,1fr))';
    for(const [team,,roles] of branches){
@@ -639,7 +639,7 @@ export function createPortal(request){
   if(tab==='Yönetmelik'){
    const card=box(root);el(card,'h2','Görev ve çalışma yönetmeliği taslağı');documentRef(card,d,'YÖN');
    if(d.id===0){
-    el(card,'p','TBB STR eğitim taslağı · Şeflik, amirlik ve kontrol düzeni atölye için uyarlanmıştır.');
+    el(card,'p','TBB STR eğitim taslağı · Şeflikler, birim sorumlulukları ve kontrol düzeni atölye için uyarlanmıştır.');
    }
    const articles=d.id===0?fenArticles(d):[['Amaç ve kapsam',d.mission],['Dayanak','5393 sayılı Belediye Kanunu ve 5018 sayılı Kamu Mali Yönetimi ve Kontrol Kanunu.'],['Teşkilat',d.teams.split('/').join(' ve ')+' servisleri müdüre bağlıdır.'],['Görevler',d.role+' · '+d.duty],['İşleyiş','İş emirleri sorumlu personele iletilir. Şef sonucu dayanak belgeleriyle inceler. Müdür aylık performans ve harcama sonuçlarını değerlendirir.'],['Yürürlük ve yürütme','Yetkili organ kararı ve ilan sonrasında yürürlüğe girer. Hükümleri Belediye Başkanı yürütür.']];
    for(const [i,[name,text]] of articles.entries()){el(card,'h3','Madde '+(i+1)+' · '+name);el(card,'p',text)}
@@ -685,7 +685,7 @@ export function createPortal(request){
   return 'Revizyon No. '+String(1+Number(r.revision||0)).padStart(2,'0')+' · Son güncelleme '+date(r.recorded_at||'2026-12-20')+(r.approved===false?' · Taslak':'');
  }
  function documentRef(card,d,type){
-  const info=type==='OŞ'?{...d,revision:(d.revision||0)+(d.id===0?1:0),recorded_at:Math.max(Date.parse(d.recorded_at||'2026-12-21'),Date.parse('2026-12-21'))}:d;
+  const info=type==='OŞ'||(d.id===0&&['GT','YÖN'].includes(type))?{...d,revision:(d.revision||0)+(d.id===0?(type==='OŞ'?2:1):0),recorded_at:Math.max(Date.parse(d.recorded_at||'2026-12-21'),Date.parse('2026-12-21'))}:d;
   el(card,'small',(type==='MD'?d.ref:type+'-'+d.ref)+' · '+revisionInfo(info),'recordStamp');
 
  }

@@ -1,4 +1,4 @@
-import {enrich} from './fen.js?v=fen24';
+import {enrich} from './fen.js?v=role30';
 import {outcomes} from './outcomes.js';
 import {services} from './services.js';
 export const categories=['Stratejik','Temel','Destek','Finansal','Operasyonel'];

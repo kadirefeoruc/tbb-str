@@ -61,7 +61,7 @@ export function publicGuide(get,go){
    text=name+' · 2026\n'+(row?row.title+' · '+lira(row.cents/100)+(row.share===null?'':' (%'+row.share+')')+'\n':'')+'Ocak–Kasım harcaması '+lira(d.spent)+'\nYıllık ödenek '+lira(d.budget);
   }else if(/iletisim|telefon|posta|mail|ulas/.test(q))text=name+'\n'+c.mail+'\n'+c.phone+' · '+c.phone2;
   else if(/yonetmelik/.test(q)){tab='Yönetmelik';text=name+' yönetmelik taslağına ulaşabilirsiniz.'}
-  else if(/organizasyon|seflik|amirlik/.test(q)){tab=d.id===0?'Alt organizasyon':'Görevler';text=name+' şeflikleri\n'+d.teams}
+  else if(/organizasyon|seflik|sorumluluk|birim sorumlusu|amirlik/.test(q)){tab=d.id===0?'Alt organizasyon':'Görevler';text=name+' şeflikleri\n'+d.teams}
   else if(/gorev|ne yap|sorumlu/.test(q)){tab='Görevler';text=d.mission}
   else if(/muduru|kim|ozgecmis/.test(q))text=d.name+' Müdürü · '+c.director+' (kurgu)';
   else text='Bu soruya doğrudan bir yanıt bulamadım. Müdürlüğün bilgi sayfasını inceleyebilirsiniz.';
