@@ -390,7 +390,7 @@ export function createPortal(request){
   session=token;manager=member?.role==='manager';
   unitId=null;editing=dirty=false;view='home';track='';period='model';
   records=examples();history=[];people=directory;results=[];
-  const current={name:unitName,refresh(rows){if(current===bridge){records=rows;if(ready&&!editing&&view!=='monthly'&&!special.includes(view))render()}}};
+  const current={context:()=>({people,records,view,unitId,track,flow:view==="flows"?current.flow:null}),name:unitName,refresh(rows){if(current===bridge){records=rows;if(ready&&!editing&&view!=='monthly'&&!special.includes(view))render()}}};
   bridge=current;load(current);return current;
  }
  document.querySelector('#home').onclick=()=>go('home');

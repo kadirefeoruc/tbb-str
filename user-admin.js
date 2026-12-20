@@ -35,7 +35,7 @@ export function mountUserAdmin(request, token) {
     <p role="status" data-admin-status></p>
     <button type="button" data-reload>Listeyi yenile</button>
     <div class="plan-table"><table>
-      <thead><tr><th>Kullanıcı adı</th><th>Rol</th><th>Durum</th><th>İşlemler</th></tr></thead>
+      <thead><tr><th>Kullanıcı adı</th><th>Rol</th><th>Durum</th><th>TBBStr · kullanılan / toplam kota</th><th>İşlemler</th></tr></thead>
       <tbody></tbody>
     </table></div>
     <dialog data-reset>
@@ -70,6 +70,9 @@ export function mountUserAdmin(request, token) {
     try {
       const { users } = await call({ action: "list" });
       if (current !== revision) return;
+      const quota=body=>request("/rest/v1/rpc/str_ai",{method:"POST",token,body});
+      const limits=await quota({op:"list"}).catch(()=>null);
+      if(current!==revision)return;
       table.replaceChildren();
       for (const user of users) {
         const row = table.insertRow();
@@ -77,6 +80,25 @@ export function mountUserAdmin(request, token) {
         const roleCell = row.insertCell();
         const state = row.insertCell();
         state.textContent = user.active ? (user.pending ? "İlk parola değişikliği bekliyor" : "Aktif") : "Pasif";
+        const cell=row.insertCell();
+        if(!limits)cell.textContent="Kota alınamadı";
+        else{
+          const {used,cap}=limits[user.id]||{used:0,cap:0};
+          const input=document.createElement("input");
+          Object.assign(input,{type:"number",min:"0",max:"10000",step:"1",required:true,value:String(cap)});
+          input.setAttribute("aria-label",user.username+" toplam sorgu kotası");
+          input.style.width="6em";
+          const save=button("Kotayı kaydet",async()=>{
+            if(!input.reportValidity())return;
+            save.disabled=input.disabled=true;
+            try{
+              await quota({op:"set",target:user.id,amount:input.valueAsNumber});
+              if(current===revision){status.textContent=user.username+" için toplam kota kaydedildi.";await load()}
+            }catch{status.textContent="Kota kaydedilemedi."}
+            finally{save.disabled=input.disabled=false}
+          });
+          cell.append(used+" / ",input,save);
+        }
         const actions = row.insertCell();
         if (user.self) {
           roleCell.textContent = roleNames[user.role];

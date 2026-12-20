@@ -52,7 +52,7 @@ export async function openFlows(member,request,token,bridge={}){
    if(record)edit(structuredClone(record));
   };
   root.replaceChildren();el(root,'h2','Süreç haritası');
-  const all=latest(versions);
+  bridge.flow=null;const all=latest(versions);
   bridge.refresh?.(all);
   const search=el(root,'input');search.type='search';search.placeholder='Süreç adı veya referans numarası ara';search.setAttribute('aria-label','Süreç ara');
   el(root,'p',all.length+' süreç · '+targets.length+' hedef · '+units.length+' müdürlük');
@@ -83,6 +83,7 @@ export async function openFlows(member,request,token,bridge={}){
   search.oninput=list;list();
  }
  function edit(record,archive=false){
+  bridge.flow=record.process_id;
   const {data:p,revision,process_id}=record,write=manager&&!archive;
   root.replaceChildren();
   root.oninput=e=>{if(write&&e.target.getAttribute('aria-label')!=='Adım seç')bridge.dirty=true};

@@ -55,6 +55,7 @@ dismiss.onclick=()=>access.close();
 access.oncancel=e=>{if(session)e.preventDefault()};
 function clearSession(message) {
   const wasActive=!workspaces.hidden;
+  document.querySelector("#tbb-assist")?.remove();
   session = undefined;
   signin.hidden=dismiss.hidden=false;
   if(wasActive){access.close();portal.start()}
@@ -135,6 +136,7 @@ login.addEventListener("submit", async (event) => {
     openStrategicPlan(membership, request, session);
     if (membership.role === "manager") mountUserAdmin(request, session.access_token);
     portal.home();
+    mountAssistant(bridge,session.access_token);
   } catch {
     clearSession("TBB STR Belediyesi erişimi alınamadı. Bağlantıyı ve proje kurulumunu kontrol edin.");
   }
@@ -193,3 +195,75 @@ async function configure() {
 }
 
 configure();
+
+import {conditions as aiRules} from './conditions.js';
+import {goals as aiGoals} from './plan-data.js';
+function mountAssistant(bridge,token){
+ const root=document.createElement('div');
+ root.id='tbb-assist';
+ root.innerHTML=`<button type="button" aria-haspopup="dialog" aria-label="TBBStr asistanı">✦ TBBStr</button>
+ <dialog aria-label="TBBStr eğitim asistanı"><header><strong>✦ TBBStr</strong><button type="button" aria-label="Kapat">×</button></header>
+ <form><b></b><small>Öneriler eğitim amaçlıdır. Seçili bilgiler OpenAI’a gönderilir. Kişisel veya gizli bilgi yazmayın.</small>
+ <fieldset><label>Müdürlük<select name="unit" required></select></label>
+ <label>Stratejik hedef<select name="goal"></select></label>
+ <label>Süreç<select name="flow"></select></label>
+ <label>Genel şart<select name="code" required></select></label>
+ <small data-rule></small>
+ <label>Risk (varsa)<textarea name="risk" rows="2" maxlength="500"></textarea></label>
+ <label>Mevcut durum ve kanıt<textarea required name="finding" rows="3" maxlength="1300" placeholder="Hangi uygulama var, hangi kayıt eksik?"></textarea></label>
+ <button type="submit">Eylem öner · 1 sorgu</button></fieldset>
+ <output aria-live="polite"></output></form></dialog>`;
+ document.body.append(root);
+ const dialog=root.querySelector('dialog'),form=root.querySelector('form'),fields=form.querySelector('fieldset'),out=form.querySelector('output'),quota=form.querySelector('b');
+ const {unit,goal,flow,code,risk,finding}=form.elements;
+ const options=(el,rows,title,selected='')=>{
+  el.replaceChildren(new Option(title,''));
+  for(const [id,label] of rows)el.add(new Option(label,id));
+  el.value=String(selected??'');if(el.selectedIndex<0)el.value='';
+ };
+ options(code,Object.keys(aiRules).map(k=>[k,k]),'Şart seçin');
+ code.onchange=()=>form.querySelector('[data-rule]').textContent=aiRules[code.value]||'';
+ let ctx,busy=false,epoch=0;
+ function updateFlows(preferred){
+  const d=ctx.people[unit.value];
+  options(flow,ctx.records.filter(({data:p})=>(!d||p.units.includes(d.key))&&(!goal.value||p.targets.includes(goal.value))).map(r=>[r.process_id,r.data.ref+' · '+r.data.name]),'İsteğe bağlı',preferred);
+ }
+ unit.onchange=goal.onchange=()=>updateFlows(flow.value);
+ const limit=q=>{
+  const left=Math.max(0,q.cap-q.used);
+  quota.textContent=left+' / '+q.cap+' sorgu kaldı';
+  fields.disabled=!left;
+  if(!left)quota.textContent+=' · Yöneticinizle temasa geçin, sorgu kotanız doldu.';
+ };
+ const fetchLimit=async()=>{
+  const stamp=++epoch;fields.disabled=true;quota.textContent='Kota kontrol ediliyor…';
+  try{const q=await request('/rest/v1/rpc/str_ai',{method:'POST',token,body:{op:'mine'}});if(stamp===epoch)limit(q)}
+  catch{if(stamp===epoch)quota.textContent='Kota alınamadı. Oturumu ve bağlantıyı kontrol edin.'}
+ };
+ root.querySelector('button').onclick=()=>{
+  dialog.showModal();
+  if(busy)return;
+  const next=bridge.context();
+  if(!ctx||['unitId','view','flow','track'].some(k=>ctx[k]!==next[k])){
+   form.reset();out.textContent='';code.value='';code.onchange();
+  }
+  ctx=next;
+  const p=ctx.records.find(r=>r.process_id===ctx.flow)?.data;
+  options(unit,ctx.people.map(d=>[d.id,d.name]),'Birim seçin',ctx.unitId??ctx.people.find(d=>d.key===p?.owner)?.id??unit.value);
+  options(goal,aiGoals.map(g=>[g.code,g.code+' · '+g.title]),'İsteğe bağlı',ctx.track||goal.value);
+  updateFlows(ctx.flow||flow.value);fetchLimit();
+ };
+ dialog.querySelector('button').onclick=()=>dialog.close();
+ form.oninput=()=>{out.textContent=''};
+ form.onsubmit=async e=>{
+  e.preventDefault();if(busy||fields.disabled||!finding.value.trim())return;
+  const d=ctx.people[unit.value],p=ctx.records.find(r=>r.process_id===flow.value)?.data,g=aiGoals.find(x=>x.code===goal.value);
+  const body={module:ctx.view,unit:d.name,duty:[d.ref,d.mission,d.teams,d.role,d.duty,d.sensitive],goal:g&&[g.code,g.title,g.kpi],flow:p&&[p.ref,p.name,p.nodes.filter(n=>n.unit===d.key).map(n=>n.label)],code:code.value,status:finding.value.trim(),risk:risk.value.trim()};
+  fields.disabled=busy=true;out.textContent='Öneri hazırlanıyor…';out.scrollIntoView({block:'nearest'});
+  try{
+   const r=await request('/functions/v1/tbbstr',{token,method:'POST',body});
+   out.textContent=r.error||r.answer+'\n\nDayanak · Kamu İç Kontrol Standartları Tebliği\n'+r.source;
+  }catch{out.textContent='Yanıt alınamadı. Bağlantınızı ve oturumunuzu kontrol edin.'}
+  finally{await fetchLimit();busy=false;if(dialog.open)out.scrollIntoView({block:'start'})}
+ };
+}
