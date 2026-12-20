@@ -628,7 +628,7 @@ export function createPortal(request){
     el(item,'p','Şef iş emirlerini dağıtır, teslimleri kontrol eder ve istisnaları müdüre iletir.');
    }
    }
-   el(card,'h3',d.role);el(card,'p',d.duty);
+   if(d.id!==0){el(card,'h3',d.role);el(card,'p',d.duty)}
    if(session){el(card,'h3','Hassas görev önlemi');el(card,'p',d.sensitive)}
    table(card,['Süreç','Müdürlüğün faaliyetleri'],linked.map(({data:p})=>[p.name,sequence(p).filter(n=>n.k===1&&n.unit===d.key).map(n=>n.label).join(' → ')]));
   }
@@ -681,7 +681,7 @@ export function createPortal(request){
   return 'Revizyon No. '+String(1+Number(r.revision||0)).padStart(2,'0')+' · Son güncelleme '+date(r.recorded_at||'2026-12-20')+(r.approved===false?' · Taslak':'');
  }
  function documentRef(card,d,type){
-  const info=type==='OŞ'||(d.id===0&&['GT','YÖN'].includes(type))?{...d,revision:(d.revision||0)+(d.id===0?(type==='OŞ'?2:1):0),recorded_at:Math.max(Date.parse(d.recorded_at||'2026-12-21'),Date.parse('2026-12-21'))}:d;
+  const info=type==='OŞ'||(d.id===0&&['GT','YÖN'].includes(type))?{...d,revision:(d.revision||0)+(d.id===0?(type==='OŞ'||type==='GT'?2:1):0),recorded_at:Math.max(Date.parse(d.recorded_at||'2026-12-21'),Date.parse('2026-12-21'))}:d;
   el(card,'small',(type==='MD'?d.ref:type+'-'+d.ref)+' · '+revisionInfo(info),'recordStamp');
 
  }
