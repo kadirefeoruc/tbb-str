@@ -14,3 +14,11 @@
 @media(max-width:560px){.fenTree{grid-template-columns:1fr}}
 
 .fenHead{font-size:14px;overflow-wrap:anywhere}.fenFrame.fit{max-height:none}
+#portal .expense{margin:20px 0 28px}
+#portal .expense .scroll{border-radius:12px;border:1px solid #dfe3f4;max-height:none}
+#portal .expense :is(th,td):not(:first-child){text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+#portal .expense td:first-child{background:#eff8f5;color:#19564a;font-weight:600}
+#portal .expense tbody tr:last-child td{background:#50489e;color:white;font-weight:700}
+#portal .expense progress{width:clamp(60px,10vw,160px);height:10px;margin-right:14px;accent-color:#5751ac}
+#portal .expense td span{display:inline-block;min-width:44px}
+@media(max-width:680px){#portal .expense progress{display:none}#portal .expense :is(td,th){font-size:12px;padding:10px 4px;min-width:0;white-space:normal;overflow-wrap:anywhere}#portal .expense td:first-child{min-width:0}}

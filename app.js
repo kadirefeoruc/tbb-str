@@ -1,4 +1,4 @@
-import { createPortal } from "./portal.js?v=fen24";
+import { createPortal } from "./portal.js?v=cost25";
 import { openFlows } from "./flows.js?v=fen24";
 import { mountUserAdmin, unmountUserAdmin } from "./user-admin.js?v=team35";
 import { openStrategicPlan, closeStrategicPlan } from "./strategic-plan.js";

@@ -1,3 +1,4 @@
+import {breakdown} from './expenses.js?v=cost25';
 import {lanes} from './lanes.js?v=fen24';
 import {managerDuty,structure,articles as fenArticles,sequence} from './fen.js?v=fen24';
 import {contact,contactCard,civicNav,publicPage,editorial} from './civic.js?v=civic21';
@@ -453,6 +454,19 @@ export function createPortal(request){
   meter(parent,'2026 harcama oranı',d.budget?100*d.spent/d.budget:0,money(d.spent)+' / '+money(d.budget));
   el(parent,'p','Bakiye '+money(remaining)+(held?' · Sözleşmeye bağlı '+money(held)+' · Serbest '+money(remaining-held)+' (B-08)':''));
  }
+ const tl=cents=>(cents/100).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2});
+ function expenses(parent,d){
+  const area=box(parent,'expense');
+  el(area,'h3','Harcama dağılımı · Ocak–Kasım 2026');
+  el(area,'p','Temsili eğitim verisi. Paylar, müdürlüğün toplam harcaması üzerinden hesaplanmıştır.','muted');
+  const rows=breakdown(d).map(({title,cents,share})=>[title,tl(cents),cell=>{
+   if(share===null){cell.textContent='—';return}
+   const meter=el(cell,'progress');meter.max=100;meter.value=share;meter.setAttribute('aria-label',title);
+   el(cell,'span','%'+share);
+  }]);
+  rows.push(['Toplam',tl(Math.round(d.spent*100)),d.spent?'%100':'—']);
+  table(area,['Gider türü','Tutar (TL)','Pay'],rows);
+ }
  function profile(d){
   button(root,'← Tüm müdürlükler',()=>go('org'));
   heading(d.ref+'   /   '+deputies[d.branch],d.name+' Müdürlüğü','İlk yayın 30.11.2026 · '+(d.revision?'Sürüm '+d.revision+' · '+date(d.recorded_at)+(d.approved?' · Yayımlandı':' · Taslak'):'Eğitim modeli'));
@@ -466,9 +480,15 @@ export function createPortal(request){
   }
   if(tab==='Genel bakış'){
    contactCard(root,d);
+   if(d.id===0&&contact(d).director==='Selin Yalın'){
+    const bio=box(root);
+    el(bio,'h2','Kurgu özgeçmiş · Selin Yalın');
+    el(bio,'p','Bu özgeçmiş eğitim amacıyla oluşturulmuştur. Selin Yalın, 2005 yılında inşaat mühendisliği bölümünden mezun oldu. Mesleğe yol ve altyapı projelerinde saha mühendisi olarak başladı. 2010 yılında belediyede yapım kontrol mühendisi olarak göreve başladı. Kaldırım yenileme, yağmur suyu hatları ve kamu binalarının onarımında çalıştı.');
+    el(bio,'p','2016 yılında Yol Bakım, Altyapı ve Ulaşım Şefliğini üstlendi. Aynı noktaya gelen başvuruların tek iş emrinde birleştirilmesi ve tamamlanan işlerin sahada doğrulanması çalışmalarını yönetti. 2022 yılından bu yana TBB STR Belediyesi Fen İşleri Müdürü olarak görev yapıyor.');
+   }
    stats(root,[['Ödenek',money(d.budget),'2026'],['Süreç',linked.length,'Sahip ve paydaş'],['Stratejik hedef',goalList.length,'Bağlı hedef'],['Birim hedefi',d.thresholds.length,'Performans programı']]);
    const card=box(root);el(card,'h2','Görev alanı');el(card,'p',d.mission);
-   budget(card,d);
+   budget(card,d);expenses(card,d);
    if(session){el(card,'h3','Atölye incelemesi');el(card,'p',d.evidence)}
    unitPerformance(card,d);
   }
@@ -508,8 +528,6 @@ export function createPortal(request){
    const card=box(root);el(card,'h2','Görev ve çalışma yönetmeliği taslağı');
    if(d.id===0){
     el(card,'p','TBB STR eğitim taslağı · Şeflik, amirlik ve kontrol düzeni atölye için uyarlanmıştır.');
-    const source=el(card,'a','Örnek alınan kaynak · Sarıyer Belediyesi Fen İşleri Müdürlüğü');
-    source.href='https://sariyer.bel.tr/organizasyon/fen-sleri-mudurlugu-353';source.target='_blank';source.rel='noopener noreferrer';
    }
    const articles=d.id===0?fenArticles(d):[['Amaç ve kapsam',d.mission],['Dayanak','5393 sayılı Belediye Kanunu ve 5018 sayılı Kamu Mali Yönetimi ve Kontrol Kanunu.'],['Teşkilat',d.teams.split('/').join(' ve ')+' servisleri müdüre bağlıdır.'],['Görevler',d.role+' · '+d.duty],['İşleyiş','İş emirleri sorumlu personele iletilir. Şef sonucu dayanak belgeleriyle inceler. Müdür aylık performans ve harcama sonuçlarını değerlendirir.'],['Yürürlük ve yürütme','Yetkili organ kararı ve ilan sonrasında yürürlüğe girer. Hükümleri Belediye Başkanı yürütür.']];
    for(const [i,[name,text]] of articles.entries()){el(card,'h3','Madde '+(i+1)+' · '+name);el(card,'p',text)}
@@ -521,7 +539,7 @@ export function createPortal(request){
    goalTable(box(root),goalList);
   }
   if(tab==='Süreçler')for(const r of linked)service(root,r,d.key);
-  if(tab==='Bütçe'){const card=box(root);budget(card,d);programRows(card,[d]);goalBudget(box(root),[d])}
+  if(tab==='Bütçe'){const card=box(root);budget(card,d);expenses(card,d);programRows(card,[d]);goalBudget(box(root),[d])}
   if(tab==='Belgeler'){
    const card=box(root);el(card,'h2','Belge ve revizyon kaydı');
    for(const [k,l] of [['YÖN','Yönetmelik'],['GT','Görevler'],...(session?[['İK','Birim planları'],['RK','Birim planları']]:[])]){button(card,l,()=>go('org',d.id,l));documentRef(card,d,k)}
