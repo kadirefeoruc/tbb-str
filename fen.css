@@ -96,3 +96,21 @@
 .teamRoster .jobDescription p{margin:4px 0 12px}
 @media(max-width:960px){#portal .fenTree{grid-template-columns:1fr 1fr!important}}
 @media(max-width:560px){#portal .fenTree{grid-template-columns:1fr!important}}
+#portal .copyHeading{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:6px 0 12px}
+#portal .copyHeading h1{margin:0;overflow-wrap:anywhere}
+#portal .pageIntro,.civicIdentity p{white-space:pre-line;overflow-wrap:anywhere}
+#portal .civicIdentity{display:grid;grid-template-columns:1fr 1fr;gap:20px 32px;margin:20px 0;background:linear-gradient(115deg,#fff,#f5f6ff);border-top:4px solid #6d64c9}
+#portal .civicIdentity :is(div:nth-child(3),small){grid-column:1/-1}
+#portal .civicIdentity h2{font-size:1.15rem;color:#494293;margin:0 0 8px}
+#portal .civicIdentity p{margin:0;line-height:1.65}
+#portal .civicIdentity ul{display:flex;gap:8px;flex-wrap:wrap;padding:0;margin:10px 0 0;list-style:none}
+#portal .civicIdentity li{padding:7px 12px;border-radius:9px;background:#e9ebfc;color:#36386c;font-size:14px;font-weight:600;overflow-wrap:anywhere}
+#portal .civicIdentity small{color:#565d77}
+.copyEditor,.copyEditor form,.copyEditor label{display:grid;gap:12px;min-width:0}
+.copyEditor label{gap:6px;font-weight:600}
+.copyEditor :is(select,textarea){width:100%;min-width:0;max-width:100%;background:white;color:#283650;border:1px solid #bec4e2;padding:10px;border-radius:8px;font:400 15px/1.5 system-ui}
+.copyEditor .tabs{display:flex;gap:10px;flex-wrap:wrap}
+.copyEditor textarea{resize:vertical}
+.copyEditor [role=status]{font-weight:600;color:#3c398b}
+.copyEditor small{color:#535b74}
+@media(max-width:660px){#portal .civicIdentity{grid-template-columns:1fr}}

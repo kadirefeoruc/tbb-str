@@ -1,3 +1,4 @@
+import {isPageText} from './page-copy.js?v=copy29';
 import {goals} from './plan-data.js';
 const kinds=['Haberler','Duyurular','Projeler','Yayınlar'];
 const samples=[
@@ -12,7 +13,7 @@ const samples=[
 ].map(([title,body,link],i)=>({slug:'00000000-0000-4000-8000-00000000000'+i,revision:0,title,body,link,kind:kinds[Math.floor(i/2)],issued:'2026-12-'+(18-i),sample:true}));
 function list(rows){
  const m=new Map(samples.map(x=>[x.slug,x]));
- for(const x of rows)if(!m.has(x.slug)||m.get(x.slug).revision<x.revision)m.set(x.slug,x);
+ for(const x of rows)if(!isPageText(x)&&(!m.has(x.slug)||m.get(x.slug).revision<x.revision))m.set(x.slug,x);
  return [...m.values()].sort((a,b)=>b.issued.localeCompare(a.issued));
 }
 const el=(p,tag,text='',cls='')=>{const n=document.createElement(tag);n.textContent=text;n.className=cls;p.append(n);return n};
