@@ -72,13 +72,13 @@ const roleCards=[
  ['İç kontrol ve risk koordinatörü','19 ve 20','Harcama yetkilisinin görevlendirdiği kişi, alt birim yöneticileri ve personelin katılımıyla her iki birim planının hazırlığını koordine eder.']
 ];
 
-export async function publicMonthly(parent,request,people){
+export async function publicMonthly(parent,request,people,initialArea){
  const root=div(parent,'monthly');
  el(root,'h1','Eylem planları');
  el(root,'p','Yalnızca kamuya açılan eylemlerin ay sonu ilerlemesi gösterilir. Oranlar yayımlanan eylemlerin aritmetik ortalamasıdır.','muted');
  try{
   const rows=await request('/rest/v1/rpc/str_monthly_public');
-  let area='control',period='';
+  let area=initialArea==='risk'?'risk':'control',period='';
   function paint(){
    body.replaceChildren();const tabs=div(body,'tabs');
    for(const k of ['control','risk'])btn(tabs,areas[k],()=>{area=k;period='';paint()},area===k?'chosen':'plain');
@@ -275,7 +275,7 @@ export function monthly(parent,request,token,people,processes,isManager,initial=
    btn(tools,director?'Onayla ve stratejiye ilet':'Kesinleştir',()=>act(director?'approve':'accept'));
    btn(tools,'İade et',()=>reason.value.trim()?act('return',{note:reason.value.trim()}):msg.textContent='İade gerekçesini yazın.','plain');
   }
-  if(e?.action==='accept'&&state.admin&&i.mode==='progress')btn(tools,'Kamuya yayımla',()=>{if(confirm('Aylık eylem sayısı ve ilerleme ortalamasına bu kayıt eklensin mi?'))act('publish')});
+  if(e?.action==='accept'&&state.admin)btn(tools,'Kamuya yayımla',()=>{if(confirm(i.mode==='progress'?'Aylık eylem sayısı ve ilerleme ortalamasına bu kayıt eklensin mi?':'Bu gösterge kamuya açık hedefe ulaşma istatistiğine eklensin mi?'))act('publish')});
   if(!write&&!t.open)el(d,'small','Birim işlem süresi kapalı. Strateji, kendisine iletilen kayıtları inceleyebilir.');
   history(d,state.events.filter(x=>x.period===period&&x.code===i.code));
  }
@@ -290,7 +290,7 @@ export function monthly(parent,request,token,people,processes,isManager,initial=
   el(card,'p','Müdür onayından sonra kayıt strateji incelemesine geçer.','muted');
   const list=items.filter(i=>{
    const action=get(i)?.action;
-   return (action==='submit'&&(state.admin||mine('director',i.unit)))||(action==='approve'&&(state.admin||mine('strategy')))||(action==='accept'&&state.admin&&i.mode==='progress');
+   return (action==='submit'&&(state.admin||mine('director',i.unit)))||(action==='approve'&&(state.admin||mine('strategy')))||(action==='accept'&&state.admin);
   });
   grid(card,['Müdürlük','Kayıt','Gerçekleşme','Durum',''],list.map(i=>[name(i.unit),i.code+' · '+i.name,fmt(value(i.mode,get(i).data))+' '+i.measure,c=>badge(c,get(i).action),c=>btn(c,'İncele',()=>detail(i),'plain')]));
  }

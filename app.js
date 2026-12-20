@@ -1,4 +1,4 @@
-import { createPortal } from "./portal.js?v=team35";
+import { createPortal } from "./portal.js?v=civic21";
 import { openFlows } from "./flows.js?v=diamond1";
 import { mountUserAdmin, unmountUserAdmin } from "./user-admin.js?v=team35";
 import { openStrategicPlan, closeStrategicPlan } from "./strategic-plan.js";
@@ -56,6 +56,7 @@ function showLogin(){
  document.querySelector('#identifier').focus({preventScroll:true});
 }
 signin.onclick=showLogin;
+document.querySelector('#panelLink').onclick=e=>{if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey){e.preventDefault();showLogin()}};
 access.onclose=()=>{
  document.querySelector('#password').value='';
  document.querySelector('#copyResult').textContent='';
