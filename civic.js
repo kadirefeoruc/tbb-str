@@ -60,7 +60,7 @@ export function publicPage({view,root,go,icon,people,results,summary,news,record
  const title=(label,heading)=>{el(root,'div',label,'kicker');el(root,'h1',heading)};
  const all=list(news);
  function read(n){
-  panel(n.title);el(modal,'small',n.kind+' · '+n.issued.split('-').reverse().join('.')+(n.sample?' · Eğitim örneği':''));
+  panel(n.title);el(modal,'small',n.kind+' · Revizyon No. '+String(n.revision||1).padStart(2,'0')+' · Yayın '+n.issued.split('-').reverse().join('.')+(n.sample?' · Eğitim örneği':''));
   el(modal,'p',n.body,'newsBody');
   if(n.link)btn(modal,'İlgili bölüme git →',()=>{modal.close();go(n.link)});
  }
@@ -141,7 +141,7 @@ export function publicPage({view,root,go,icon,people,results,summary,news,record
   search.oninput=()=>{
    grid.replaceChildren();
    for(const d of people.filter(d=>(d.name+' '+contact(d).director).toLocaleLowerCase('tr').includes(search.value.toLocaleLowerCase('tr').trim()))){
-    const c=btn(grid,'',()=>go('org',d.id),'deptBtn');el(c,'small',d.ref+'   ↗');el(c,'h3',d.name+' Müdürlüğü');el(c,'span',contact(d).director);
+    const c=btn(grid,'',()=>go('org',d.id),'deptBtn');el(c,'small',d.ref+' · Revizyon No. '+String(1+Number(d.revision||0)).padStart(2,'0')+' · '+new Date(d.recorded_at||'2026-12-20').toLocaleDateString('tr-TR',{timeZone:'Europe/Istanbul'})+' ↗');el(c,'h3',d.name+' Müdürlüğü');el(c,'span',contact(d).director);
    }
    if(!grid.childElementCount)el(grid,'p','Eşleşen müdürlük bulunamadı.');
   };search.oninput();
@@ -173,7 +173,7 @@ export async function editorial(root,request,token,mark){
    main.replaceChildren();status.textContent='Taslaklar yalnızca yöneticilere görünür. Onaylanan sürüm ana sayfada yayımlanır.';
    btn(main,'Yeni yayın',()=>edit(null),'primary');
    for(const n of list(rows)){
-    const row=div(main,'editRow');el(row,'span',n.kind+' · '+n.issued+' · '+(n.sample?'Eğitim örneği':n.approved?'Yayında':'Taslak'));
+    const row=div(main,'editRow');el(row,'span',n.kind+' · Revizyon No. '+String(n.revision||1).padStart(2,'0')+' · Yayın '+n.issued+' · '+(n.sample?'Eğitim örneği':n.approved?'Yayında':'Taslak'));
     el(row,'strong',n.title);btn(row,'Düzenle',()=>edit(n),'plain');
    }
   }catch{status.textContent='Yayınlar alınamadı.';main.replaceChildren();btn(main,'Yeniden dene',load)}

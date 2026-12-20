@@ -1,7 +1,9 @@
+import {standards} from './standards.js?v=rev26';
+import {publicGuide} from './public-guide.js?v=rev26';
 import {breakdown} from './expenses.js?v=cost25';
 import {lanes} from './lanes.js?v=fen24';
 import {managerDuty,structure,articles as fenArticles,sequence} from './fen.js?v=fen24';
-import {contact,contactCard,civicNav,publicPage,editorial} from './civic.js?v=civic21';
+import {contact,contactCard,civicNav,publicPage,editorial} from './civic.js?v=rev26';
 import {components,assignmentText,tasks} from './workshop.js';
 import {conditions as rules} from './conditions.js';
 import {directory,deputies,allocation} from './directorates.js?v=fen24';
@@ -20,7 +22,7 @@ function button(parent,label,fn,cls='plain'){
 const box=(parent,cls='block')=>el(parent,'div','',cls);
 const fmt=v=>Number(v).toLocaleString('tr-TR',{maximumFractionDigits:4});
 const money=v=>fmt(v/1000000)+' mn TL';
-const date=v=>v?new Date(v).toLocaleDateString('tr-TR'):'30.11.2026';
+const date=v=>v?new Date(v).toLocaleDateString('tr-TR',{timeZone:'Europe/Istanbul'}):'30.11.2026';
 function stats(parent,items){
  const group=box(parent,'stats');
  for(const [label,value,note] of items){
@@ -58,6 +60,8 @@ function disclosure(parent,label){
 }
 export function createPortal(request){
  const root=document.querySelector('#portal'),nav=document.querySelector('#navigation'),notice=document.querySelector('#notice');
+ let removeGuide;
+ const stamp=el(root.parentNode,'small','','pageStamp');root.before(stamp);
  const special=['flows','strategic-plan','user-admin'];
  let assignment,assignmentFailed,news=[],lastPublic="",syncing=false;
  let session,view,records,history,people,results,bridge,manager,ready,failed,editing,dirty,unitId,tab,period,track;
@@ -117,6 +121,11 @@ export function createPortal(request){
   }
   for(const key of special)document.getElementById(key).hidden=key!==view;
   root.replaceChildren();notice.replaceChildren();
+  stamp.hidden=view==='org'&&unitId!==null;
+  const relevant=view==='catalog'?records:['directory','org','program'].includes(view)?people:view==='bulletins'?news:['home','monitor'].includes(view)?[...people,...news,...records]:[];
+  const dates=relevant.map(r=>r.recorded_at||r.issued).filter(Boolean).map(v=>Date.parse(v)).filter(Number.isFinite);
+  stamp.textContent='Sayfa güncelleme tarihi · '+date(new Date(Math.max(Date.parse('2026-12-20'),...dates)));
+
   if(session&&['home','strategic-plan','control','org','risk'].includes(view)){
    if(assignment){
     const card=box(notice,'block workshopTask');
@@ -137,7 +146,7 @@ export function createPortal(request){
   if(!ready&&!special.includes(view)){el(root,'p','Belediye verileri yükleniyor.');return}
   if(view==='guide'){
    heading('TBB STR · ATÖLYE','Kullanım kılavuzu','Adımları ayrı sekmede açarak uygulama ile yan yana takip edebilirsiniz.');
-   const link=el(root,'a','Kılavuzu ayrı sekmede aç ↗');link.href='./kilavuz.html';link.target='_blank';link.rel='noopener';
+   const link=el(root,'a','Kılavuzu ayrı sekmede aç ↗');link.href='./kilavuz.html?v=rev26';link.target='_blank';link.rel='noopener';
    const frame=el(root,'iframe');frame.src=link.href;frame.title='TBB STR kullanım kılavuzu';frame.style.cssText='display:block;width:100%;height:72vh;margin-top:14px;border:none;border-radius:16px;background:white';
    return;
   }
@@ -444,7 +453,7 @@ export function createPortal(request){
    el(col,'small','Başkan Yardımcısı '+(branch+1),'kicker');el(col,'h3',name);
    for(const d of people.filter(d=>d.branch===branch)){
     const b=button(col,d.name,()=>go('org',d.id),'unitLink');
-    el(b,'small',d.ref+'  ↗');
+    el(b,'small',d.ref+'  ↗');el(b,'small',revisionInfo(d));
    }
   });
  }
@@ -458,6 +467,7 @@ export function createPortal(request){
  function expenses(parent,d){
   const area=box(parent,'expense');
   el(area,'h3','Harcama dağılımı · Ocak–Kasım 2026');
+  documentRef(area,d,'BÜT');
   el(area,'p','Temsili eğitim verisi. Paylar, müdürlüğün toplam harcaması üzerinden hesaplanmıştır.','muted');
   const rows=breakdown(d).map(({title,cents,share})=>[title,tl(cents),cell=>{
    if(share===null){cell.textContent='—';return}
@@ -467,34 +477,57 @@ export function createPortal(request){
   rows.push(['Toplam',tl(Math.round(d.spent*100)),d.spent?'%100':'—']);
   table(area,['Gider türü','Tutar (TL)','Pay'],rows);
  }
+ function serviceStandards(d){
+  const card=box(root,'block serviceStandards');
+  el(card,'div','TBB STR Belediye Başkanlığı · '+d.name+' Müdürlüğü','kicker');
+  el(card,'h2','Hizmet Standartları Tablosu');documentRef(card,d,'HST');
+  el(card,'p','Eğitim örneği · Süreler TBB STR için belirlenen temsili hizmet taahhütleridir. Başvuru ve iletişim bilgileri ders amaçlıdır.');
+  if(d.id!==0)el(card,'small','Bu örnek tablo seçili hizmetleri kapsar.');
+  table(card,['Sıra no','Hizmetin adı','Başvuruda istenen belgeler','Hizmetin tamamlanma süresi (en geç)'],standards[d.id].map((row,i)=>[i+1,...row]));
+  el(card,'p','Bildirimler iletişim merkezine, e-posta ile veya yazılı olarak yapılabilir. Eksiklerin başvuru sahibi tarafından tamamlanması için geçen süre hesaba katılmaz. Gün olarak ifade edilen süreler takvim günüdür.');
+  if(!d.id)el(card,'p','4, 5, 7 ve 8 numaralı hizmetler gerekçeli yanıtın iletilmesiyle tamamlanır. 12–14 numaralı yapım süreleri, onay ve izinler tamamlandıktan sonra yer teslimiyle başlar. Başvurunun yanıtlanması, yapımın tamamlandığı anlamına gelmez.');
+  el(card,'p','Listede bulunmayan bir belge istenirse, eksiksiz başvuruya rağmen hizmet süresinde tamamlanmazsa veya bir hizmetin tabloda yer almadığını tespit ederseniz aşağıdaki ilk ya da ikinci müracaat yerine başvurabilirsiniz. Olumsuz sonuçların gerekçesi ve varsa itiraz mercii ile süresi bildirilir.');
+  const c=contact(d),pair=box(card,'two');
+  const deputy=['Ece Erdem','Burak Sezer','İdil Deniz'][d.branch];
+  for(const [title,name,role,address,phone,fax,mail] of [
+   ['İlk müracaat yeri',c.director,d.name+' Müdürü','B Blok, Kat 2',c.phone,2100+d.id,c.mail],
+   ['İkinci müracaat yeri',deputy,'Belediye Başkan Yardımcısı · '+deputies[d.branch],'A Blok, Kat 1','Dahili '+(1001+d.branch),2001+d.branch,'baskan.yardimcisi'+(d.branch+1)+'@tbbstr.example.org']
+  ]){
+   const col=box(pair);el(col,'h3',title);el(col,'strong',name);
+   el(col,'address',[role,'Belediye Meydanı No. 1, '+address+', STR','Telefon · '+phone,'Faks · Dahili '+fax,mail].join('\n'));
+  }
+  const link=el(card,'a','Kamu Hizmetlerinin Sunumunda Uyulacak Usul ve Esaslara İlişkin Yönetmelik · Madde 6 ve 12, Ek 2 ve Ek 3');
+  link.href='https://www.resmigazete.gov.tr/eskiler/2009/07/20090731-1.htm';link.target='_blank';link.rel='noopener noreferrer';
+ }
  function profile(d){
   button(root,'← Tüm müdürlükler',()=>go('org'));
   heading(d.ref+'   /   '+deputies[d.branch],d.name+' Müdürlüğü','İlk yayın 30.11.2026 · '+(d.revision?'Sürüm '+d.revision+' · '+date(d.recorded_at)+(d.approved?' · Yayımlandı':' · Taslak'):'Eğitim modeli'));
+  documentRef(root,d,'MD');
   if(editing)return editor(d);
   const linked=records.filter(r=>r.data.units.includes(d.key));
   const goalList=goals.filter(g=>linked.some(r=>r.data.targets.includes(g.code)));
   stats(root,[['Ödenek',money(d.budget),'2026'],['Harcama',d.budget?pct(100*d.spent/d.budget):'—',money(d.spent)],['Hedef',goalList.length,'Stratejik plan'],['Süreç',linked.length,'Bağlı iş akışı']]);
   const tabs=box(root,'tabs');
-  for(const label of ['Genel bakış',...(d.id===0?['Alt organizasyon']:[]),'Görevler','Yönetmelik','Hedefler','Süreçler','Bütçe','Belgeler',...(session?['Birim planları']:[]),...(manager?['Yönetim']:[])]){
+  for(const label of ['Genel bakış',...(d.id===0?['Alt organizasyon']:[]),'Görevler','Yönetmelik','Hizmet standartları','Hedefler','Süreçler','Bütçe','Belgeler',...(session?['Birim planları']:[]),...(manager?['Yönetim']:[])]){
    button(tabs,label,()=>go('org',d.id,label),label===tab?'chosen':'plain');
   }
   if(tab==='Genel bakış'){
-   contactCard(root,d);
+   contactCard(root,d);documentRef(root.lastElementChild,d,'İLT');
    if(d.id===0&&contact(d).director==='Selin Yalın'){
     const bio=box(root);
-    el(bio,'h2','Kurgu özgeçmiş · Selin Yalın');
+    el(bio,'h2','Kurgu özgeçmiş · Selin Yalın');documentRef(bio,d,'ÖZ');
     el(bio,'p','Bu özgeçmiş eğitim amacıyla oluşturulmuştur. Selin Yalın, 2005 yılında inşaat mühendisliği bölümünden mezun oldu. Mesleğe yol ve altyapı projelerinde saha mühendisi olarak başladı. 2010 yılında belediyede yapım kontrol mühendisi olarak göreve başladı. Kaldırım yenileme, yağmur suyu hatları ve kamu binalarının onarımında çalıştı.');
     el(bio,'p','2016 yılında Yol Bakım, Altyapı ve Ulaşım Şefliğini üstlendi. Aynı noktaya gelen başvuruların tek iş emrinde birleştirilmesi ve tamamlanan işlerin sahada doğrulanması çalışmalarını yönetti. 2022 yılından bu yana TBB STR Belediyesi Fen İşleri Müdürü olarak görev yapıyor.');
    }
    stats(root,[['Ödenek',money(d.budget),'2026'],['Süreç',linked.length,'Sahip ve paydaş'],['Stratejik hedef',goalList.length,'Bağlı hedef'],['Birim hedefi',d.thresholds.length,'Performans programı']]);
-   const card=box(root);el(card,'h2','Görev alanı');el(card,'p',d.mission);
+   const card=box(root);el(card,'h2','Görev alanı');documentRef(card,d,'GA');el(card,'p',d.mission);
    budget(card,d);expenses(card,d);
    if(session){el(card,'h3','Atölye incelemesi');el(card,'p',d.evidence)}
    unitPerformance(card,d);
   }
   if(d.id===0&&tab==='Alt organizasyon'){
    const card=box(root);el(card,'h2','Müdürlük organizasyon şeması');
-   el(card,'p','TBB STR eğitim modeli · OŞ-MD-01 · 20.12.2026');
+   documentRef(card,d,'OŞ');
    el(card,'h3',d.name+' Müdürü','fenBoss');
    const tree=box(card,'fenTree');
    for(const [team,,roles] of structure(d)){
@@ -504,7 +537,7 @@ export function createPortal(request){
    button(card,'Görev ve sorumlulukları incele',()=>go('org',d.id,'Görevler'));
   }
   if(tab==='Görevler'){
-   const card=box(root);el(card,'h2',d.name+' Müdürü');
+   const card=box(root);el(card,'h2',d.name+' Müdürü');documentRef(card,d,'GT');
    if(d.id===0){
     el(card,'p',managerDuty);
     for(const [i,[team,description,roles]] of structure(d).entries()){
@@ -521,29 +554,34 @@ export function createPortal(request){
    }
    el(card,'h3',d.role);el(card,'p',d.duty);
    if(session){el(card,'h3','Hassas görev önlemi');el(card,'p',d.sensitive)}
-   documentRef(card,d,'GT');
    table(card,['Süreç','Müdürlüğün faaliyetleri'],linked.map(({data:p})=>[p.name,sequence(p).filter(n=>n.k===1&&n.unit===d.key).map(n=>n.label).join(' → ')]));
   }
   if(tab==='Yönetmelik'){
-   const card=box(root);el(card,'h2','Görev ve çalışma yönetmeliği taslağı');
+   const card=box(root);el(card,'h2','Görev ve çalışma yönetmeliği taslağı');documentRef(card,d,'YÖN');
    if(d.id===0){
     el(card,'p','TBB STR eğitim taslağı · Şeflik, amirlik ve kontrol düzeni atölye için uyarlanmıştır.');
    }
    const articles=d.id===0?fenArticles(d):[['Amaç ve kapsam',d.mission],['Dayanak','5393 sayılı Belediye Kanunu ve 5018 sayılı Kamu Mali Yönetimi ve Kontrol Kanunu.'],['Teşkilat',d.teams.split('/').join(' ve ')+' servisleri müdüre bağlıdır.'],['Görevler',d.role+' · '+d.duty],['İşleyiş','İş emirleri sorumlu personele iletilir. Şef sonucu dayanak belgeleriyle inceler. Müdür aylık performans ve harcama sonuçlarını değerlendirir.'],['Yürürlük ve yürütme','Yetkili organ kararı ve ilan sonrasında yürürlüğe girer. Hükümleri Belediye Başkanı yürütür.']];
    for(const [i,[name,text]] of articles.entries()){el(card,'h3','Madde '+(i+1)+' · '+name);el(card,'p',text)}
-   documentRef(card,d,'YÖN');
+
   }
+  if(tab==='Hizmet standartları')serviceStandards(d);
   if(tab==='Hedefler'){
    const summary=box(root);unitPerformance(summary,d);
    if(session)button(summary,'Aylık göstergeleri aç',()=>go('monthly',d.id,'plan'));
    goalTable(box(root),goalList);
   }
-  if(tab==='Süreçler')for(const r of linked)service(root,r,d.key);
+  if(tab==='Süreçler'){documentRef(root,d,'SÜL');for(const r of linked)service(root,r,d.key)}
   if(tab==='Bütçe'){const card=box(root);budget(card,d);expenses(card,d);programRows(card,[d]);goalBudget(box(root),[d])}
   if(tab==='Belgeler'){
    const card=box(root);el(card,'h2','Belge ve revizyon kaydı');
-   for(const [k,l] of [['YÖN','Yönetmelik'],['GT','Görevler'],...(session?[['İK','Birim planları'],['RK','Birim planları']]:[])]){button(card,l,()=>go('org',d.id,l));documentRef(card,d,k)}
-   for(const r of history.filter(r=>r.unit_no===d.id))el(card,'p','Sürüm '+r.revision+' · '+date(r.recorded_at)+(r.approved!==false?' · Yayımlandı':' · Taslak'));
+   documentRef(card,d,'BL');
+   el(card,'p','Bilgi ve belgeler müdürlük kaydının revizyonunu paylaşır. İş akışları kendi sürümleriyle izlenir. İlk yayında revizyon 01 olarak başlar.');
+   for(const [k,l,dest=l] of [['İLT','İletişim','Genel bakış'],['GA','Görev alanı','Genel bakış'],...(!d.id?[['OŞ','Alt organizasyon'],...(contact(d).director==='Selin Yalın'?[['ÖZ','Müdür özgeçmişi','Genel bakış']]:[])]:[]),['YÖN','Yönetmelik'],['GT','Görevler'],['HST','Hizmet standartları'],['HG','Hedefler'],['BÜT','Bütçe'],['SÜL','Süreçler'],...(session?[['İK','İç kontrol uyum planı','Birim planları'],['RK','Risk kontrol planı','Birim planları']]:[])]){
+    const line=box(card,'recordIndex');button(line,l,()=>go('org',d.id,dest));documentRef(line,d,k)
+   }
+   for(const r of linked)el(card,'small',r.data.ref+' · '+r.data.name+' · '+revisionInfo(r),'recordStamp');
+   for(const r of history.filter(r=>r.unit_no===d.id))el(card,'p','Sürüm '+r.revision+' · '+revisionInfo(r)+(r.approved!==false?' · Yayımlandı':' · Taslak'));
   }
   if(tab==='Birim planları'){
    for(const [title,code,action] of [['Birim iç kontrol uyum planı','İK',d.control],['Birim risk kontrol planı','RK',d.risk]]){
@@ -558,23 +596,27 @@ export function createPortal(request){
    const card=box(root);el(card,'h2','Sürüm yönetimi');
    button(card,'Müdürlüğü düzenle',()=>{editing=true;render()},'primary');
    for(const row of [...history].reverse().filter(r=>r.unit_no===d.id)){
-    const details=disclosure(card,'Sürüm '+row.revision+' · '+date(row.recorded_at)+(row.approved?' · Yayında / yayın geçmişi':' · Taslak'));
+    const details=disclosure(card,'Sürüm '+row.revision+' · '+revisionInfo(row)+(row.approved?' · Yayında / yayın geçmişi':' · Taslak'));
     for(const [key,label] of fields)el(details,'p',label+' · '+(key==='branch'?deputies[row.data.branch]:row.data[key]??'—'));
    }
   }
  }
+ function revisionInfo(r){
+  return 'Revizyon No. '+String(1+Number(r.revision||0)).padStart(2,'0')+' · Son güncelleme '+date(r.recorded_at||'2026-12-20')+(r.approved===false?' · Taslak':'');
+ }
  function documentRef(card,d,type){
-  el(card,'small',type+'-'+d.ref+' · 30.11.2026 · Rev. '+(d.revision||0)+' · Güncelleme '+date(d.recorded_at));
+  el(card,'small',(type==='MD'?d.ref:type+'-'+d.ref)+' · '+revisionInfo(d),'recordStamp');
+
  }
  function unitPerformance(parent,d){
-  el(parent,'h3','Birim hedefleri · 2026');
+  el(parent,'h3','Birim hedefleri · 2026');documentRef(parent,d,'HG');
   el(parent,'p','Sonuç, birim süre ve iş miktarı · Temsili program değerleri','muted');
   table(parent,['Süreç ve gösterge','Hedef','Ölçüm','Durum'],d.kpis.map(k=>{
    const r=records.find(row=>row.data.ref===k.ref);
    const m=r?.data.metrics.find(m=>+m.year===2026&&m.type===k.type&&m.unit===k.unit&&m.baseUnit===k.baseUnit&&m.step===3);
    const v=m?measure(m):'—';
    const suffix=' '+k.unit+(k.baseUnit&&k.unit!=='%'?'/'+k.baseUnit:'');
-   return [c=>{el(c,'b',r?.data.name||'—');el(c,'small',m?.name||'Eşleşen ölçüm yok')},
+   return [c=>{el(c,'b',r?.data.name||'—');if(r)el(c,'small',r.data.ref+' · '+revisionInfo(r));el(c,'small',m?.name||'Eşleşen ölçüm yok')},
     (k.lower?'≤ ':'≥ ')+fmt(k.target)+suffix,v==='—'?v:fmt(v)+suffix,
     v==='—'?'Veri yok':(k.lower?v<=k.target:v>=k.target)?'Ulaşıldı':'İzlenmeli'];
   }));
@@ -671,10 +713,10 @@ export function createPortal(request){
   el(next,'p','İç kontrol ve risk kontrol eylemleri için ayrılan 100.000.000 TL program düzeyindedir. Birimlere ve alt programlara pay verilmedi.');
  }
  function service(parent,r,key){
-  const p=r.data,details=disclosure(parent,p.ref+' · '+p.name+'   /   '+p.category);
+  const p=r.data,details=disclosure(parent,p.ref+' · '+p.name+'   /   '+p.category);el(details.firstElementChild,'small',revisionInfo(r),'recordStamp');
   details.ontoggle=()=>{
    if(!details.open||details.childElementCount>1)return;
-   el(details,'p','Süreç sahibi · '+unitName(p.owner)+'   /   '+p.targets.join(', ')+'   /   Sürüm '+r.revision+' · '+date(r.recorded_at));
+   el(details,'p','Süreç sahibi · '+unitName(p.owner)+'   /   '+p.targets.join(', ')+'   /   Sürüm '+r.revision+' · '+revisionInfo(r));
    el(details,'small','Eğitim modeli · Sahada uygulandığına ilişkin kanıt oluşturmaz.');
    const tags=box(details,'tabs');
    for(const u of p.units)button(tags,unitName(u),()=>go('org',people.find(x=>x.key===u).id,'Süreçler'));
@@ -777,6 +819,7 @@ export function createPortal(request){
   unitId=null;editing=dirty=false;view='home';track='';period='model';
   records=examples();history=[];people=directory;results=[];
   const current={context:()=>({people,records,view,unitId,track,assignment,flow:view==="flows"?current.flow:null}),name:unitName,refresh(rows){if(current===bridge){records=rows;if(ready&&!editing&&!['monthly','report','settings'].includes(view)&&!special.includes(view))render()}}};
+  removeGuide?.();removeGuide=session?null:publicGuide(()=>!session&&bridge===current&&ready?{people,records,unitId:view==='org'?unitId:null}:null,go);
   bridge=current;load(current);if(!session&&new URLSearchParams(location.search).get('birim')==='fen-isleri')go('org',0);if(session)request('/rest/v1/rpc/str_monthly_public').then(x=>{if(bridge===current)summary=x||[]}).catch(()=>{});return current;
  }
  document.querySelector('#home').onclick=()=>go('home');

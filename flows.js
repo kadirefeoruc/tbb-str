@@ -111,7 +111,8 @@ export async function openFlows(member,request,token,bridge={}){
    const seed=latest([]).find(r=>r.process_id===process_id);
    if(seed)button(root,'İlk model',()=>{if(!bridge.dirty)edit(seed,true);else alert('Önce değişiklikleri kaydedin.')});
   }
-  el(root,'p',revision?'Sürüm '+revision+' · '+new Date(record.recorded_at).toLocaleDateString('tr-TR'):p.nodes.length?'Eğitim örneği · Temsili veriler':'Taslak','eyebrow');
+  const revLabel='Revizyon No. '+String(1+Number(revision||0)).padStart(2,'0')+' · Son güncelleme '+new Date(record.recorded_at||'2026-12-20').toLocaleDateString('tr-TR',{timeZone:'Europe/Istanbul'});
+  el(root,'p',revision?'Sürüm '+revision+' · '+revLabel:p.nodes.length?'Eğitim örneği · '+revLabel:'Taslak','eyebrow');
   if(!archive)for(const old of versions.filter(r=>r.process_id===process_id&&r.revision<revision))button(root,'Sürüm '+old.revision,()=>{if(!bridge.dirty)edit(structuredClone(old),true);else alert('Önce değişiklikleri kaydedin.')});
   if(write){
    field(root,'Süreç adı',p,'name');field(row(root),'Kategori ',p,'category',categories);

@@ -1,5 +1,5 @@
-import { createPortal } from "./portal.js?v=cost25";
-import { openFlows } from "./flows.js?v=fen24";
+import { createPortal } from "./portal.js?v=rev26";
+import { openFlows } from "./flows.js?v=rev26";
 import { mountUserAdmin, unmountUserAdmin } from "./user-admin.js?v=team35";
 import { openStrategicPlan, closeStrategicPlan } from "./strategic-plan.js";
 
