@@ -1,5 +1,5 @@
 import {categories,units,kinds,latest,measure,validate} from './flow-model.js';
-import {draw} from './flow-drawing.js';
+import {draw,contains,decisionMinY} from './flow-drawing.js?v=diamond1';
 
 function el(parent,tag,text='',cls=''){
  const n=document.createElement(tag);n.textContent=text;n.className=cls;parent.append(n);return n;
@@ -128,7 +128,7 @@ export async function openFlows(member,request,token,bridge={}){
   const stepBar=row(root);
   const node=id=>p.nodes.find(n=>n.id===id);
   if(write){
-   kinds.forEach((kind,k)=>button(tools,'+ '+(k===2?'△ ':'')+kind,()=>{
+   kinds.forEach((kind,k)=>button(tools,'+ '+(k===2?'◇ ':'')+kind,()=>{
     bridge.dirty=true;let j=0,x,y;
     do{x=105+j%4*220;y=125+Math.floor(j/4)*210;j++}while(p.nodes.some(n=>Math.abs(n.x-x)<185&&Math.abs(n.y-y)<155));
     selected={id:Math.max(0,...p.nodes.map(n=>n.id))+1,k,x,y,label:kind,unit:p.units[0]||''};
@@ -136,11 +136,11 @@ export async function openFlows(member,request,token,bridge={}){
    }));
    el(tools,'small','Şekli sürükleyin. Ok eklemek için şekli seçip aşağıdan hedef adımı belirleyin.');
    canvas.onpointerdown=e=>{
-    const n=p.nodes.findLast(n=>Math.abs(n.x-e.offsetX)<90&&e.offsetY-n.y>-(n.k===2?104:32)&&e.offsetY-n.y<(n.k===2?52:32));
+    const n=p.nodes.findLast(n=>contains(n,e.offsetX,e.offsetY));
     if(!n)return;
     selected=n;drag=[e.offsetX-n.x,e.offsetY-n.y];canvas.setPointerCapture(e.pointerId);properties();
    };
-   canvas.onpointermove=e=>{if(drag){bridge.dirty=true;selected.x=Math.min(4000,Math.max(95,e.offsetX-drag[0]));selected.y=Math.min(5000,Math.max(selected.k===2?110:40,e.offsetY-drag[1]));paint()}};
+   canvas.onpointermove=e=>{if(drag){bridge.dirty=true;selected.x=Math.min(4000,Math.max(95,e.offsetX-drag[0]));selected.y=Math.min(5000,Math.max(selected.k===2?decisionMinY:40,e.offsetY-drag[1]));paint()}};
    canvas.onpointerup=canvas.onpointercancel=()=>drag=null;
   }
   function properties(){

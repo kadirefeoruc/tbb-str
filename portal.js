@@ -2,7 +2,7 @@ import {conditions as rules} from './conditions.js';
 import {directory,deputies,allocation} from './directorates.js';
 import {goals,objectives} from './plan-data.js';
 import {examples,latest,measure,categories} from './flow-model.js';
-import {draw} from './flow-drawing.js';
+import {draw} from './flow-drawing.js?v=diamond1';
 
 function el(parent,tag,text='',cls=''){
  const item=document.createElement(tag);
