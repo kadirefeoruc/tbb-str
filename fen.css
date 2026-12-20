@@ -54,3 +54,29 @@
 #portal .unitLink small:last-child{flex-basis:100%;white-space:normal;color:#62677d;font-size:12px;font-weight:500}
 #portal summary .recordStamp{font-size:12px;margin:4px 0 0}
 .pageStamp[hidden]{display:none}
+#portal .budgetComparison td{vertical-align:middle}
+#portal .budgetComparison td:not(:first-child){font-variant-numeric:tabular-nums}
+#portal .budgetComparison td small{color:#59617c;line-height:1.45;margin-top:5px}
+#portal .budgetComparison .budgetRate{min-width:154px}
+#portal .budgetComparison .rateLine{display:flex;align-items:center;gap:8px}
+#portal .rateLine strong{font-size:.95rem;min-width:54px;text-align:right}
+#portal .rateLine progress{width:100%;min-width:55px;height:9px;flex:1}
+#portal .physical{--budgetColor:#087869;color:#066457}
+#portal .financial{--budgetColor:#7264d2;color:#51459d}
+#portal .rateLine progress::-webkit-progress-value{background:var(--budgetColor)}
+#portal .rateLine progress::-moz-progress-bar{background:var(--budgetColor)}
+#portal .budgetComparison .scroll{max-height:none}
+#portal .budgetComparison td button{text-align:left}
+#portal .budgetComparison th{white-space:normal}
+#portal .budgetComparison{container-type:inline-size}
+@container (max-width: 850px){
+ #portal .budgetComparison :is(table,tbody){display:block}
+ #portal .budgetComparison thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ #portal .budgetComparison tbody tr{display:grid;grid-template-columns:1fr 1fr;border:1px solid #dedff2;border-radius:12px;margin:10px 0;padding:8px}
+ #portal .budgetComparison tbody tr td{display:block;padding:7px;min-width:0;border:none}
+ #portal .budgetComparison td:first-child,#portal .unitComparison td:nth-child(2),#portal .unitComparison td:nth-child(5){grid-column:1/-1}
+ #portal .budgetComparison td:not(:first-child):before{content:attr(data-label);display:block;font-size:12px;color:#555d79;margin-bottom:5px}
+ #portal .budgetComparison .rateLine{display:grid;gap:6px}
+ #portal .rateLine strong{text-align:left}
+}
+#portal .goalComparison .budgetRate{vertical-align:top;padding-top:1.25rem}

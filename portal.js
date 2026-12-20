@@ -1,3 +1,4 @@
+import {attainment,unitAttainment} from './budget-progress.js?v=budget27';
 import {standards} from './standards.js?v=rev26';
 import {publicGuide} from './public-guide.js?v=rev26';
 import {breakdown} from './expenses.js?v=cost25';
@@ -124,7 +125,7 @@ export function createPortal(request){
   stamp.hidden=view==='org'&&unitId!==null;
   const relevant=view==='catalog'?records:['directory','org','program'].includes(view)?people:view==='bulletins'?news:['home','monitor'].includes(view)?[...people,...news,...records]:[];
   const dates=relevant.map(r=>r.recorded_at||r.issued).filter(Boolean).map(v=>Date.parse(v)).filter(Number.isFinite);
-  stamp.textContent='Sayfa güncelleme tarihi · '+date(new Date(Math.max(Date.parse('2026-12-20'),...dates)));
+  stamp.textContent='Sayfa güncelleme tarihi · '+date(new Date(Math.max(Date.parse(view==='program'?'2026-12-21':'2026-12-20'),...dates)));
 
   if(session&&['home','strategic-plan','control','org','risk'].includes(view)){
    if(assignment){
@@ -460,7 +461,13 @@ export function createPortal(request){
  function budget(parent,d){
   const held=d.id===0?9400000:0;
   const remaining=d.budget-d.spent;
-  meter(parent,'2026 harcama oranı',d.budget?100*d.spent/d.budget:0,money(d.spent)+' / '+money(d.budget));
+  const work=unitAttainment(d,records,measure),cash=attainment(d.spent,d.budget);
+  const pair=box(parent,'two');
+  el(parent,'small','İş ilerlemesi üç birim hedefinin eşit ağırlıklı ortalamasıdır.');
+  meter(pair,'İş ilerlemesi · 3 birim hedefi',work??0,rateLabel(work));
+  pair.firstChild.classList.add('physical','rateLine');
+  meter(pair,'Bütçe kullanımı · 2026',cash??0,rateLabel(cash));
+  pair.lastChild.classList.add('financial','rateLine');
   el(parent,'p','Bakiye '+money(remaining)+(held?' · Sözleşmeye bağlı '+money(held)+' · Serbest '+money(remaining-held)+' (B-08)':''));
  }
  const tl=cents=>(cents/100).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -506,7 +513,7 @@ export function createPortal(request){
   if(editing)return editor(d);
   const linked=records.filter(r=>r.data.units.includes(d.key));
   const goalList=goals.filter(g=>linked.some(r=>r.data.targets.includes(g.code)));
-  stats(root,[['Ödenek',money(d.budget),'2026'],['Harcama',d.budget?pct(100*d.spent/d.budget):'—',money(d.spent)],['Hedef',goalList.length,'Stratejik plan'],['Süreç',linked.length,'Bağlı iş akışı']]);
+  stats(root,[['Ödenek',money(d.budget),'2026'],['Bütçe kullanımı',rateLabel(attainment(d.spent,d.budget)),money(d.spent)],['İş ilerlemesi',rateLabel(unitAttainment(d,records,measure)),'3 birim hedefi'],['Stratejik plan',goalList.length+' hedef',linked.length+' bağlı süreç']]);
   const tabs=box(root,'tabs');
   for(const label of ['Genel bakış',...(d.id===0?['Alt organizasyon']:[]),'Görevler','Yönetmelik','Hizmet standartları','Hedefler','Süreçler','Bütçe','Belgeler',...(session?['Birim planları']:[]),...(manager?['Yönetim']:[])]){
    button(tabs,label,()=>go('org',d.id,label),label===tab?'chosen':'plain');
@@ -692,17 +699,57 @@ export function createPortal(request){
    table(details,['Kod',2025,2026,2027,2028,2029],list.map(g=>[g.code,...Object.values(g.annual).map(v=>fmt(v)+' '+g.unit)]));
   }
  }
+ function rateLabel(value){
+  return value==null?'—':'%'+fmt(+value.toFixed(1));
+ }
+ function rateCell(value,type,detail=''){
+  return cell=>{
+   cell.className='budgetRate '+type;
+   const label=type==='physical'?'Hedefe ulaşma':'Bütçe kullanımı';
+   cell.dataset.label=label;
+   const group=box(cell,'rateLine');
+   if(value!=null){
+    const bar=el(group,'progress');bar.max=100;bar.value=value;bar.setAttribute('aria-label',label);
+   }
+   el(group,'strong',rateLabel(value));
+   if(detail)el(cell,'small',detail);
+  };
+ }
+ function comparison(parent,headers,rows,kind){
+  const host=box(parent,'budgetComparison '+kind);
+  table(host,headers,rows);
+  for(const row of host.querySelectorAll('tbody tr'))[...row.cells].forEach((cell,i)=>cell.dataset.label=headers[i]);
+ }
  function programRows(parent,dirs){
-  table(parent,['Müdürlük','Program faaliyetleri','Ödenek','Harcama','Bakiye'],dirs.map(d=>[
-   c=>button(c,d.name,()=>go('org',d.id)),d.activities.join(' · '),money(d.budget),money(d.spent),money(d.budget-d.spent)]));
+  el(parent,'p','Ocak–Kasım 2026 · İş ilerlemesi, müdürlüğün sonuç, verimlilik ve çıktı hedeflerine ulaşma oranlarının eşit ağırlıklı ortalamasıdır.','muted');
+  comparison(parent,['Müdürlük','Program faaliyetleri','Ödenek','Harcama','Bakiye','İş ilerlemesi','Bütçe kullanımı'],dirs.map(d=>[
+   c=>button(c,d.name,()=>go('org',d.id)),d.activities.join(' · '),money(d.budget),money(d.spent),money(d.budget-d.spent),
+   rateCell(unitAttainment(d,records,measure),'physical'),rateCell(attainment(d.spent,d.budget),'financial')
+  ]),'unitComparison');
  }
  function goalBudget(parent,dirs){
   el(parent,'h2','Stratejik hedeflere göre bütçe');
-  el(parent,'p','2026 eğitim dağılımı · Her sürecin payı ilk hedefinde bir kez sayılır. Sonraki akış değişiklikleri başlangıç dağılımını etkilemez.','muted');
-  table(parent,['Hedef','Ödenek','Harcama','Gerçekleşme'],allocation(dirs).map(r=>[
-   cell=>button(cell,r.code+' · '+goals.find(g=>g.code===r.code).title,()=>{go('catalog',null,undefined,{track:r.code})}),
-   money(r.budget),money(r.spent),r.budget?'%'+fmt(+(r.spent/r.budget*100).toFixed(1)):'—'
-  ]));
+  el(parent,'p','2026 eğitim dağılımı · Her sürecin ödeneği ve harcaması ilk hedefinde bir kez sayılır. İş ilerlemesi, kurumun ilgili performans göstergesine göre hesaplanır.'+(dirs.length===1?' Bütçe tutarları yalnızca bu müdürlüğe aittir.':''),'muted');
+  const periods=[...new Set(results.filter(r=>+r.report_year===2026&&+r.quarter>=1&&+r.quarter<=4).map(r=>String(r.quarter)))].sort().reverse();
+  const panel=box(parent,'budgetPanel');
+  const select=periods.length?picker(panel,'Performans dönemi',[['model','Kasım 2026 · Temsili'],...periods.map(v=>[v,'2026 · '+v+'. çeyrek · Yayımlanan'])],'model',paint):null;
+  const content=box(panel,'budgetRows');
+  function paint(){
+   content.replaceChildren();
+   const quarter=select&&select.value!=='model'?select.value:null;
+   el(content,'p',quarter?'İş ilerlemesi '+quarter+'. çeyrek hedefine göredir. Bütçe kullanımı ocak–kasım dönemini kapsar. Yayımlanmayan sonuçlar çizgiyle gösterilir.':'Kasım 2026 · Temsili gerçekleşmeler yıllık hedef ve ödenekle karşılaştırılır.','muted');
+   comparison(content,['Hedef','Ödenek','Harcama','İş ilerlemesi','Bütçe kullanımı'],allocation(dirs).map(r=>{
+    const g=goals.find(g=>g.code===r.code);
+    const report=quarter?results.find(x=>x.code==='PG'+g.code.slice(1)+'.1'&&+x.report_year===2026&&+x.quarter===+quarter):null;
+    const target=quarter?report?.period_target:g.annual[2026],value=quarter?report?.realized:g.value;
+    const score=attainment(value,target,g.lower);
+    const note=value==null||target==null?'Veri yok':fmt(+value)+' / '+fmt(+target)+' '+g.unit+(g.lower?' · en çok':'');
+    return [cell=>{button(cell,g.code+' · '+g.title,()=>go('catalog',null,undefined,{track:g.code}));el(cell,'small',g.kpi)},
+     money(r.budget),money(r.spent),rateCell(score,'physical',note),rateCell(attainment(r.spent,r.budget),'financial',money(r.budget-r.spent)+' kaldı')];
+   }),'goalComparison');
+  }
+  paint();
+  el(parent,'p','İş ilerlemesi gerçekleşen değerin hedefe oranıdır. Düşük değerin daha iyi olduğu göstergelerde hedef gerçekleşene bölünür. İlerleme %100 ile sınırlıdır. Yeşil çubuğun altında gerçekleşen değer ve hedef, mor çubuğun altında kalan ödenek yer alır.','muted');
  }
  function program(){
   heading('PERFORMANS PROGRAMI','Faaliyetler ve bütçe','2026 · 40 faaliyet, 48 birim hedefi · Temsili müdürlük dağılımı');
@@ -811,7 +858,7 @@ export function createPortal(request){
    results=results.filter(r=>r.code!==e.detail.code||r.quarter!==e.detail.quarter||r.report_year!==e.detail.report_year);
    results.push(e.detail);
    period=e.detail.report_year+'-'+e.detail.quarter;
-   if(view==='goals')render();
+   if(view==='goals'||view==='program'||(view==='org'&&tab==='Bütçe'))render();
   }
  });
  function start(member,token){
