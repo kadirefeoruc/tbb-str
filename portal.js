@@ -1,3 +1,4 @@
+import {components,assignmentText,tasks} from './workshop.js';
 import {conditions as rules} from './conditions.js';
 import {directory,deputies,allocation} from './directorates.js';
 import {goals,objectives} from './plan-data.js';
@@ -54,6 +55,7 @@ function disclosure(parent,label){
 export function createPortal(request){
  const root=document.querySelector('#portal'),nav=document.querySelector('#navigation'),notice=document.querySelector('#notice');
  const special=['flows','strategic-plan','user-admin'];
+ let assignment,assignmentFailed;
  let session,view,records,history,people,results,bridge,manager,ready,failed,editing,dirty,unitId,tab,period,track;
  const unitName=key=>people?.find(d=>d.key===key)?.name||key;
  const sum=key=>people.reduce((total,d)=>total+d[key],0);
@@ -107,6 +109,19 @@ export function createPortal(request){
   }
   for(const key of special)document.getElementById(key).hidden=key!==view;
   root.replaceChildren();notice.replaceChildren();
+  if(session&&['home','strategic-plan','control','org','risk'].includes(view)){
+   if(assignment){
+    const card=box(notice,'block workshopTask');
+    el(card,'strong','Atölye görevim');el(card,'p',assignmentText(assignment));
+    const links=box(card,'tabs');
+    button(links,'Müdürlüğüm',()=>go('org',assignment.unit));
+    button(links,'Bileşenimi aç',()=>go('control'));
+    button(links,'Risk yönetimi',()=>go('risk'));
+   }else if(assignmentFailed){
+    el(notice,'span','Atölye görevi yüklenemedi. ');
+    button(notice,'Yeniden dene',()=>load(bridge));
+   }
+  }
   if(failed){
    el(notice,'span','Güncel kayıtlar alınamadı. Eğitim modeli gösteriliyor. ');
    button(notice,'Yeniden dene',()=>{if(canLeave()){dirty=editing=false;load(bridge)}});
@@ -351,7 +366,7 @@ export function createPortal(request){
   if(view==='control'){
    heading('KAMU İÇ KONTROL STANDARTLARI','İç kontrol','5 bileşen · 18 standart · 79 genel şart');
    const cards=box(root,'gauges'),card=box(root),controls=box(card,'tabs'),rows=Object.entries(rules),names={KOS:'Kontrol ortamı',RDS:'Risk değerlendirme',KFS:'Kontrol faaliyetleri','BİS':'Bilgi ve iletişim','İS':'İzleme'};
-   const group=picker(controls,'Bileşen',[['','Tümü'],...Object.entries(names)],'',()=>paint());
+   const group=picker(controls,'Bileşen',[['','Tümü'],...Object.entries(names)],assignment?.part||'',()=>paint());
    const search=el(controls,'input');search.type='search';search.placeholder='Şart kodu veya metni';search.oninput=()=>paint();
    if(session){
     el(card,'small','Kişisel çalışma taslağı · 0–4 ölçüt ve A–D kanıt puanı. Oturum kapandığında veya sayfa yenilendiğinde silinir. Önce taslağınızı indirin.');
@@ -619,13 +634,14 @@ export function createPortal(request){
  async function load(current){
   ready=failed=false;render();
   try{
-   const [rows,pub,published]=await Promise.all([
+   const [rows,pub,published,mine]=await Promise.all([
     session?request('/rest/v1/unit_versions?select=unit_no,revision,recorded_at,data,approved&order=revision.asc,unit_no.asc',{token:session}):request('/rest/v1/rpc/published_units'),
     request('/rest/v1/rpc/published_results'),
-    session?[]:request('/rest/v1/rpc/published_flows')
+    session?[]:request('/rest/v1/rpc/published_flows'),
+    session?tasks(request,session,{op:'mine'}).catch(()=>false):null
    ]);
    if(current!==bridge)return;
-   history=rows;results=pub;if(!session)records=latest(published);merge();
+   assignmentFailed=mine===false;assignment=mine||null;history=rows;results=pub;if(!session)records=latest(published);merge();
   }catch{if(current!==bridge)return;failed=true}
   ready=true;render();
  }
@@ -638,10 +654,10 @@ export function createPortal(request){
   }
  });
  function start(member,token){
-  trail.length=0;dialog.close();dialog.replaceChildren();draft={};summary=[];year=2026;filter='';hide();session=token;manager=member?.role==='manager';
+  assignment=null;assignmentFailed=false;trail.length=0;dialog.close();dialog.replaceChildren();draft={};summary=[];year=2026;filter='';hide();session=token;manager=member?.role==='manager';
   unitId=null;editing=dirty=false;view='home';track='';period='model';
   records=examples();history=[];people=directory;results=[];
-  const current={context:()=>({people,records,view,unitId,track,flow:view==="flows"?current.flow:null}),name:unitName,refresh(rows){if(current===bridge){records=rows;if(ready&&!editing&&!['monthly','report','settings'].includes(view)&&!special.includes(view))render()}}};
+  const current={context:()=>({people,records,view,unitId,track,assignment,flow:view==="flows"?current.flow:null}),name:unitName,refresh(rows){if(current===bridge){records=rows;if(ready&&!editing&&!['monthly','report','settings'].includes(view)&&!special.includes(view))render()}}};
   bridge=current;load(current);request('/rest/v1/rpc/str_monthly_public').then(x=>{if(bridge===current)summary=x||[]}).catch(()=>{});return current;
  }
  document.querySelector('#home').onclick=()=>go('home');

@@ -1,6 +1,6 @@
-import { createPortal } from "./portal.js?v=guide5018";
+import { createPortal } from "./portal.js?v=team35";
 import { openFlows } from "./flows.js?v=diamond1";
-import { mountUserAdmin, unmountUserAdmin } from "./user-admin.js?v=reset79fa24f";
+import { mountUserAdmin, unmountUserAdmin } from "./user-admin.js?v=team35";
 import { openStrategicPlan, closeStrategicPlan } from "./strategic-plan.js";
 
 const login = document.querySelector("#login");
@@ -261,7 +261,7 @@ function mountAssistant(bridge,token){
  root.querySelector('button').onclick=async()=>{
   dialog.showModal();if(busy)return;
   const c=bridge.context(),p=c.records?.find(r=>r.process_id===c.flow)?.data;
-  const unit=c.people?.[c.unitId]||c.people?.find(d=>d.key===p?.owner);
+  const unit=c.people?.[c.unitId]||c.people?.find(d=>d.key===p?.owner)||c.people?.[c.assignment?.unit];
   const goal=aiGoals.find(x=>x.code===c.track);
   const rows=c.view==='control'?[...document.querySelectorAll('.standards tbody tr')]:[];
   const code=rows.length===1?rows[0].cells[0].textContent:rows.find(r=>r.cells[0].textContent===lastCode)?.cells[0].textContent;

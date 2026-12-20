@@ -1,3 +1,4 @@
+import {workshopPanel} from "./workshop.js";
 const panel = document.querySelector("#user-admin");
 const content = document.querySelector("#user-admin-content");
 const roleNames = {
@@ -33,6 +34,7 @@ export function mountUserAdmin(request, token) {
         <button type="submit">Hesap oluştur</button>
       </form>
     </details>
+    <section data-workshop></section>
     <p role="status" data-admin-status></p>
     <button type="button" data-reload>Listeyi yenile</button>
     <div class="plan-table"><table>
@@ -57,6 +59,7 @@ export function mountUserAdmin(request, token) {
   const newRole = roleSelect("participant");
   form.querySelector("[data-new-role]").append(newRole);
   const table = content.querySelector("tbody");
+  const refreshWorkshop=workshopPanel(content.querySelector("[data-workshop]"),request,token);
   const reset = content.querySelector("[data-reset]");
   const resetForm = reset.querySelector("form");
   const launch = content.querySelector("[data-open-reset]");
@@ -105,6 +108,7 @@ export function mountUserAdmin(request, token) {
     try {
       const { users } = await call({ action: "list" });
       if (current !== revision) return;
+      refreshWorkshop(users);
       const quota=body=>request("/rest/v1/rpc/str_ai",{method:"POST",token,body});
       const limits=await quota({op:"list"}).catch(()=>null);
       if(current!==revision)return;
