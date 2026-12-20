@@ -1,4 +1,4 @@
-import {directory} from './directorates.js';
+import {directory} from './directorates.js?v=olcu33';
 import {conditions} from './conditions.js';
 
 export const components={KOS:'Kontrol ortamı',RDS:'Risk değerlendirme',KFS:'Kontrol faaliyetleri',BİS:'Bilgi ve iletişim',İS:'İzleme'};

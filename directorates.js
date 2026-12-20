@@ -1,5 +1,7 @@
+import {outputs} from './outcomes.js?v=olcu33';
+import {goals} from './plan-data.js';
 import {teams,mission,duty} from './fen.js?v=role30';
-import {units,examples} from './flow-model.js?v=role30';
+import {units,examples} from './flow-model.js?v=olcu33';
 
 // Deputy, appropriation (million TL), subunits, lead position, sensitive task,
 // evidence, programme activities, unit performance thresholds (first review).
@@ -43,14 +45,34 @@ const workload=[
  [80,4000],[8,400],[120,9000],[45,13500],[70,100],[180,95],[25,230],
  [10,1500],[3,32],[65,8500],[150,2600],[180,1050],[22,30],[20,900],[25,5000],[120,150]
 ];
+// Keep the registered BH codes and their storage modes intact. A selected process
+// measure uses its existing monthly code, even when it is a main programme KPI.
+const strategic={'SÜ-003': ['H1.3',1000],'SÜ-013':['H2.3',1],'SÜ-016':['H2.1',1],'SÜ-046':['H3.1',1],'SÜ-056':['H4.3',1]};
+const selected={
+ 0:[[1,'Çıktı',28],[2,'Çıktı',4000],null],
+ 4:[null,null,[23,'Sonuç',95]],
+ 5:[null,[27,'Çıktı',240],[28,'Sonuç',95]],
+ 12:[null,null,[63,'Sonuç',95]],
+ 15:[null,null,[78,'Sonuç',80]]
+};
 for(const d of directory){
  const [minutes,output]=workload[d.id];
  const targets=[d.thresholds[0],minutes,output];
- d.kpis=['Sonuç','Verimlilik','Çıktı'].map((type,i)=>{
+ d.registered=['Sonuç','Verimlilik','Çıktı'].map((type,i)=>{
   const r=seeds[d.id*5+i];
   const metric=r.data.metrics.find(m=>m.type===type);
   const factor=type==='Verimlilik'&&metric.unit==='saat'?60:1;
-  return {ref:r.data.ref,type,target:targets[i]/factor,lower:i===1,unit:metric.unit,baseUnit:metric.baseUnit};
+  const link=strategic[r.data.ref];
+  const target=link?goals.find(g=>g.code===link[0]).annual[2026]*link[1]:targets[i]/factor;
+  return {ref:r.data.ref,type,target,lower:i===1,unit:metric.unit,baseUnit:metric.baseUnit,code:'BH-'+d.ref+'-'+(i+1),proof:outputs[d.id*5+i][1]};
+ });
+ d.kpis=d.registered.map((k,i)=>{
+  const spec=selected[d.id]?.[i];
+  if(!spec)return k;
+  const [n,type,target]=spec,p=seeds[n-1].data;
+  const index=p.metrics.findIndex(m=>m.type===type&&m.step===3);
+  const m=p.metrics[index];
+  return {ref:p.ref,type,target,lower:false,unit:m.unit,baseUnit:m.baseUnit,code:p.ref+'-'+(index+1),proof:outputs[n-1][1]};
  });
 }
 

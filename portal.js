@@ -7,11 +7,11 @@ import {breakdown} from './expenses.js?v=cost25';
 import {lanes} from './lanes.js?v=fen24';
 import {managerDuty,structure,articles as fenArticles,sequence} from './fen.js?v=role30';
 import {contact,contactCard,civicNav,publicPage,editorial} from './civic.js?v=denk31';
-import {components,assignmentText,tasks} from './workshop.js';
+import {components,assignmentText,tasks} from './workshop.js?v=olcu33';
 import {conditions as rules} from './conditions.js';
-import {directory,deputies,allocation} from './directorates.js?v=role30';
+import {directory,deputies,allocation} from './directorates.js?v=olcu33';
 import {goals as baseGoals,objectives as baseObjectives} from './plan-data.js';
-import {examples,latest,measure,categories} from './flow-model.js?v=role30';
+import {examples,latest,measure,categories} from './flow-model.js?v=olcu33';
 import {draw} from './flow-drawing.js?v=diamond1';
 
 function el(parent,tag,text='',cls=''){
@@ -185,7 +185,7 @@ export function createPortal(request){
   if(['monthly','publicActions','report','settings'].includes(view)){
    const host=box(root,'monthly-host');
    host.textContent='İzleme ekranı yükleniyor.';
-   import('./monthly.js?v=denk31').then(module=>{
+   import('./monthly.js?v=olcu33').then(module=>{
     if(!host.isConnected)return;
     host.replaceChildren();
     if(view!=='publicActions'&&session)module.monthly(host,request,session,people,records,manager,{
@@ -582,7 +582,7 @@ export function createPortal(request){
     el(bio,'p','Bu özgeçmiş eğitim amacıyla oluşturulmuştur. Selin Yalın, 2005 yılında inşaat mühendisliği bölümünden mezun oldu. Mesleğe yol ve altyapı projelerinde saha mühendisi olarak başladı. 2010 yılında belediyede yapım kontrol mühendisi olarak göreve başladı. Kaldırım yenileme, yağmur suyu hatları ve kamu binalarının onarımında çalıştı.');
     el(bio,'p','2016 yılında Yol Bakım, Altyapı ve Ulaşım Şefliğini üstlendi. Aynı noktaya gelen başvuruların tek iş emrinde birleştirilmesi ve tamamlanan işlerin sahada doğrulanması çalışmalarını yönetti. 2022 yılından bu yana TBB STR Belediyesi Fen İşleri Müdürü olarak görev yapıyor.');
    }
-   stats(root,[['Ödenek',money(d.budget),'2026'],['Süreç',linked.length,'Sahip ve paydaş'],['Stratejik hedef',goalList.length,'Bağlı hedef'],['Birim hedefi',d.thresholds.length,'Performans programı']]);
+   stats(root,[['Ödenek',money(d.budget),'2026'],['Süreç',linked.length,'Sahip ve paydaş'],['Stratejik hedef',goalList.length,'Bağlı hedef'],['Birim hedefi',d.kpis.length,'Performans programı']]);
    const card=box(root);el(card,'h2','Görev alanı');documentRef(card,d,'GA');el(card,'p',d.mission);
    budget(card,d);expenses(card,d);
    if(session){el(card,'h3','Atölye incelemesi');el(card,'p',d.evidence)}
@@ -682,6 +682,7 @@ export function createPortal(request){
  }
  function documentRef(card,d,type){
   const info=type==='OŞ'||(d.id===0&&['GT','YÖN'].includes(type))?{...d,revision:(d.revision||0)+(d.id===0?(type==='OŞ'||type==='GT'?2:1):0),recorded_at:Math.max(Date.parse(d.recorded_at||'2026-12-21'),Date.parse('2026-12-21'))}:d;
+  if(type==='HG'){el(card,'small','HG-'+d.ref+' · '+revisionInfo({...d,revision:(d.revision||0)+1,recorded_at:Math.max(Date.parse(d.recorded_at||'2026-12-21'),Date.parse('2026-12-21'))}),'recordStamp');return}
   el(card,'small',(type==='MD'?d.ref:type+'-'+d.ref)+' · '+revisionInfo(info),'recordStamp');
 
  }
@@ -692,7 +693,7 @@ export function createPortal(request){
   table(parent,['Süreç ve gösterge','Hedef','Ölçüm','İlerleme','Durum'],unitMeasures(d,records,measure).map(({k,r,m,value,score})=>{
    const v=value??'—';
    const suffix=' '+k.unit+(k.baseUnit&&k.unit!=='%'?'/'+k.baseUnit:'');
-   return [c=>{el(c,'b',r?.data.name||'—');if(r)el(c,'small',r.data.ref+' · '+revisionInfo(r));el(c,'small',m?.name||'Eşleşen ölçüm yok')},
+   return [c=>{el(c,'b',r?.data.name||'—');if(r)el(c,'small',r.data.ref+' · '+revisionInfo(r));el(c,'small',m?.name||'Eşleşen ölçüm yok');if(m){const note=disclosure(c,'Ölçüm yöntemi');el(note,'p',k.code+' · '+(k.type==='Sonuç'?'Koşulu sağlayan kayıt sayısı / incelenen ilgili kayıt sayısı × 100. Eğitim örneği 100 gözlem üzerinden hesaplanır.':k.lower?'Toplam işlem süresi / tamamlanan iş miktarı. Düşük süre daha iyidir.':'Dönemde tamamlanan miktarların toplamı.'));el(note,'p','Doğrulama kaydı · '+k.proof)}},
     (k.lower?'≤ ':'≥ ')+fmt(k.target)+suffix,v==='—'?v:fmt(v)+suffix,
     pct(score),score==null?'Veri yok':score===100?'Ulaşıldı':'İzlenmeli'];
   }));
@@ -793,7 +794,7 @@ export function createPortal(request){
   for(const row of host.querySelectorAll('tbody tr'))[...row.cells].forEach((cell,i)=>cell.dataset.label=headers[i]);
  }
  function programRows(parent,dirs){
-  el(parent,'p','Ocak–Kasım 2026 · İş ilerlemesi, müdürlüğün ölçülen sonuç, verimlilik ve çıktı hedeflerine ulaşma oranlarının eşit ağırlıklı ortalamasıdır.','muted');
+  el(parent,'p','Ocak–Kasım 2026 · İş ilerlemesi, müdürlüğün ölçülen birim hedeflerine ulaşma oranlarının eşit ağırlıklı ortalamasıdır.','muted');
   comparison(parent,['Müdürlük','Program faaliyetleri','Ödenek','Harcama','Bakiye','İş ilerlemesi','Bütçe kullanımı'],dirs.map(d=>[
    c=>button(c,d.name,()=>go('org',d.id)),activity(d),money(d.budget),money(d.spent),money(d.budget-d.spent),
    rateCell(unitAttainment(d,records,measure),'physical'),rateCell(attainment(d.spent,d.budget),'financial')
@@ -852,8 +853,9 @@ export function createPortal(request){
     steps.open=true;
     table(steps,['Adım','Müdürlük','Görevli','Üretilen kayıt'],sequence(p).filter(n=>![0,4].includes(n.k)).map((n,i)=>[(i+1)+' · '+n.label,unitName(n.unit),n.position||people.find(d=>d.key===n.unit)?.role,n.record||'—']));
    }else table(steps,['Adım','Müdürlük','Görevli'],p.nodes.filter(n=>![0,4].includes(n.k)).map(n=>[n.label,unitName(n.unit),n.k===2?'Şef':people.find(d=>d.key===n.unit)?.role]));
-   el(details,'h3','Süreç ölçümleri');
+   el(details,'small','Çıktı dönem toplamıdır. Birim süre, toplam işlem süresinin iş miktarına bölümüdür. Temsili sonuç ve kalite oranları 100 gözlem üzerinden gösterilir.');
    if(key&&key!==p.owner)el(details,'small','Gösterilen değerler ortak sürecin tamamına aittir.');
+   el(details,'h3','Süreç ölçümleri');
    table(details,['Dönem','Tür','Gösterge','Pay / toplam','İş miktarı','Değer'],p.metrics.map(m=>{
     const value=measure(m);
     return [m.year+(m.sample?' · Temsili':''),m.type,m.name,m.total===''?'—':fmt(m.total),m.base===''?'—':fmt(m.base)+' '+m.baseUnit,value==='—'?value:fmt(value)+' '+m.unit+(m.baseUnit&&m.unit!=='%'?'/'+m.baseUnit:'')];

@@ -1,5 +1,5 @@
-import {directory} from './directorates.js';
-import {examples, measure} from './flow-model.js';
+import {directory} from './directorates.js?v=olcu33';
+import {examples, measure} from './flow-model.js?v=olcu33';
 import {goals} from './plan-data.js';
 export const areas={plan:'Performans programı',control:'İç kontrol uyum eylemleri',risk:'Risk kontrol eylemleri',process:'Süreç göstergeleri'};
 export const labels={draft:'Taslak',submit:'Müdür onayında',approve:'Strateji incelemesinde',return:'İade',accept:'Kesinleşti',publish:'Yayımlandı',ask:'Ek süre talebi',grant:'Ek süre onayı',deny:'Ek süre reddi',assign:'Atama',remove:'Görev sonu',plan:'Dağılım'};
@@ -20,10 +20,10 @@ export function catalogue(){
   const base={unit:d.id,mode:'progress',measure:'%',example:true,start:'2026-01',end:'2026-12',annual:{2026:100}};
   items.push({...base,code:'IK-'+d.ref,area:'control',name:d.control,condition:refs[d.id]});
   items.push({...base,code:'RK-'+d.ref,area:'risk',name:d.risk,goals:first.targets,process:first.ref,risk:first.name+' faaliyetinde uygunluk eşiğinin altına düşülmesi'});
-  for(const [i,k] of d.kpis.entries()){
+  for(const [i,k] of d.registered.entries()){
    const p=rows.find(r=>r.data.ref===k.ref).data;
    const m=p.metrics.find(m=>m.type===k.type&&m.step===3);
-   items.push({code:'BH-'+d.ref+'-'+(i+1),area:'plan',unit:d.id,name:p.name+' · '+m.name,mode:['percent','rate','sum'][i],
+   items.push({code:'BH-'+d.ref+'-'+(i+1),area:'plan',unit:d.id,name:m.name,proof:k.proof,mode:['percent','rate','sum'][i],
     lower:k.lower,measure:m.unit+(i===1?'/'+m.baseUnit:''),base:m.baseUnit,process:p.ref,goals:p.targets,annual:{2026:k.target}});
   }
  }
@@ -34,6 +34,11 @@ export function catalogue(){
     name:p.name+' · '+m.name,mode,measure:m.unit+(mode==='rate'?'/'+m.baseUnit:''),base:m.baseUnit,lower:m.type==='Verimlilik',
     reference:measure(m),type:m.type});
   }
+ }
+ for(const d of directory)for(const k of d.kpis){
+  const item=items.find(i=>i.code===k.code);
+  item.primary=true;item.proof=k.proof;item.annual={2026:k.target};
+  if(item.area==='process')item.name=rows.find(r=>r.data.ref===k.ref).data.metrics.find(m=>m.type===k.type&&m.step===3).name;
  }
  return items;
 }

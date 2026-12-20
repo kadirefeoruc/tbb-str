@@ -1,5 +1,5 @@
 import {lanes} from './lanes.js?v=fen24';
-import {categories,units,kinds,latest,measure,validate} from './flow-model.js?v=role30';
+import {categories,units,kinds,latest,measure,validate} from './flow-model.js?v=olcu33';
 import {draw,contains,decisionMinY} from './flow-drawing.js?v=diamond1';
 
 function el(parent,tag,text='',cls=''){

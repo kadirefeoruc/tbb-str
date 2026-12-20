@@ -1,5 +1,5 @@
 import {enrich} from './fen.js?v=role30';
-import {outcomes} from './outcomes.js';
+import {outcomes,outputs,resultNames,metricTitle} from './outcomes.js?v=olcu33';
 import {services} from './services.js';
 export const categories=['Stratejik','Temel','Destek','Finansal','Operasyonel'];
 export const units=['Fen İşleri','Destek Hizmetleri','Park ve Bahçeler','Temizlik İşleri','Mali Hizmetler','İnsan Kaynakları ve Eğitim','Yazı İşleri','Bilgi İşlem','Basın Yayın ve Halkla İlişkiler','Sosyal Yardım İşleri','İmar ve Şehircilik','Emlak ve İstimlak','Kültür ve Sosyal İşler','Ruhsat ve Denetim','Zabıta','Hukuk İşleri'];
@@ -56,18 +56,18 @@ export function examples(){
   const long=+minutes>=120;
   const metric=(type,name,total,unit,base='',baseUnit='',step=3)=>({type,name,total,unit,base,baseUnit,step,year:2026,sample:true});
   const metrics=[
-   metric('Girdi','Personel emeği',+hours,'kişi-saat'),
-   metric('Çıktı',i===0?'Asfaltlanan yol':i===10?'Temizlenen alan':name+' · iş miktarı',+volume,amountUnit),
-   metric('Kalite','İlk kontrolde uygunluk oranı',+quality,'%',100,'kontrol'),
-   metric('Verimlilik',i===0?'Asfalt serim süresi':i===10?'Park temizlik süresi':name+' süresi',
+   metric('Girdi',metricTitle(i,'Girdi',name),+hours,'kişi-saat'),
+   metric('Çıktı',outputs[i][0],+volume,amountUnit),
+   metric('Kalite',metricTitle(i,'Kalite',name),+quality,'%',100,'kontrol'),
+   metric('Verimlilik',metricTitle(i,'Verimlilik',name),
      +(+volume*minutes/(long?60:1)).toFixed(6),long?'saat':'dk',+volume,amountUnit)
   ];
   if(i===10)metrics.push(metric('Verimlilik','Çim biçme süresi',12000,'dk',60000,'m²',4));
-  const [outcome,percentage]=outcomes[i];
-  metrics.push(metric('Sonuç',outcome,+percentage,'%',100,'gözlem'));
+  const [,percentage]=outcomes[i];
+  metrics.push(metric('Sonuç',resultNames[i],+percentage,'%',100,'gözlem'));
   // Preserve the two identifiers used by earlier saved versions.
   const id=i===10?1:i>0&&i<10?i+1:i;
-  return {process_id:'20270000-0000-4000-8000-'+String(id).padStart(12,'0'),revision:0,...(i<5?{recorded_at:'2026-12-20'}:{}),
+  return {process_id:'20270000-0000-4000-8000-'+String(id).padStart(12,'0'),revision:0,recorded_at:'2026-12-21',
    data:{name,category:categories[+category],targets:goals.split(' ').map(x=>'H'+x),units:[...new Set([owner,...nodes.map(n=>n.unit)])],
     ref:'SÜ-'+String(i+1).padStart(3,'0'),owner,nodes,edges,metrics}};
  });
@@ -79,6 +79,13 @@ export function latest(versions){
   const prev=index.get(row.process_id);
   if(!prev||row.revision>prev.revision){
    const data={...row.data};
+   // Preserve manually renamed measures and the underlying saved version.
+   const n=Number(prev?.data.ref?.slice(3))-1;
+   if(outputs[n]){
+    const service=services[n].split('|')[2];
+    const legacy={'Girdi':'Personel emeği','Sonuç':outcomes[n][0],'Çıktı':n===0?'Asfaltlanan yol':n===10?'Temizlenen alan':service+' · iş miktarı','Kalite':'İlk kontrolde uygunluk oranı','Verimlilik':n===0?'Asfalt serim süresi':n===10?'Park temizlik süresi':service+' süresi'};
+    data.metrics=data.metrics.map(m=>m.sample&&m.step===3&&legacy[m.type]===m.name?{...m,name:metricTitle(n,m.type,service)}:m);
+   }
    data.ref ||= prev?.data.ref||'SÜ-'+row.process_id.slice(0,8).toUpperCase();
    if(!data.units.includes(data.owner))data.owner=data.units.includes(prev?.data.owner)?prev.data.owner:data.units[0];
    index.set(row.process_id,{...row,data});

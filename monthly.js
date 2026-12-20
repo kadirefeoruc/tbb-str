@@ -1,4 +1,4 @@
-import {baseItems,areas,labels,modes,offices,available,value,deviation,assessment,validateEntry,aggregate,stateAt,totals,windowFor,planMonths,round} from './monthly-model.js';
+import {baseItems,areas,labels,modes,offices,available,value,deviation,assessment,validateEntry,aggregate,stateAt,totals,windowFor,planMonths,round} from './monthly-model.js?v=olcu33';
 import {conditions} from './conditions.js';
 import {goals} from './plan-data.js';
 import {exportTables} from './monthly-export.js';
@@ -51,6 +51,7 @@ function cards(p,rows){
 function facts(p,i){
  el(p,'small',[i.code,i.type,i.condition,i.process,i.goals?.join(' · '),i.example?'Eğitim örneği':''].filter(Boolean).join('  /  '));
  el(p,'h3',i.name);
+ if(i.proof)el(p,'p','Doğrulama kaydı · '+i.proof);
  if(i.condition)el(p,'p',conditions[i.condition]);
  if(i.risk)el(p,'p','Risk · '+i.risk);
  if(i.source)el(p,'small','Kaynak · '+i.source);
@@ -221,6 +222,17 @@ export function monthly(parent,request,token,people,processes,isManager,initial=
    el(b,'strong',stats.filled+' / '+stats.count);el(b,'small',stats.final+' kesinleşen · '+stats.returned+' iade');
   }
   const rows=list.filter(i=>i.area===category);
+  if(category==='plan'&&year()==='2026'){
+   const main=list.filter(i=>i.primary);
+   if(main.length){
+    const block=div(root);
+    el(block,'h3','Birim performans hedefleri · 2026');
+    el(block,'p','SÜ kodlu hedefler süreç kaydını kullanır. Aynı ölçüm için ikinci bir giriş gerekmez. Tüm program kayıtları aşağıda listelenir.','muted');
+    grid(block,['Gösterge','Yıllık hedef','Dönem değeri','İşlem'],main.sort((a,b)=>a.process.localeCompare(b.process)).map(i=>[
+     i.code+' · '+i.name,fmt(plan(i)?.annual??i.annual[2026])+' '+i.measure,fmt(value(i.mode,get(i)?.data)),
+     c=>btn(c,page==='planning'?'Hedefi planla':'Ölçüm kaydını aç',()=>page==='planning'?distribute(i):detail(i),'plain')]));
+   }
+  }
   if(page==='planning')return planning(rows);
   const card=div(root),head=div(card,'m-tools');
   const input=field(head,'Ara','search',search,'search');input.placeholder='Kod, hedef veya faaliyet';
