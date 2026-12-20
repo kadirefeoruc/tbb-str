@@ -1,3 +1,4 @@
+import {staffFor} from './fen-staff.js?v=staff28';
 import {attainment,unitAttainment} from './budget-progress.js?v=budget27';
 import {standards} from './standards.js?v=rev26';
 import {publicGuide} from './public-guide.js?v=rev26';
@@ -506,6 +507,31 @@ export function createPortal(request){
   const link=el(card,'a','Kamu Hizmetlerinin Sunumunda Uyulacak Usul ve Esaslara İlişkin Yönetmelik · Madde 6 ve 12, Ek 2 ve Ek 3');
   link.href='https://www.resmigazete.gov.tr/eskiler/2009/07/20090731-1.htm';link.target='_blank';link.rel='noopener noreferrer';
  }
+ function rosterPanel(d,team,staff,focus=-1){
+  panel(team+' Şefliği');
+  el(dialog,'small',d.name+' Müdürlüğü · '+staff.length+' kişi · Kurgu personel ve temsili iş iletişim bilgileri','recordStamp');
+  if(!staff.length){el(dialog,'p','Bu şeflik için henüz personel kaydı yayımlanmadı.');return}
+  el(dialog,'p','Görev tanımını incelemek için personelin adına tıklayın.');
+  const group=box(dialog,'teamRoster');
+  for(const [j,p] of staff.entries()){
+   const detail=el(group,'details'),head=el(detail,'summary');
+   el(head,'strong',p.person);
+   el(head,'span',p.position+' · '+p.profession);
+   el(head,'small',p.unit);
+   el(head,'span','İş telefonu · '+p.phone);
+   el(head,'span',p.mail);
+   const duty=box(detail,'jobDescription');
+   el(duty,'strong','Görev tanımı');
+   el(duty,'small',p.ref+' · Revizyon No. 01 · 21.12.2026','recordStamp');
+   el(duty,'p',p.task);
+   for(const [k,v] of [['Kontrol sorumluluğu',p.control],['Hazırladığı kayıtlar',p.record],['Bağlı olduğu yönetici',p.supervisor]]){
+    el(duty,'b',k);el(duty,'p',v);
+   }
+   if(j===focus)detail.open=true;
+  }
+  dialog.scrollTop=0;
+  if(focus>=0)group.children[focus].scrollIntoView({block:'nearest'});
+ }
  function profile(d){
   button(root,'← Tüm müdürlükler',()=>go('org'));
   heading(d.ref+'   /   '+deputies[d.branch],d.name+' Müdürlüğü','İlk yayın 30.11.2026 · '+(d.revision?'Sürüm '+d.revision+' · '+date(d.recorded_at)+(d.approved?' · Yayımlandı':' · Taslak'):'Eğitim modeli'));
@@ -515,7 +541,7 @@ export function createPortal(request){
   const goalList=goals.filter(g=>linked.some(r=>r.data.targets.includes(g.code)));
   stats(root,[['Ödenek',money(d.budget),'2026'],['Bütçe kullanımı',rateLabel(attainment(d.spent,d.budget)),money(d.spent)],['İş ilerlemesi',rateLabel(unitAttainment(d,records,measure)),'3 birim hedefi'],['Stratejik plan',goalList.length+' hedef',linked.length+' bağlı süreç']]);
   const tabs=box(root,'tabs');
-  for(const label of ['Genel bakış',...(d.id===0?['Alt organizasyon']:[]),'Görevler','Yönetmelik','Hizmet standartları','Hedefler','Süreçler','Bütçe','Belgeler',...(session?['Birim planları']:[]),...(manager?['Yönetim']:[])]){
+  for(const label of ['Genel bakış','Alt organizasyon','Görevler','Yönetmelik','Hizmet standartları','Hedefler','Süreçler','Bütçe','Belgeler',...(session?['Birim planları']:[]),...(manager?['Yönetim']:[])]){
    button(tabs,label,()=>go('org',d.id,label),label===tab?'chosen':'plain');
   }
   if(tab==='Genel bakış'){
@@ -532,14 +558,27 @@ export function createPortal(request){
    if(session){el(card,'h3','Atölye incelemesi');el(card,'p',d.evidence)}
    unitPerformance(card,d);
   }
-  if(d.id===0&&tab==='Alt organizasyon'){
+  if(tab==='Alt organizasyon'){
    const card=box(root);el(card,'h2','Müdürlük organizasyon şeması');
    documentRef(card,d,'OŞ');
    el(card,'h3',d.name+' Müdürü','fenBoss');
+   const branches=d.id===0?structure(d):d.teams.split('/').map(t=>[t.trim(),'',[]]);
+   el(card,'p',d.id===0?'Şeflik başlığından ekip listesine, amirlik veya bürodan görev tanımına ulaşabilirsiniz. İsimler ve iletişim bilgileri kurgudur.':'Personel bilgileri için şeflik başlığını seçin.','muted');
    const tree=box(card,'fenTree');
-   for(const [team,,roles] of structure(d)){
-    const branch=el(tree,'article');el(branch,'h3',team+' Şefliği');
-    for(const [unit,role] of roles){const item=el(branch,'section');el(item,'strong',unit);el(item,'small',role)}
+   tree.style.gridTemplateColumns='repeat('+Math.min(4,branches.length)+',minmax(0,1fr))';
+   for(const [team,,roles] of branches){
+    const staff=d.id===0?staffFor(team):[];
+    const branch=el(tree,'article');
+    const open=button(branch,team+' Şefliği',()=>rosterPanel(d,team,staff),'staffTeam');
+    open.setAttribute('aria-haspopup','dialog');
+    el(open,'small',staff.length?staff.length+' kişi · Ekibi gör →':'Personel listesi →');
+    for(const [i,[unit,role]] of roles.entries()){
+     const item=el(branch,'section');
+     const link=button(item,unit,()=>rosterPanel(d,team,staff,i+1),'staffUnit');
+     link.setAttribute('aria-haspopup','dialog');
+     el(link,'small',role);
+     if(staff[i+1])el(link,'span',staff[i+1].person+' ↗');
+    }
    }
    button(card,'Görev ve sorumlulukları incele',()=>go('org',d.id,'Görevler'));
   }
@@ -584,7 +623,7 @@ export function createPortal(request){
    const card=box(root);el(card,'h2','Belge ve revizyon kaydı');
    documentRef(card,d,'BL');
    el(card,'p','Bilgi ve belgeler müdürlük kaydının revizyonunu paylaşır. İş akışları kendi sürümleriyle izlenir. İlk yayında revizyon 01 olarak başlar.');
-   for(const [k,l,dest=l] of [['İLT','İletişim','Genel bakış'],['GA','Görev alanı','Genel bakış'],...(!d.id?[['OŞ','Alt organizasyon'],...(contact(d).director==='Selin Yalın'?[['ÖZ','Müdür özgeçmişi','Genel bakış']]:[])]:[]),['YÖN','Yönetmelik'],['GT','Görevler'],['HST','Hizmet standartları'],['HG','Hedefler'],['BÜT','Bütçe'],['SÜL','Süreçler'],...(session?[['İK','İç kontrol uyum planı','Birim planları'],['RK','Risk kontrol planı','Birim planları']]:[])]){
+   for(const [k,l,dest=l] of [['İLT','İletişim','Genel bakış'],['GA','Görev alanı','Genel bakış'],['OŞ','Alt organizasyon'],...(!d.id&&contact(d).director==='Selin Yalın'?[['ÖZ','Müdür özgeçmişi','Genel bakış']]:[]),['YÖN','Yönetmelik'],['GT','Görevler'],['HST','Hizmet standartları'],['HG','Hedefler'],['BÜT','Bütçe'],['SÜL','Süreçler'],...(session?[['İK','İç kontrol uyum planı','Birim planları'],['RK','Risk kontrol planı','Birim planları']]:[])]){
     const line=box(card,'recordIndex');button(line,l,()=>go('org',d.id,dest));documentRef(line,d,k)
    }
    for(const r of linked)el(card,'small',r.data.ref+' · '+r.data.name+' · '+revisionInfo(r),'recordStamp');
@@ -612,7 +651,8 @@ export function createPortal(request){
   return 'Revizyon No. '+String(1+Number(r.revision||0)).padStart(2,'0')+' · Son güncelleme '+date(r.recorded_at||'2026-12-20')+(r.approved===false?' · Taslak':'');
  }
  function documentRef(card,d,type){
-  el(card,'small',(type==='MD'?d.ref:type+'-'+d.ref)+' · '+revisionInfo(d),'recordStamp');
+  const info=type==='OŞ'?{...d,revision:(d.revision||0)+(d.id===0?1:0),recorded_at:Math.max(Date.parse(d.recorded_at||'2026-12-21'),Date.parse('2026-12-21'))}:d;
+  el(card,'small',(type==='MD'?d.ref:type+'-'+d.ref)+' · '+revisionInfo(info),'recordStamp');
 
  }
  function unitPerformance(parent,d){

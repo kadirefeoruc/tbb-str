@@ -80,3 +80,19 @@
  #portal .rateLine strong{text-align:left}
 }
 #portal .goalComparison .budgetRate{vertical-align:top;padding-top:1.25rem}
+#portal .staffTeam{width:100%;padding:13px 8px;background:#554fab;color:white;min-height:92px;line-height:1.35;font-weight:700;border-radius:12px}
+#portal .staffTeam:hover{background:#413b92}
+#portal .staffTeam small{color:#efedff;font-weight:500}
+#portal .staffUnit{width:100%;display:block;background:transparent;padding:0;color:#293650;text-align:left;font-size:15px;line-height:1.4}
+#portal .staffUnit small{font-weight:400}
+#portal .staffUnit span{display:block;color:#51469f;font-size:13px;margin-top:8px}
+#portal .staffUnit:hover span{text-decoration:underline}
+.teamRoster details{margin:10px 0;border:1px solid #dce0f3;border-radius:14px;overflow:hidden}
+.teamRoster summary{padding:15px;background:#f3f5ff;cursor:pointer;color:#443c98;line-height:1.45}
+.teamRoster summary :is(span,small){display:block;font-size:14px;font-weight:400;color:#344260;overflow-wrap:anywhere}
+.teamRoster summary small{color:#565c73;margin:2px 0 8px}
+.teamRoster summary strong{font-size:17px}
+.teamRoster .jobDescription{padding:16px;line-height:1.55}
+.teamRoster .jobDescription p{margin:4px 0 12px}
+@media(max-width:960px){#portal .fenTree{grid-template-columns:1fr 1fr!important}}
+@media(max-width:560px){#portal .fenTree{grid-template-columns:1fr!important}}
