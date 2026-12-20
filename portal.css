@@ -299,3 +299,48 @@ body .wrap{width:94%}
 @media(min-width:980px){#portal .editor{max-width:950px;margin-left:auto;border-left:4px solid #8175ed;box-shadow:0 5px 30px #29356e12}}
 @media(max-width:980px){#membership-role{display:block;font-size:0}#membership-role:before{content:'Profil';font-size:12px}}
 @media(max-width:400px){.quick select{max-width:68px}.top #signin{padding:6px}}
+.pageBack{display:inline-flex;align-items:center;margin:0 0 14px;padding:8px 15px;background:#fff;border:1px solid #d9ddf4;box-shadow:0 2px 5px #36488408}
+.riskMeters progress::-webkit-progress-value{background:var(--tone)}
+.riskMeters progress::-moz-progress-bar{background:var(--tone)}
+#portal .riskGrid table{table-layout:fixed;border-collapse:separate;border-spacing:2px;min-width:530px}
+#portal .riskGrid th,#portal .riskGrid td:first-child{background:#05204a;color:white;white-space:normal;font-size:14px;font-weight:600;padding:10px 5px;text-align:center}
+#portal .riskGrid th:first-child{width:20%}
+#portal .riskGrid td{padding:0;border:none;text-align:center}
+#portal .riskGrid .riskSquare{color:#10213d;background:var(--tone);border-radius:2px;font-size:18px;opacity:1;min-height:56px}
+#portal .riskGrid .level0,#portal .riskGrid .level1{color:white}
+#portal .riskGrid .riskSquare:disabled{color:transparent}
+#portal .riskGrid .riskSquare:enabled:hover{box-shadow:inset 0 0 0 3px #132947}
+.riskLegend{display:flex;flex-wrap:wrap;gap:12px;margin-top:18px}
+.riskLegend span{flex:1 1 106px;text-align:center;border-top:10px solid var(--tone);padding-top:7px;font-size:14px;font-weight:600}
+.keys .key{font-size:12px;gap:3px}
+.key:before{flex-shrink:0}
+@media(max-width:1500px){.distribution .keys{grid-template-columns:1fr}}
+body:has(#access[open]){overflow:hidden}
+#access{position:fixed;inset:0;width:100%;max-width:none;height:100dvh;max-height:none;padding:clamp(14px,3vw,56px);margin:0;background:radial-gradient(circle at 85% 0,#dedbff,transparent 52%),#f1f5fc;border-radius:0;overflow:auto}
+#access[open]{display:flex}
+.loginFrame{display:grid;grid-template-columns:1fr 1fr;width:min(1060px,100%);margin:auto;background:white;border-radius:24px;box-shadow:0 18px 68px #3035751c}
+.loginForm,.scan{min-width:0;padding:clamp(24px,4vw,60px);align-content:center}
+.loginForm h2,.scan h2{font-size:clamp(24px,2.2vw,34px);letter-spacing:-.03em;margin:14px 0}
+.loginForm form{margin-top:22px}
+.loginForm input{min-width:0;padding:14px;border-radius:10px;border-color:#bfc8dc;font-size:17px}
+.loginForm label{font-weight:600;font-size:15px}
+#dismiss{float:none;display:block;background:#efeffe;font-size:15px;color:#5148b7;margin:0 0 30px}
+#submit{font-weight:650;padding:14px}
+.scan{background:linear-gradient(145deg,#5452c5,#766ddd);border-radius:0 24px 24px 0;text-align:center;color:white}
+.scan p{max-width:36ch;margin:0 auto 20px}
+.scan a{display:block;width:min(100%,min(42vh,360px));margin:auto}
+.scan svg{display:block;width:100%;border-radius:12px;aspect-ratio:1}
+#copyLogin{background:white;color:#4945ae;margin-top:20px;font-size:15px;font-weight:650}
+#copyResult{display:block;color:white;overflow-wrap:anywhere;margin-top:6px}
+#access:has(#change-password:not([hidden])) .scan{display:none}
+#access:has(#change-password:not([hidden])) .loginFrame{grid-template-columns:1fr;max-width:520px}
+@media(max-width:740px){
+.loginFrame{grid-template-columns:1fr;max-width:470px}
+.scan{border-radius:0 0 24px 24px}
+.scan a{max-width:240px}
+.loginForm,.scan{padding:22px}
+#dismiss{margin-bottom:18px}
+.loginForm form{margin-top:10px}
+.loginForm h2{margin:6px 0}
+#status:empty{display:none}
+}

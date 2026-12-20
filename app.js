@@ -1,4 +1,4 @@
-import { createPortal } from "./portal.js?v=diamond1";
+import { createPortal } from "./portal.js?v=riskqr1";
 import { openFlows } from "./flows.js?v=diamond1";
 import { mountUserAdmin, unmountUserAdmin } from "./user-admin.js";
 import { openStrategicPlan, closeStrategicPlan } from "./strategic-plan.js";
@@ -50,7 +50,24 @@ const access=document.querySelector('#access');
 const signin=document.querySelector('#signin');
 const dismiss=document.querySelector('#dismiss');
 const portal=createPortal(request);
-signin.onclick=()=>access.showModal();
+function showLogin(){
+ if(!access.open)access.showModal();
+ access.scrollTop=0;
+ document.querySelector('#identifier').focus({preventScroll:true});
+}
+signin.onclick=showLogin;
+access.onclose=()=>{
+ document.querySelector('#password').value='';
+ document.querySelector('#copyResult').textContent='';
+ const here=new URL(location.href);
+ if(here.searchParams.has('giris')){here.searchParams.delete('giris');history.replaceState(history.state,'',here)}
+};
+document.querySelector('#copyLogin').onclick=async()=>{
+ const url=access.querySelector('.scan a').href;
+ const result=document.querySelector('#copyResult');
+ try{await navigator.clipboard.writeText(url);result.textContent='Bağlantı kopyalandı.'}
+ catch{result.textContent=url}
+};
 dismiss.onclick=()=>access.close();
 access.oncancel=e=>{if(session)e.preventDefault()};
 function clearSession(message) {
@@ -194,7 +211,7 @@ async function configure() {
   }
 }
 
-configure();
+configure().then(()=>{if(new URLSearchParams(location.search).get('giris')==='1')showLogin()});
 
 import {conditions as aiRules} from './conditions.js';
 import {goals as aiGoals} from './plan-data.js';

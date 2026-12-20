@@ -93,6 +93,12 @@ export async function publicMonthly(parent,request,people){
 }
 export function monthly(parent,request,token,people,processes,isManager,initial={}){
  const root=div(parent,'monthly');
+ const steps=[];
+ function remember(){steps.push({page,category,filter,search,y:window.scrollY});if(steps.length>40)steps.shift()}
+ initial.onBack?.(()=>{
+  if(!steps.length||!state)return false;
+  const prev=steps.pop();({page,category,filter,search}=prev);paint();window.scrollTo(0,prev.y);return true;
+ });
  let page=initial.page||'entries',unit=initial.unit??null,category=Object.hasOwn(areas,initial.category)?initial.category:'plan',state,items,snapshot,users=[],version=0,loading=false;
  const nowM=new Date(dateTR(new Date())+'T00:00:00Z');nowM.setUTCDate(1);nowM.setUTCMonth(nowM.getUTCMonth()-1);
  let period=nowM.toISOString().slice(0,7),demo=false,role='entry',day='2',local=[],sampleTime,clock=0,filter='',reportSpan=1,search='';
@@ -143,7 +149,7 @@ export function monthly(parent,request,token,people,processes,isManager,initial=
   }
  }
  function toggleDemo(){
-  demo=!demo;local=[];unit=0;page='entries';category='plan';role='entry';day='2';period=demo?'2026-11':nowM.toISOString().slice(0,7);filter='';search='';refresh();
+  steps.length=0;demo=!demo;local=[];unit=0;page='entries';category='plan';role='entry';day='2';period=demo?'2026-11':nowM.toISOString().slice(0,7);filter='';search='';refresh();
  }
  async function send(cmd,p,note){
   if(loading)return;loading=true;
@@ -187,7 +193,7 @@ export function monthly(parent,request,token,people,processes,isManager,initial=
   if(state.admin)Object.assign(pages,{planning:'Hedef ve eylem tanımları',roles:'Kurumsal görevler'});
   if(!Object.hasOwn(pages,page))page='entries';
   const tabs=div(root,'tabs m-nav');
-  for(const [key,title] of Object.entries(pages))btn(tabs,title,()=>{page=key;filter='';search='';paint()},key===page?'chosen':'plain');
+  for(const [key,title] of Object.entries(pages))btn(tabs,title,()=>{if(page!==key)remember();page=key;filter='';search='';paint()},key===page?'chosen':'plain');
   if(page==='roles')return rolesPage();
   if(page==='report')return reports();
   if(page==='time')return extensions();
@@ -196,11 +202,11 @@ export function monthly(parent,request,token,people,processes,isManager,initial=
   const strip=div(root,'m-info');
   el(strip,'strong',name(unit)+' · '+period+' · '+t.state);
   el(strip,'small','Birim girişi ve müdür onayı · '+stamp(t.start)+' – '+stamp(t.end-60000)+' (Türkiye saati)'+(t.extended?' · Tatil nedeniyle ilk iş günü sonuna uzatıldı.':'')+(t.until?' · Ek süre bitişi '+stamp(t.until):''));
-  if(t.state==='Kilitli'&&mine('director')&&!extra(unit))btn(strip,'Ek süre talebine git',()=>{page='time';paint()},'plain');
+  if(t.state==='Kilitli'&&mine('director')&&!extra(unit))btn(strip,'Ek süre talebine git',()=>{remember();page='time';paint()},'plain');
   const cat=div(root,'m-areas');
   for(const [key,label] of Object.entries(areas)){
    const stats=totals(list.filter(i=>i.area===key),snapshot);
-   const b=btn(cat,label,()=>{category=key;filter='';search='';paint()},category===key?'selected':'');
+   const b=btn(cat,label,()=>{if(category!==key)remember();category=key;filter='';search='';paint()},category===key?'selected':'');
    el(b,'strong',stats.filled+' / '+stats.count);el(b,'small',stats.final+' kesinleşen · '+stats.returned+' iade');
   }
   const rows=list.filter(i=>i.area===category);
