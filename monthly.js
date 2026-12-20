@@ -72,10 +72,10 @@ const roleCards=[
  ['İç kontrol ve risk koordinatörü','19 ve 20','Harcama yetkilisinin görevlendirdiği kişi, alt birim yöneticileri ve personelin katılımıyla her iki birim planının hazırlığını koordine eder.']
 ];
 
-export async function publicMonthly(parent,request,people,initialArea){
+export async function publicMonthly(parent,request,people,initialArea,sample=[]){
  const root=div(parent,'monthly');
  el(root,'h1','Eylem planları');
- el(root,'p','Yalnızca kamuya açılan eylemlerin ay sonu ilerlemesi gösterilir. Oranlar yayımlanan eylemlerin aritmetik ortalamasıdır.','muted');
+ el(root,'p','Yayımlanan eylemlerin ay sonu ilerlemesi gösterilir. Yayın bulunmayan planlar için eğitim örneği ayrıca belirtilir.','muted');
  try{
   const rows=await request('/rest/v1/rpc/str_monthly_public');
   let area=initialArea==='risk'?'risk':'control',period='';
@@ -83,13 +83,24 @@ export async function publicMonthly(parent,request,people,initialArea){
    body.replaceChildren();const tabs=div(body,'tabs');
    for(const k of ['control','risk'])btn(tabs,areas[k],()=>{area=k;period='';paint()},area===k?'chosen':'plain');
    const latest=rows.filter(r=>r.area===area);
-   if(!latest.length){el(body,'p','Bu plan için yayımlanmış aylık sonuç bulunmuyor.');return}
+   const percent=n=>'%'+fmt(+n.toFixed(1));
+   if(!latest.length){
+    el(body,'p','Bu plan için yayımlanmış aylık sonuç bulunmuyor.');
+    const demo=sample.filter(r=>r.area===area);
+    if(demo.length){
+     el(body,'h3','2026 · Temsili ortalama ilerleme '+percent(demo.reduce((s,r)=>s+r.score,0)/demo.length));
+     grid(body,['Müdürlük','Örnek eylem','İlerleme'],demo.map(r=>[people[r.id].name,people[r.id][area],percent(r.score)]));
+    }
+    return;
+   }
    const periods=[...new Set(latest.map(r=>r.period))].sort().reverse();period ||=periods[0];
    select(tabs,'Dönem',periods.map(x=>[x,x]),period,x=>{period=x;paint()});
-   grid(body,['Müdürlük','Yayımlanan eylem','Ortalama ilerleme'],latest.filter(r=>r.period===period).map(r=>[people[r.unit].name,r.published,'%'+fmt(r.average_progress)]));
+   const current=latest.filter(r=>r.period===period),total=current.reduce((s,r)=>s+Number(r.published),0);
+   if(total)el(body,'h3','Ortalama ilerleme '+percent(current.reduce((s,r)=>s+r.average_progress*r.published,0)/total));
+   grid(body,['Müdürlük','Yayımlanan eylem','Ortalama ilerleme'],current.map(r=>[people[r.unit].name,r.published,percent(+r.average_progress)]));
   }
   const body=div(root);paint();
- }catch{el(root,'p','Yayın bilgilerine erişilemedi.');btn(root,'Tekrar dene',()=>{root.remove();publicMonthly(parent,request,people)})}
+ }catch{el(root,'p','Yayın bilgilerine erişilemedi.');btn(root,'Tekrar dene',()=>{root.remove();publicMonthly(parent,request,people,initialArea,sample)})}
 }
 export function monthly(parent,request,token,people,processes,isManager,initial={}){
  const root=div(parent,'monthly');
