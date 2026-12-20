@@ -212,7 +212,7 @@ function mountAssistant(bridge,token){
  <label>Risk (varsa)<textarea name="risk" rows="2" maxlength="500"></textarea></label>
  <label>Mevcut durum ve kanıt<textarea required name="finding" rows="3" maxlength="1300" placeholder="Hangi uygulama var, hangi kayıt eksik?"></textarea></label>
  <button type="submit">Eylem öner · 1 sorgu</button></fieldset>
- <output aria-live="polite"></output></form></dialog>`;
+ <output aria-live="polite"></output><div hidden class="aiActions"><button type="button">Kopyala</button><button type="button">Eylem taslağı</button></div><textarea hidden aria-label="Düzenlenebilir eylem taslağı" rows="8"></textarea></form></dialog>`;
  document.body.append(root);
  const dialog=root.querySelector('dialog'),form=root.querySelector('form'),fields=form.querySelector('fieldset'),out=form.querySelector('output'),quota=form.querySelector('b');
  const {unit,goal,flow,code,risk,finding}=form.elements;
@@ -223,6 +223,10 @@ function mountAssistant(bridge,token){
  };
  options(code,Object.keys(aiRules).map(k=>[k,k]),'Şart seçin');
  code.onchange=()=>form.querySelector('[data-rule]').textContent=aiRules[code.value]||'';
+ const actions=form.querySelector('.aiActions'),note=form.querySelector('[aria-label="Düzenlenebilir eylem taslağı"]');
+ actions.firstChild.onclick=async()=>{try{await navigator.clipboard.writeText(note.hidden?out.textContent:note.value);actions.firstChild.textContent='Kopyalandı'}catch{actions.lastChild.click();note.select()}};
+ actions.lastChild.onclick=()=>{if(note.hidden)note.value=unit.selectedOptions[0].text+' · '+code.value+'\n'+out.textContent;note.hidden=false;note.focus()};
+ function resetAI(){out.textContent='';actions.hidden=note.hidden=true;note.value='';actions.firstChild.textContent='Kopyala'}
  let ctx,busy=false,epoch=0;
  function updateFlows(preferred){
   const d=ctx.people[unit.value];
@@ -245,7 +249,7 @@ function mountAssistant(bridge,token){
   if(busy)return;
   const next=bridge.context();
   if(!ctx||['unitId','view','flow','track'].some(k=>ctx[k]!==next[k])){
-   form.reset();out.textContent='';code.value='';code.onchange();
+   form.reset();resetAI();code.value='';code.onchange();
   }
   ctx=next;
   const p=ctx.records.find(r=>r.process_id===ctx.flow)?.data;
@@ -254,15 +258,15 @@ function mountAssistant(bridge,token){
   updateFlows(ctx.flow||flow.value);fetchLimit();
  };
  dialog.querySelector('button').onclick=()=>dialog.close();
- form.oninput=()=>{out.textContent=''};
+ form.oninput=e=>{if(e.target!==note)resetAI()};
  form.onsubmit=async e=>{
   e.preventDefault();if(busy||fields.disabled||!finding.value.trim())return;
   const d=ctx.people[unit.value],p=ctx.records.find(r=>r.process_id===flow.value)?.data,g=aiGoals.find(x=>x.code===goal.value);
   const body={module:ctx.view,unit:d.name,duty:[d.ref,d.mission,d.teams,d.role,d.duty,d.sensitive],goal:g&&[g.code,g.title,g.kpi],flow:p&&[p.ref,p.name,p.nodes.filter(n=>n.unit===d.key).map(n=>n.label)],code:code.value,status:finding.value.trim(),risk:risk.value.trim()};
-  fields.disabled=busy=true;out.textContent='Öneri hazırlanıyor…';out.scrollIntoView({block:'nearest'});
+  resetAI();fields.disabled=busy=true;out.textContent='Öneri hazırlanıyor…';out.scrollIntoView({block:'nearest'});
   try{
    const r=await request('/functions/v1/tbbstr',{token,method:'POST',body});
-   out.textContent=r.error||r.answer+'\n\nDayanak · Kamu İç Kontrol Standartları Tebliği\n'+r.source;
+   actions.hidden=!r.answer;out.textContent=r.error||r.answer+'\n\nDayanak · Kamu İç Kontrol Standartları Tebliği\n'+r.source;
   }catch{out.textContent='Yanıt alınamadı. Bağlantınızı ve oturumunuzu kontrol edin.'}
   finally{await fetchLimit();busy=false;if(dialog.open)out.scrollIntoView({block:'start'})}
  };

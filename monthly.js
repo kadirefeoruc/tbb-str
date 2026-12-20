@@ -93,7 +93,7 @@ export async function publicMonthly(parent,request,people){
 }
 export function monthly(parent,request,token,people,processes,isManager,initial={}){
  const root=div(parent,'monthly');
- let page='entries',unit=initial.unit??null,category=Object.hasOwn(areas,initial.category)?initial.category:'plan',state,items,snapshot,users=[],version=0,loading=false;
+ let page=initial.page||'entries',unit=initial.unit??null,category=Object.hasOwn(areas,initial.category)?initial.category:'plan',state,items,snapshot,users=[],version=0,loading=false;
  const nowM=new Date(dateTR(new Date())+'T00:00:00Z');nowM.setUTCDate(1);nowM.setUTCMonth(nowM.getUTCMonth()-1);
  let period=nowM.toISOString().slice(0,7),demo=false,role='entry',day='2',local=[],sampleTime,clock=0,filter='',reportSpan=1,search='';
  const serverNow=()=>demo?sampleTime:Date.now()+clock;
