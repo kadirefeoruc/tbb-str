@@ -99,6 +99,7 @@ export function createPortal(request){
   if(session)pages.push(['flows','Akış panosu'],['strategic-plan','Atölye'],['monthly','Aylık izleme']);
   if(session)pages.push(['report','Yönetim raporları']);
   if(manager)pages.push(['user-admin','Kullanıcılar'],['settings','Sistem ayarları']);
+  pages.push(['guide','Kullanım kılavuzu']);
   nav.replaceChildren();setup();crumb.textContent=pages.find(([k])=>k===view)?.[1]||'Yıllık hedefler';
   for(const [key,title] of pages){
    const b=button(nav,'',()=>{hide();go(key)});icon(b,key);el(b,'span',title);b.title=title;b.setAttribute('aria-label',title);
@@ -111,6 +112,12 @@ export function createPortal(request){
    button(notice,'Yeniden dene',()=>{if(canLeave()){dirty=editing=false;load(bridge)}});
   }
   if(!ready&&!special.includes(view)){el(root,'p','Belediye verileri yükleniyor.');return}
+  if(view==='guide'){
+   heading('TBB STR · ATÖLYE','Kullanım kılavuzu','Adımları ayrı sekmede açarak uygulama ile yan yana takip edebilirsiniz.');
+   const link=el(root,'a','Kılavuzu ayrı sekmede aç ↗');link.href='./kilavuz.html';link.target='_blank';link.rel='noopener';
+   const frame=el(root,'iframe');frame.src=link.href;frame.title='TBB STR kullanım kılavuzu';frame.style.cssText='display:block;width:100%;height:72vh;margin-top:14px;border:none;border-radius:16px;background:white';
+   return;
+  }
   extra();if(view==='home')home();
   if(view==='org')unitId===null?org():profile(people[unitId]);
   if(view==='goals')strategy();
@@ -147,6 +154,7 @@ export function createPortal(request){
  risk:'M12 2 3 6v5q0 6 9 11 9-5 9-11V6zM12 8v5m0 3v.3',
  monthly:'M3 5h18v16H3zM7 3v5m10-5v5M3 11h18m-13 5h2m4 0h2',
  report:'M5 2h10l5 5v15H5zM14 2v6h6M9 17v-4m4 4v-6m4 6v-2',
+ guide:'M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20',
  'user-admin':'M12 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M1 21a7 7 0 0 1 14 0M16 5q7 3 0 7m1 3q5 1 5 6',
  settings:'M3 7h5m4 0h9M3 17h10m4 0h4M8 4h4v6H8zM13 14h4v6h-4z',
  'strategic-plan':'M2 8l10-5 10 5-10 5zM6 11v6l6 3 6-3v-6M22 8v8',
