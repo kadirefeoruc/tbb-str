@@ -1,3 +1,4 @@
+import {enrich} from './fen.js?v=fen24';
 import {outcomes} from './outcomes.js';
 import {services} from './services.js';
 export const categories=['Stratejik','Temel','Destek','Finansal','Operasyonel'];
@@ -51,6 +52,7 @@ export function examples(){
     x:[100,320,540,760,760,480,760][j],y:[70,70,70,70,235,235,390][j]};
   });
   const edges=[[1,2],[2,3],[3,4],[4,5],[5,7,'Evet'],[5,6,'Hayır'],[6,5]].map(([a,b,label=''])=>({a,b,label}));
+  if(i<5)enrich(i,units,nodes,edges);
   const long=+minutes>=120;
   const metric=(type,name,total,unit,base='',baseUnit='',step=3)=>({type,name,total,unit,base,baseUnit,step,year:2026,sample:true});
   const metrics=[
@@ -65,8 +67,8 @@ export function examples(){
   metrics.push(metric('Sonuç',outcome,+percentage,'%',100,'gözlem'));
   // Preserve the two identifiers used by earlier saved versions.
   const id=i===10?1:i>0&&i<10?i+1:i;
-  return {process_id:'20270000-0000-4000-8000-'+String(id).padStart(12,'0'),revision:0,
-   data:{name,category:categories[+category],targets:goals.split(' ').map(x=>'H'+x),units:[...new Set(nodes.map(n=>n.unit))],
+  return {process_id:'20270000-0000-4000-8000-'+String(id).padStart(12,'0'),revision:0,...(i<5?{recorded_at:'2026-12-20'}:{}),
+   data:{name,category:categories[+category],targets:goals.split(' ').map(x=>'H'+x),units:[...new Set([owner,...nodes.map(n=>n.unit)])],
     ref:'SÜ-'+String(i+1).padStart(3,'0'),owner,nodes,edges,metrics}};
  });
 }

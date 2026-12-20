@@ -1,0 +1,16 @@
+.fenFrame{overflow:auto;max-height:76vh;border:1px solid #d9dff5;border-radius:14px;margin:16px 0;background:white}
+.fenFrame svg{display:block;max-width:none;margin:auto}
+.fenHead{position:sticky;top:0;display:flex;margin:auto;background:#514ca0;color:white;z-index:1}
+.fenHead strong{flex:1;text-align:center;padding:13px 4px;font-size:inherit;color:white;border-right:1px solid #ffffff40}
+.fenTree{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:21px 0;position:relative}
+.fenTree:before{content:'';position:absolute;top:10px;left:12%;right:12%;border-top:2px solid #c5c6ed}
+.fenTree article{position:relative;border-left:2px solid #c5c6ed;padding-left:10px}
+.fenTree article:before{position:absolute;content:'';height:12px;left:48%;top:-11px;border-left:2px solid #c5c6ed}
+.fenTree h3,.fenBoss{background:#5751ac;color:white!important;border-radius:10px;margin:0!important;padding:14px;text-align:center;font-size:15px!important}
+.fenBoss{width:fit-content;margin:auto!important;box-shadow:0 12px 0 -5px #c5c6ed}
+.fenTree section{padding:12px;background:#f2f4ff;margin-top:12px;border-radius:10px;overflow-wrap:anywhere}
+.fenTree small{display:block;margin-top:6px}
+@media(max-width:960px){.fenTree{grid-template-columns:1fr 1fr}.fenTree:before,.fenTree article:before{display:none}}
+@media(max-width:560px){.fenTree{grid-template-columns:1fr}}
+
+.fenHead{font-size:14px;overflow-wrap:anywhere}.fenFrame.fit{max-height:none}

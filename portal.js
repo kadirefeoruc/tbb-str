@@ -1,9 +1,11 @@
+import {lanes} from './lanes.js?v=fen24';
+import {managerDuty,structure,articles as fenArticles,sequence} from './fen.js?v=fen24';
 import {contact,contactCard,civicNav,publicPage,editorial} from './civic.js?v=civic21';
 import {components,assignmentText,tasks} from './workshop.js';
 import {conditions as rules} from './conditions.js';
-import {directory,deputies,allocation} from './directorates.js';
+import {directory,deputies,allocation} from './directorates.js?v=fen24';
 import {goals,objectives} from './plan-data.js';
-import {examples,latest,measure,categories} from './flow-model.js';
+import {examples,latest,measure,categories} from './flow-model.js?v=fen24';
 import {draw} from './flow-drawing.js?v=diamond1';
 
 function el(parent,tag,text='',cls=''){
@@ -459,7 +461,7 @@ export function createPortal(request){
   const goalList=goals.filter(g=>linked.some(r=>r.data.targets.includes(g.code)));
   stats(root,[['Ödenek',money(d.budget),'2026'],['Harcama',d.budget?pct(100*d.spent/d.budget):'—',money(d.spent)],['Hedef',goalList.length,'Stratejik plan'],['Süreç',linked.length,'Bağlı iş akışı']]);
   const tabs=box(root,'tabs');
-  for(const label of ['Genel bakış','Görevler','Yönetmelik','Hedefler','Süreçler','Bütçe','Belgeler',...(session?['Birim planları']:[]),...(manager?['Yönetim']:[])]){
+  for(const label of ['Genel bakış',...(d.id===0?['Alt organizasyon']:[]),'Görevler','Yönetmelik','Hedefler','Süreçler','Bütçe','Belgeler',...(session?['Birim planları']:[]),...(manager?['Yönetim']:[])]){
    button(tabs,label,()=>go('org',d.id,label),label===tab?'chosen':'plain');
   }
   if(tab==='Genel bakış'){
@@ -470,22 +472,46 @@ export function createPortal(request){
    if(session){el(card,'h3','Atölye incelemesi');el(card,'p',d.evidence)}
    unitPerformance(card,d);
   }
+  if(d.id===0&&tab==='Alt organizasyon'){
+   const card=box(root);el(card,'h2','Müdürlük organizasyon şeması');
+   el(card,'p','TBB STR eğitim modeli · OŞ-MD-01 · 20.12.2026');
+   el(card,'h3',d.name+' Müdürü','fenBoss');
+   const tree=box(card,'fenTree');
+   for(const [team,,roles] of structure(d)){
+    const branch=el(tree,'article');el(branch,'h3',team+' Şefliği');
+    for(const [unit,role] of roles){const item=el(branch,'section');el(item,'strong',unit);el(item,'small',role)}
+   }
+   button(card,'Görev ve sorumlulukları incele',()=>go('org',d.id,'Görevler'));
+  }
   if(tab==='Görevler'){
    const card=box(root);el(card,'h2',d.name+' Müdürü');
+   if(d.id===0){
+    el(card,'p',managerDuty);
+    for(const [i,[team,description,roles]] of structure(d).entries()){
+     el(card,'h3',(i+1)+' · '+team+' Şefliği');el(card,'p',description);
+     if(roles.length)table(card,['Alt birim','Pozisyon','Görev ve kontrol','Dayanak kayıt'],roles);
+    }
+   }else{
    el(card,'p','İş programını onaylar, görev dağılımını yapar ve hedef sapmalarını başkan yardımcısına raporlar.');
    const teams=box(card,'two');
    for(const team of d.teams.split('/')){
     const item=box(teams);el(item,'h3',team.trim()+' Şefliği');
     el(item,'p','Şef iş emirlerini dağıtır, teslimleri kontrol eder ve istisnaları müdüre iletir.');
    }
+   }
    el(card,'h3',d.role);el(card,'p',d.duty);
    if(session){el(card,'h3','Hassas görev önlemi');el(card,'p',d.sensitive)}
    documentRef(card,d,'GT');
-   table(card,['Süreç','Müdürlüğün faaliyetleri'],linked.map(({data:p})=>[p.name,p.nodes.filter(n=>n.k===1&&n.unit===d.key).map(n=>n.label).join(' → ')]));
+   table(card,['Süreç','Müdürlüğün faaliyetleri'],linked.map(({data:p})=>[p.name,sequence(p).filter(n=>n.k===1&&n.unit===d.key).map(n=>n.label).join(' → ')]));
   }
   if(tab==='Yönetmelik'){
    const card=box(root);el(card,'h2','Görev ve çalışma yönetmeliği taslağı');
-   const articles=[['Amaç ve kapsam',d.mission],['Dayanak','5393 sayılı Belediye Kanunu ve 5018 sayılı Kamu Mali Yönetimi ve Kontrol Kanunu.'],['Teşkilat',d.teams.split('/').join(' ve ')+' servisleri müdüre bağlıdır.'],['Görevler',d.role+' · '+d.duty],['İşleyiş','İş emirleri sorumlu personele iletilir. Şef sonucu dayanak belgeleriyle inceler. Müdür aylık performans ve harcama sonuçlarını değerlendirir.'],['Yürürlük ve yürütme','Yetkili organ kararı ve ilan sonrasında yürürlüğe girer. Hükümleri Belediye Başkanı yürütür.']];
+   if(d.id===0){
+    el(card,'p','TBB STR eğitim taslağı · Şeflik, amirlik ve kontrol düzeni atölye için uyarlanmıştır.');
+    const source=el(card,'a','Örnek alınan kaynak · Sarıyer Belediyesi Fen İşleri Müdürlüğü');
+    source.href='https://sariyer.bel.tr/organizasyon/fen-sleri-mudurlugu-353';source.target='_blank';source.rel='noopener noreferrer';
+   }
+   const articles=d.id===0?fenArticles(d):[['Amaç ve kapsam',d.mission],['Dayanak','5393 sayılı Belediye Kanunu ve 5018 sayılı Kamu Mali Yönetimi ve Kontrol Kanunu.'],['Teşkilat',d.teams.split('/').join(' ve ')+' servisleri müdüre bağlıdır.'],['Görevler',d.role+' · '+d.duty],['İşleyiş','İş emirleri sorumlu personele iletilir. Şef sonucu dayanak belgeleriyle inceler. Müdür aylık performans ve harcama sonuçlarını değerlendirir.'],['Yürürlük ve yürütme','Yetkili organ kararı ve ilan sonrasında yürürlüğe girer. Hükümleri Belediye Başkanı yürütür.']];
    for(const [i,[name,text]] of articles.entries()){el(card,'h3','Madde '+(i+1)+' · '+name);el(card,'p',text)}
    documentRef(card,d,'YÖN');
   }
@@ -541,7 +567,7 @@ export function createPortal(request){
   el(form,'h2','Müdürlük bilgileri');
   for(const [key,label] of fields){
    const l=el(form,'label',label);
-   const input=el(l,key==='branch'?'select':['role','name','budget','spent','teams','director','mail','phone','phone2'].includes(key)?'input':'textarea');
+   const input=el(l,key==='branch'?'select':['role','name','budget','spent','director','mail','phone','phone2'].includes(key)?'input':'textarea');
    if(key==='branch')deputies.forEach((t,i)=>input.add(new Option(t,i)));
    if(['budget','spent'].includes(key)){input.type='number';input.min='0';input.max='99999999999';input.step='0.01'}
    input.name=key;input.value=d[key]??contact(d)[key]??'';input.required=true;
@@ -635,10 +661,19 @@ export function createPortal(request){
    const tags=box(details,'tabs');
    for(const u of p.units)button(tags,unitName(u),()=>go('org',people.find(x=>x.key===u).id,'Süreçler'));
    if(session&&bridge.show)button(tags,'Akış panosunda aç ↗',()=>{if(go('flows'))bridge.show(r.process_id)},'primary');
-   const canvas=el(box(details,'diagram'),'canvas');canvas.setAttribute('aria-label',p.name+' akış şeması');
+   const multi=p.owner===directory[0].key||p.nodes.some(n=>n.record);
+   if(multi){
+    el(details,'h3','Birimler arası iş akışı');
+    el(details,'p','Okları izleyin. Kırmızı yol düzeltmeyi, yeşil yol uygunluk sonrası işlemi gösterir. Dar ekranda şemayı yana kaydırabilirsiniz.');
+    lanes(box(details,'fenChart'),p,unitName);
+   }
+   const canvas=el(box(multi?disclosure(details,'Serbest çizim görünümü'):details,'diagram'),'canvas');canvas.setAttribute('aria-label',p.name+' akış şeması');
    draw(canvas,p,null,unitName);
    const steps=disclosure(details,'Faaliyet ve sorumluluk listesi');
-   table(steps,['Adım','Müdürlük','Görevli'],p.nodes.filter(n=>![0,4].includes(n.k)).map(n=>[n.label,unitName(n.unit),n.k===2?'Şef':people.find(d=>d.key===n.unit)?.role]));
+   if(multi){
+    steps.open=true;
+    table(steps,['Adım','Müdürlük','Görevli','Üretilen kayıt'],sequence(p).filter(n=>![0,4].includes(n.k)).map((n,i)=>[(i+1)+' · '+n.label,unitName(n.unit),n.position||people.find(d=>d.key===n.unit)?.role,n.record||'—']));
+   }else table(steps,['Adım','Müdürlük','Görevli'],p.nodes.filter(n=>![0,4].includes(n.k)).map(n=>[n.label,unitName(n.unit),n.k===2?'Şef':people.find(d=>d.key===n.unit)?.role]));
    el(details,'h3','Süreç ölçümleri');
    if(key&&key!==p.owner)el(details,'small','Gösterilen değerler ortak sürecin tamamına aittir.');
    table(details,['Dönem','Tür','Gösterge','Pay / toplam','İş miktarı','Değer'],p.metrics.map(m=>{
@@ -724,7 +759,7 @@ export function createPortal(request){
   unitId=null;editing=dirty=false;view='home';track='';period='model';
   records=examples();history=[];people=directory;results=[];
   const current={context:()=>({people,records,view,unitId,track,assignment,flow:view==="flows"?current.flow:null}),name:unitName,refresh(rows){if(current===bridge){records=rows;if(ready&&!editing&&!['monthly','report','settings'].includes(view)&&!special.includes(view))render()}}};
-  bridge=current;load(current);if(session)request('/rest/v1/rpc/str_monthly_public').then(x=>{if(bridge===current)summary=x||[]}).catch(()=>{});return current;
+  bridge=current;load(current);if(!session&&new URLSearchParams(location.search).get('birim')==='fen-isleri')go('org',0);if(session)request('/rest/v1/rpc/str_monthly_public').then(x=>{if(bridge===current)summary=x||[]}).catch(()=>{});return current;
  }
  document.querySelector('#home').onclick=()=>go('home');
  return {start,canLeave,home:()=>go('home')};

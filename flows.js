@@ -1,4 +1,5 @@
-import {categories,units,kinds,latest,measure,validate} from './flow-model.js';
+import {lanes} from './lanes.js?v=fen24';
+import {categories,units,kinds,latest,measure,validate} from './flow-model.js?v=fen24';
 import {draw,contains,decisionMinY} from './flow-drawing.js?v=diamond1';
 
 function el(parent,tag,text='',cls=''){
@@ -124,7 +125,10 @@ export async function openFlows(member,request,token,bridge={}){
   }
   const ownerBox=el(root,'div'),summary=el(root,'p'),tools=row(root),board=el(root,'div','','board'),canvas=el(board,'canvas'),props=el(root,'div');
   let selected=p.nodes[0],drag;
-  const paint=()=>draw(canvas,p,selected,display);
+  const preview=el(root,'details');el(preview,'summary','Birimler arası iş akışı');
+  const figure=el(preview,'div');
+  const paint=()=>{draw(canvas,p,selected,display);if(preview.open&&!drag)lanes(figure,p,display)};
+  preview.ontoggle=paint;
   const stepBar=row(root);
   const node=id=>p.nodes.find(n=>n.id===id);
   if(write){
@@ -163,6 +167,11 @@ export async function openFlows(member,request,token,bridge={}){
    const bar=row(props);
    const name=field(bar,'Adım',n,'label',null,paint);name.maxLength=100;
    name.onchange=()=>{metrics();const choice=stepBar.querySelector('select')?.selectedOptions[0];if(choice&&selected===n)choice.textContent=n.id+' · '+n.label};
+   if(![0,4].includes(n.k)&&(p.owner===units[0]||n.record)){
+    for(const [key,title] of [['position','Görevli'],['record','Üretilen kayıt']]){
+     n[key]??='';field(bar,title,n,key).maxLength=100;
+    }
+   }
    if(![0,4].includes(n.k))field(bar,'Birim ',n,'unit',['',...p.units.map(u=>[u,display(u)])],paint);
    button(bar,'Şekli kaldır',()=>{
     if(p.metrics.some(m=>m.step===n.id))return alert('Önce bağlı göstergeleri başka bir faaliyete aktarın.');

@@ -1,4 +1,5 @@
-import {units,examples} from './flow-model.js';
+import {teams,mission,duty} from './fen.js?v=fen24';
+import {units,examples} from './flow-model.js?v=fen24';
 
 // Deputy, appropriation (million TL), subunits, lead position, sensitive task,
 // evidence, programme activities, unit performance thresholds (first review).
@@ -32,6 +33,7 @@ for(const d of directory){
  const processes=seeds.slice(d.id*5,d.id*5+5).map(r=>r.data);
  d.mission=processes.map(p=>p.name).join(', ')+ ' hizmetlerini planlamak, yürütmek ve hizmet sonuçlarını izlemek.';
  d.duty=processes.map(p=>p.nodes[2].label).join(' • ');
+ if(!d.id)Object.assign(d,{teams:teams.map(t=>t[0]).join(' / '),mission,duty,recorded_at:'2026-12-20'});
  d.control='Aylık örneklemde '+processes[0].name.toLocaleLowerCase('tr')+' için işlem ve onay kayıtlarını karşılaştır. '+d.sensitive;
  d.risk='İlk kontrolde uygunluk oranı %'+d.thresholds[0]+' altına düşerse '+processes[0].nodes[5].label.toLocaleLowerCase('tr')+' adımını uygula ve tekrar kontrol et.';
 }
