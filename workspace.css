@@ -1,0 +1,94 @@
+#navigation.groupMenu{padding:10px 7px;gap:5px;z-index:20}
+#navigation.groupMenu details{width:100%;flex:none;margin:0;border:none;padding:0}
+#navigation.groupMenu summary{list-style:none;display:flex;align-items:center;min-height:42px;padding:10px 12px;gap:16px;cursor:pointer;border-radius:8px;white-space:nowrap;font-size:13px;font-weight:630;color:white;overflow:hidden}
+#navigation.groupMenu summary::-webkit-details-marker{display:none}
+#navigation.groupMenu summary:after{content:'⌄';margin-left:auto}
+#navigation.groupMenu details[open] summary:after{transform:rotate(180deg)}
+#navigation.groupMenu summary:hover{background:#ffffff20}
+#navigation.groupMenu .current summary{background:white;color:#5145b8}
+#navigation.groupMenu details button{min-height:33px;line-height:1.25;padding:8px 9px 8px 30px;font-size:13px;background:transparent;color:white;font-weight:500}
+#navigation.groupMenu details button:hover,#navigation.groupMenu details button[aria-current]{background:#ffffff30;font-weight:700}
+#navigation.groupMenu details button[aria-current]:before{content:'';height:6px;width:6px;background:currentColor;border-radius:50%;margin-left:-15px;margin-right:-8px}
+#navigation.groupMenu:is(.open,:focus-within){width:min(272px,90vw);background:#5954b9}
+@media(hover:hover){#navigation.groupMenu:hover{width:272px;background:#5954b9}}
+#navigation.groupMenu:not(.open,:focus-within,:hover) details button{display:none}
+@media(hover:none){#navigation.groupMenu:not(.open,:focus-within) details button{display:none}}
+.pageTools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;justify-content:flex-end}
+.pageTools .pageStamp{margin:0 0 0 auto}
+.pageTools .pageBack{margin:0 auto 0 0}
+.pageTools>button:last-child{border:1px solid #d8d9f4;color:#5145b5;background:white;font-size:13px;font-weight:600;display:flex;align-items:center;gap:7px;padding:8px 12px}
+.pageTools>button:last-child:before{content:'i';font:bold 12px Georgia;border:1.5px solid;border-radius:50%;width:15px;height:15px;line-height:15px}
+.pageTools>button:last-child:hover{background:#f5f3ff}
+.infoDialog{width:min(500px,92vw);padding:24px;border:0;border-radius:16px;color:#263450;box-shadow:0 20px 60px #12244830}
+.infoDialog::backdrop{background:#15224966}
+.infoDialog small{color:#5649bf;letter-spacing:.1em;font-weight:700}
+.infoDialog h2{font-size:20px;margin:6px 0 14px}
+.infoDialog ul{padding-left:20px;line-height:1.55}
+.infoDialog li{padding:4px 0 4px 4px}
+.infoDialog li::marker{color:#625bd2}
+.infoClose{float:right;font-size:19px;color:#4339a4;background:#efeffd;padding:2px 11px}
+.spacePick{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:#453d91}
+.spacePick select{border:1px solid #cacbea;background:white;color:inherit;border-radius:7px;font:inherit;padding:7px}
+.workspace{min-width:0;overflow-wrap:anywhere}
+.workspace .block,.workTasks,.workTabs{margin-bottom:14px}
+.workspace button,.workTasks button{line-height:1.4}
+.workspace label{max-width:100%;min-width:0}
+.workspace :is(select,textarea,input){max-width:100%}
+.workspace :is(input[type=checkbox],input[type=radio]){width:auto;margin:0 5px}
+.workspace .workTabs button[aria-current]{background:#5149b5;color:#fff}
+.workspace .workTabs button:not([aria-current]){color:#4b43a0;background:#e9e9fc}
+#portal .workspace .workTabs{margin-top:0}
+.taskGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:12px}
+.taskGrid button{text-align:left;border:1px solid #dedff5;background:white;color:#243350;display:grid;gap:6px;align-content:start;padding:15px;min-width:0}
+.taskGrid button:hover{border-color:#685bd2;box-shadow:0 3px 8px #5148bd15}
+.taskGrid button b{color:#5346b7;font-size:16px}
+.taskGrid button span{font-size:13px}
+.taskGrid button small{line-height:1.4}
+.taskLine{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid #e6e9f4}
+.taskLine b{flex:1 1 180px}
+.taskLine .flag{background:#f1efff;padding:5px 9px;border-radius:6px;color:#493ba1}
+.taskLine .returned{background:#fff1e4;color:#984d18}
+.workspace .assignGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(225px,100%),1fr));gap:9px;margin-block:16px}
+.workspace .assignGrid label{display:flex;align-items:center;gap:6px;cursor:pointer;background:#f5f7fc;padding:9px;border-radius:7px}
+.workspace .warning,.workTasks .warning{color:#994314;background:#fff4e7;border-radius:9px;padding:10px}
+.workspace .accept{background:#147458;color:white}
+.workspace .return{background:#a24c0f;color:white}
+.workspace .save{background:#53627c;color:white}
+@media(max-width:760px){.pageTools{gap:6px}.pageTools .pageStamp{order:5;width:100%;font-size:11px}.pageTools>button:last-child{margin-left:auto}.spacePick{flex-wrap:wrap}.spacePick select{max-width:135px}}
+@media print{.pageTools,.workTabs,#notice,.workTasks{display:none!important}}
+#navigation.groupMenu summary .glyph{flex:0 0 18px;width:18px;height:18px}
+#navigation.groupMenu summary span{flex:0 0 auto}
+#navigation.groupMenu summary:focus-visible{outline:2px solid white;outline-offset:-2px}
+.pageTools [hidden]{display:none!important}
+.pageTools>button:last-child:before{text-align:center}
+.infoDialog{max-height:85dvh;overflow:auto}
+.infoDialog h2{padding-right:32px}
+.infoDialog button:focus-visible,.pageTools button:focus-visible{outline:3px solid #2885bf;outline-offset:2px}
+#access .loginInfo{float:right;width:auto;padding:7px 11px;color:#5145b5;background:#f5f3ff;border:1px solid #d8d9f4;font-size:13px;font-weight:600}
+.workspace .performance-form{min-width:0}
+.workspace .workForm .tabs button[aria-pressed=true]{background:#5149b5;color:white}
+.workspace .workForm label textarea{min-height:84px;width:100%}
+.workspace .workForm .filters{flex-wrap:wrap}
+.workspace .workForm .filters label{min-width:0}
+#portal .workspace :is(input[type=file],textarea,select){max-width:100%;min-width:0}
+@media(max-width:980px){.quick .topIcon[aria-label="Kullanım kılavuzu"]{display:none}}
+@media(max-width:760px){
+ .pageTools .spacePick{order:4;width:100%}
+ .pageTools .spacePick select{flex:1}
+ #navigation.groupMenu details button,#navigation.groupMenu summary{min-height:44px}
+ .workspace .workForm .filters label{width:100%}
+ .workspace .taskLine b{flex-basis:100%}
+ .workspace .taskLine button{min-height:40px}
+}
+
+#notice .workshopTask .tabs{flex-wrap:wrap;justify-content:flex-start;gap:7px}
+#notice .workshopTask button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+#portal .tabs :is(input,select,button,label){min-width:0;max-width:100%}
+#portal .standards{min-width:0;max-width:100%}
+.workspace .m-fields{min-width:0}
+@media(max-width:540px){
+ .workspace .m-fields{grid-template-columns:minmax(0,1fr)}
+ #portal .workspace .filters{grid-template-columns:minmax(0,1fr)}
+ #portal .workspace .block{padding:13px}
+ .workspace .m-tools{flex-wrap:wrap}
+}

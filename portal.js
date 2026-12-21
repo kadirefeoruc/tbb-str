@@ -1,3 +1,5 @@
+import {workspaceViews,menuGroups,navigation,helpBar} from './navigation.js';
+import {workspace} from './workspace.js';
 import {pageModel,identity,editCopy,isPageText} from './page-copy.js?v=copy29';
 import {staffFor} from './fen-staff.js?v=role30';
 import {attainment,unitAttainment,unitMeasures,summarize,strategicMeasure,overview} from './budget-progress.js?v=denk31';
@@ -100,7 +102,7 @@ export function createPortal(request){
   if(view==='flows'&&bridge.flow&&trail.at(-1)?.view!=='catalog'&&trail.at(-1)?.tab!=='Süreçler'){bridge.reset();return}
   const prev=trail.pop();if(!prev)return;
   if(bridge?.dirty)bridge.reset?.();
-  ({view,unitId,tab,track,period,filter,year,span}=prev);
+  ({view,unitId,tab,track,period,filter,year,span}=prev);transfer=null;
   dirty=editing=false;render();
   if(view==='catalog'){
    const [,unit,category,search]=root.querySelectorAll('.filters select,.filters input');
@@ -110,6 +112,40 @@ export function createPortal(request){
   window.scrollTo(0,prev.y);
  },'plain pageBack');
  root.before(back);back.hidden=true;
+ let space='training',transfer,role,enabled=false,initialState=null;
+ const help=helpBar(root,()=>({session,manager,view,unitId,tab,track,bridge,enabled,role}),()=>go('guide'));
+ help.line.prepend(back,stamp);
+ notice.before(help.line);
+ const pick=picker(help.line,'Çalışma',[['training','Eğitim'],['corporate','Kurumsal']],space,value=>{
+  if(!canLeave()){pick.value=space;return}
+  space=value;initialState=null;transfer=null;draft={};track=filter='';dirty=false;trail.length=0;render();
+ });
+ pick.parentNode.className='spacePick';
+ help.info.before(pick.parentNode);
+ function visit(key){
+  hide();
+  if(key==='queue')go('monthly',null,'queue');
+  else go(key);
+ }
+ function mountWork(brief=false){
+  const host=box(root,brief?'workTasks':'workspace');
+  const initial=initialState;initialState=null;
+  workspace(host,{
+   view,go,manager,role,people,goals,records,token:session,request,assignment,space,
+   code:track,id:filter,draft,enabled,initial,clearDraft:()=>{draft={}},
+   retry:()=>{if(canLeave())load(bridge)},
+   mark:value=>{if(host.isConnected)dirty=value},
+   monthly:(row,action,index)=>go('monthly',action.unit,row.kind,{transfer:{row,action,index}}),
+   ai:text=>{
+    const launcher=document.querySelector('#tbb-assist>button');
+    if(!launcher)return;
+    launcher.click();
+    const field=document.querySelector('#tbb-assist textarea[name=question]');
+    if(field){field.value=text;field.dispatchEvent(new Event('input',{bubbles:true}));field.focus()}
+   }
+  },brief);
+ }
+
  function go(next,id=null,section='Genel bakış',options={}){
   if(!canLeave())return false;
   if(next==='home')trail.length=0;
@@ -121,7 +157,7 @@ export function createPortal(request){
   }
   if(bridge?.dirty)bridge.reset?.();
   if(next==='home'||next==='monitor')period='auto';year=options.year??2026;track=options.track??'';filter=options.filter??'';
-  dirty=editing=false;view=next;unitId=id;tab=section;render();window.scrollTo(0,0);return true;
+  transfer=options.transfer;dirty=editing=false;view=next;unitId=id;tab=section;render();window.scrollTo(0,0);return true;
  }
  function render(){
   document.body.classList.toggle('publicSite',!session);
@@ -134,8 +170,13 @@ export function createPortal(request){
   if(session)pages.push(['report','Yönetim raporları']);
   if(manager)pages.push(['editorial','Kamuoyu yayınları'],['user-admin','Kullanıcılar'],['settings','Sistem ayarları']);
   pages.push(['guide','Kullanım kılavuzu']);
-  nav.replaceChildren();setup();crumb.textContent=pages.find(([k])=>k===view)?.[1]||'Yıllık hedefler';
-  for(const [key,title] of pages){
+  if(session)pages=[...menuGroups(manager,enabled).flatMap(group=>group[2]),['guide','Kullanım kılavuzu']];
+  pick.value=space;
+  pick.parentNode.hidden=!session||!enabled||!(workspaceViews.includes(view)||['home','control','risk'].includes(view));
+  nav.classList.toggle('groupMenu',!!session);
+  const route=view==='monthly'&&tab==='queue'?'queue':view;
+  nav.replaceChildren();setup();crumb.textContent=pages.find(([k])=>k===route)?.[1]||'Yıllık hedefler';
+  if(session)navigation(nav,manager,route,visit,icon,enabled);else for(const [key,title] of pages){
    const b=button(nav,'',()=>{hide();go(key)});icon(b,key);el(b,'span',title);b.title=title;b.setAttribute('aria-label',title);
    if(key===view)b.setAttribute('aria-current','page');
   }
@@ -144,16 +185,17 @@ export function createPortal(request){
   stamp.hidden=view==='org'&&unitId!==null;
   const relevant=view==='catalog'?records:['directory','org','program'].includes(view)?people:view==='bulletins'?news:['home','monitor'].includes(view)?[...people,...news,...records]:[];
   const dates=relevant.map(r=>r.recorded_at||r.issued).filter(Boolean).map(v=>Date.parse(v)).filter(Number.isFinite);
-  stamp.textContent='Sayfa güncelleme tarihi · '+date(new Date(Math.max(Date.parse(['home','monitor','performance','goals','program','org','publicActions'].includes(view)||model.groups.some(g=>g.pages.includes(view))?'2026-12-21':'2026-12-20'),...dates,...model.dates(view).map(v=>Date.parse(v)).filter(Number.isFinite))));
+  stamp.textContent='Sayfa güncelleme tarihi · '+date(new Date(Math.max(Date.parse(workspaceViews.includes(view)||['home','monitor','performance','goals','program','org','publicActions'].includes(view)||model.groups.some(g=>g.pages.includes(view))?'2026-12-21':'2026-12-20'),...dates,...model.dates(view).map(v=>Date.parse(v)).filter(Number.isFinite))));
 
-  if(session&&['home','strategic-plan','control','org','risk'].includes(view)){
+  if(session&&['strategic-plan','control','org','risk'].includes(view)){
    if(assignment){
     const card=box(notice,'block workshopTask');
     el(card,'strong','Atölye görevim');el(card,'p',assignmentText(assignment));
     const links=box(card,'tabs');
     button(links,'Müdürlüğüm',()=>go('org',assignment.unit));
     button(links,'Bileşenimi aç',()=>go('control'));
-    button(links,'Risk yönetimi',()=>go('risk'));
+    if(enabled)button(links,'Mevcut durum analizi',()=>go('controlEntry'),'primary');
+    button(links,enabled?'Risk tespiti':'Örnek risk analizi',()=>go(enabled?'riskEntry':'risk'));
    }else if(assignmentFailed){
     el(notice,'span','Atölye görevi yüklenemedi. ');
     button(notice,'Yeniden dene',()=>load(bridge));
@@ -164,9 +206,19 @@ export function createPortal(request){
    button(notice,'Yeniden dene',()=>{if(canLeave()){dirty=editing=false;load(bridge)}});
   }
   if(!ready&&!special.includes(view)){el(root,'p','Belediye verileri yükleniyor.');return}
+  if(session&&workspaceViews.includes(view)){mountWork();return}
+  if(session&&view==='units'){
+   heading('KURUMSAL YAPI','Müdürlükler','Görev, iletişim ve izleme bilgilerine ulaşmak için müdürlüğü seçin.');
+   const list=box(root,'taskGrid');
+   for(const p of [...people].sort((a,b)=>a.name.localeCompare(b.name,'tr'))){
+    const b=button(list,'',()=>go('org',p.id),'taskCard');
+    el(b,'b',p.name+' Müdürlüğü');el(b,'small',p.director||'Müdürlüğü aç →');
+   }
+   return;
+  }
   if(view==='guide'){
    heading('TBB STR · ATÖLYE','Kullanım kılavuzu','Adımları ayrı sekmede açarak uygulama ile yan yana takip edebilirsiniz.');
-   const link=el(root,'a','Kılavuzu ayrı sekmede aç ↗');link.href='./kilavuz.html?v=rev26';link.target='_blank';link.rel='noopener';
+   const link=el(root,'a','Kılavuzu ayrı sekmede aç ↗');link.href='./kilavuz.html?v=ws38';link.target='_blank';link.rel='noopener';
    const frame=el(root,'iframe');frame.src=link.href;frame.title='TBB STR kullanım kılavuzu';frame.style.cssText='display:block;width:100%;height:72vh;margin-top:14px;border:none;border-radius:16px;background:white';
    return;
   }
@@ -185,11 +237,11 @@ export function createPortal(request){
   if(['monthly','publicActions','report','settings'].includes(view)){
    const host=box(root,'monthly-host');
    host.textContent='İzleme ekranı yükleniyor.';
-   import('./monthly.js?v=olcu33').then(module=>{
+   import('./monthly.js?v=ws38').then(module=>{
     if(!host.isConnected)return;
     host.replaceChildren();
     if(view!=='publicActions'&&session)module.monthly(host,request,session,people,records,manager,{
-     onBack:fn=>{if(host.isConnected)localBack=fn},page:view==='report'?'report':view==='settings'?'roles':tab==='queue'?'queue':'entries',unit:unitId,category:tab,approved:directory.map(d=>history.findLast(v=>v.approved&&v.unit_no===d.id))
+     onBack:fn=>{if(host.isConnected)localBack=fn},transfer,page:transfer?'planning':view==='report'?'report':view==='settings'?'roles':tab==='queue'?'queue':'entries',unit:unitId,category:tab,approved:directory.map(d=>history.findLast(v=>v.approved&&v.unit_no===d.id))
     });
     else module.publicMonthly(host,request,people,tab,sample);
    }).catch(()=>{
@@ -271,7 +323,7 @@ export function createPortal(request){
   quick('search','Genel arama',()=>{
    panel('Platformda ara');const input=el(dialog,'input');input.placeholder='Modül, müdürlük, hedef veya süreç';input.type='search';
    const list=box(dialog,'finder');
-   const entries=[...pages.map(([k,t])=>[t,()=>go(k)]),...people.map(d=>[d.name+' Müdürlüğü',()=>go('org',d.id)]),...goals.map(g=>[g.code+' · '+g.title,()=>{go('catalog',null,undefined,{track:g.code})}]),...records.map(r=>[r.data.ref+' · '+r.data.name,()=>{go('catalog');const f=root.querySelector('input[type=search]');if(f){f.value=r.data.ref;f.dispatchEvent(new Event('input'))}}])];
+   const entries=[...pages.map(([k,t])=>[t,()=>visit(k)]),...people.map(d=>[d.name+' Müdürlüğü',()=>go('org',d.id)]),...goals.map(g=>[g.code+' · '+g.title,()=>{go('catalog',null,undefined,{track:g.code})}]),...records.map(r=>[r.data.ref+' · '+r.data.name,()=>{go('catalog');const f=root.querySelector('input[type=search]');if(f){f.value=r.data.ref;f.dispatchEvent(new Event('input'))}}])];
    input.oninput=()=>{list.replaceChildren();for(const [label,fn] of entries)if(label.toLocaleLowerCase('tr').includes(input.value.trim().toLocaleLowerCase('tr')))button(list,label,()=>{dialog.close();fn()});if(!list.children.length)el(list,'p','Eşleşme bulunamadı.')};
    input.oninput();input.focus();
   }).append('Ara');
@@ -280,9 +332,10 @@ export function createPortal(request){
    el(dialog,'p','Yayımlanan stratejik gösterge sonucu · '+results.length);
    el(dialog,'p','Yayımlanan aylık birim özeti · '+summary.length);
    if(session){el(dialog,'p','Aylık giriş dönemi ayın ilk beş günüdür. Beşinci gün tatilse süre ilk iş günü sonuna kadar uzar.');
-    button(dialog,'Onay kutusunu aç',()=>{dialog.close();go('monthly',null,'queue')})}
+    button(dialog,'Görevlerim',()=>{dialog.close();go('tasks')});button(dialog,'Onay kutusunu aç',()=>{dialog.close();go('monthly',null,'queue')})}
    else button(dialog,'Yayımlanan eylemleri incele',()=>{dialog.close();go('publicActions')});
   });
+  if(session)quick('guide','Kullanım kılavuzu',()=>go('guide'));
  }
  const colors=['#8175ed','#35b9b5','#4b9afa','#ff9b62','#ec6486'];
  const sourceProcesses=examples();
@@ -314,6 +367,7 @@ export function createPortal(request){
   el(h,'h1',session?'Çalışma alanım':'Genel bakış');
   el(h,'span','Dönem ve kapsam kartlarda belirtilmiştir','tag');
   button(h,'Yayımlanan sonuçlar →',()=>go('publicActions'));
+  if(session){button(h,'Görevlerim →',()=>go('tasks'),'primary');mountWork(true)}
   const cards=box(root,'gauges'),data=report(),kpis=data.program;
   ringCard(cards,'Stratejik plan',data.strategy.average,periodLabel(data.period)+' · '+coverage(data.strategy),0,()=>go('goals'));
   ringCard(cards,'Performans',kpis.average,'Kasım 2026 · Temsili · '+coverage(kpis),1,()=>go('performance'));
@@ -415,6 +469,7 @@ export function createPortal(request){
    }));
   }
   if(view==='risk'){
+   if(session&&enabled)button(root,'Risk tespitine geç →',()=>go('riskEntry'),'primary');
    heading('RİSK YÖNETİMİ','Risk haritası','Eğitim örneği · Risk puanı, olasılık ile etkinin çarpımıdır. Renkler A–E düzeylerini gösterir.');
    const wrap=box(root,'two');const card=box(wrap);el(card,'h2','Doğal ve kalıntı risk');
    const risks=sample.filter(r=>r.area==='risk');
@@ -448,7 +503,8 @@ export function createPortal(request){
    const group=picker(controls,'Bileşen',[['','Tümü'],...Object.entries(names)],assignment?.part||'',()=>paint());
    const search=el(controls,'input');search.type='search';search.placeholder='Şart kodu veya metni';search.oninput=()=>paint();
    if(session){
-    el(card,'small','Kişisel çalışma taslağı · 0–4 ölçüt ve A–D kanıt puanı. Oturum kapandığında veya sayfa yenilendiğinde silinir. Önce taslağınızı indirin.');
+    if(enabled)button(controls,'Mevcut durum analizine geç →',()=>go('controlEntry'),'primary');
+     el(card,'small','Kişisel çalışma taslağı · 0–4 ölçüt ve A–D kanıt puanı. Oturum kapandığında veya sayfa yenilendiğinde silinir. Önce taslağınızı indirin.');
     button(controls,'Taslağı indir',()=>{
      const a=el(card,'a');a.download='ic-kontrol-taslagi.json';a.href=URL.createObjectURL(new Blob([JSON.stringify(draft,null,2)],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);a.remove()
     });
@@ -468,7 +524,7 @@ export function createPortal(request){
     else table(list,['Kod','Genel şart',...(session?['Mevcut durum','Ölçüt','Kanıt']:[])],selected.map(([k,t])=>{
      if(!session)return [k,t];
      const data=draft[k]??={};
-     return [k,t,c=>{const f=el(c,'textarea');f.setAttribute('aria-label',k+' mevcut durum');f.value=data.text||'';f.oninput=()=>{data.text=f.value;gauges()}},
+     return [k,c=>{c.append(t);if(enabled&&(manager||k.startsWith(assignment?.part+' ')))button(c,'Değerlendir →',()=>go('controlEntry',null,undefined,{track:k}),'plain')},c=>{const f=el(c,'textarea');f.setAttribute('aria-label',k+' mevcut durum');f.value=data.text||'';f.oninput=()=>{data.text=f.value;gauges()}},
      ...[['score','01234'],['proof','ABCD']].map(([field,values])=>c=>picker(c,'',[['','—'],...[...values].map(v=>[v,v])],data[field]||'',v=>{data[field]=v;gauges()}).setAttribute('aria-label',k+' '+field))];
     }));
    }
@@ -915,13 +971,17 @@ export function createPortal(request){
     if(current!==bridge)return;
     applyPublic(data);
    }else{
-    const [rows,pub,mine,texts,actions,indicators]=await Promise.all([
+    const [rows,pub,mine,texts,actions,indicators,state]=await Promise.all([
+     
      request('/rest/v1/unit_versions?select=unit_no,revision,recorded_at,data,approved&order=revision.asc,unit_no.asc',{token:session}),
      request('/rest/v1/rpc/published_results'),
      tasks(request,session,{op:'mine'}).catch(()=>false),
-     request('/rest/v1/rpc/str_public_bulletins').catch(()=>[]),request('/rest/v1/rpc/str_monthly_public').catch(()=>[]),request('/rest/v1/rpc/str_indicator_public').catch(()=>[])
+     request('/rest/v1/rpc/str_public_bulletins').catch(()=>[]),request('/rest/v1/rpc/str_monthly_public').catch(()=>[]),request('/rest/v1/rpc/str_indicator_public').catch(()=>[]),
+     request('/rest/v1/rpc/str_workspace',{method:'POST',token:session,body:{op:'list',p:{mode:space}}}).catch(()=>null)
     ]);
     if(current!==bridge)return;
+    enabled=!!state?.me&&Array.isArray(state.rows)&&!!state.session;
+    initialState=enabled&&['home','tasks'].includes(view)?state:null;
     summary=[...actions,...indicators];applyTexts(texts||[]);assignmentFailed=mine===false;assignment=mine||null;history=rows;results=pub;merge();
    }
   }catch{if(current!==bridge)return;failed=true}
@@ -936,10 +996,11 @@ export function createPortal(request){
   }
  });
  function start(member,token){
+  space='training';role=member?.role;transfer=initialState=null;enabled=false;help.modal.close();
   applyTexts([]);news=[];lastPublic='';assignment=null;assignmentFailed=false;trail.length=0;dialog.close();dialog.replaceChildren();draft={};summary=[];year=2026;filter='';hide();session=token;manager=member?.role==='manager';
   unitId=null;editing=dirty=false;view='home';track='';period='auto';
   records=examples();history=[];people=directory;results=[];
-  const current={context:()=>({people,records,view,unitId,track,assignment,flow:view==="flows"?current.flow:null}),name:unitName,refresh(rows){if(current===bridge){records=rows;if(ready&&!editing&&!['monthly','report','settings'].includes(view)&&!special.includes(view))render()}}};
+  const current={context:()=>({people,records,view,unitId,track,assignment,flow:view==="flows"?current.flow:null}),name:unitName,refresh(rows){if(current===bridge){records=rows;if(ready&&!editing&&!workspaceViews.includes(view)&&!['monthly','report','settings'].includes(view)&&!special.includes(view))render()}}};
   removeGuide?.();removeGuide=session?null:publicGuide(()=>!session&&bridge===current&&ready?{people,records,unitId:view==='org'?unitId:null}:null,go);
   bridge=current;load(current);if(!session&&new URLSearchParams(location.search).get('birim')==='fen-isleri')go('org',0);return current;
  }

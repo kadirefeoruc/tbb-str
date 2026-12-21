@@ -114,6 +114,11 @@ export function monthly(parent,request,token,people,processes,isManager,initial=
  let page=initial.page||'entries',unit=initial.unit??null,category=Object.hasOwn(areas,initial.category)?initial.category:'plan',state,items,snapshot,users=[],version=0,loading=false;
  const nowM=new Date(dateTR(new Date())+'T00:00:00Z');nowM.setUTCDate(1);nowM.setUTCMonth(nowM.getUTCMonth()-1);
  let period=nowM.toISOString().slice(0,7),demo=false,role='entry',day='2',local=[],sampleTime,clock=0,filter='',reportSpan=1,search='';
+ let transfer=isManager&&initial.page==='planning'?initial.transfer:null;
+ if(transfer){
+  const due=transfer.action?.due?.slice(0,7);
+  if(/^202[5-9]-(0[1-9]|1[0-2])$/.test(due))period=due;
+ }
  const serverNow=()=>demo?sampleTime:Date.now()+clock;
  const year=()=>period.slice(0,4);
  const rpc=(cmd,p)=>request('/rest/v1/rpc/str_monthly',{method:'POST',token,body:{cmd,p}});
@@ -173,9 +178,12 @@ export function monthly(parent,request,token,people,processes,isManager,initial=
     const data=p.data||{...old?.data,...(cmd==='return'?{review:p.note}:{note:p.note})};
     local.push({id:local.length+1,period,unit:p.unit,code:p.code||'@time',action:cmd,data,actor:offices[role],at:new Date(sampleTime).toISOString()});
    }else await rpc(cmd,p);
-   await refresh(({draft:'Taslak kaydedildi.',submit:'Müdür onayına gönderildi.',approve:'Strateji incelemesine gönderildi.',accept:'Kayıt kesinleşti.',grant:'24 saatlik ek süre başladı.',publish:'Eylem özeti yayımlandı.'})[cmd]||'İşlem kaydedildi.');
+   if(cmd==='new'&&p.item.workspace){
+    period=p.item.start;
+    await refresh('Eylem tanımı kaydedildi. Hedefleri belirlemek için Aylık dağılım düğmesini seçin.');
+   }else await refresh(({draft:'Taslak kaydedildi.',submit:'Müdür onayına gönderildi.',approve:'Strateji incelemesine gönderildi.',accept:'Kayıt kesinleşti.',grant:'24 saatlik ek süre başladı.',publish:'Eylem özeti yayımlandı.'})[cmd]||'İşlem kaydedildi.');
   }catch{
-   note.textContent='İşlem kaydedilemedi. Süreyi, yetkinizi ve kayıt sürümünü kontrol edin. Aynı göreve çakışan yetki verilemez.';
+   note.textContent=cmd==='new'?'Tanım kaydedilemedi. Kodu, tarihleri ve yetkinizi kontrol edin. Daha önce aktarılan eylem için listeyi yenileyin.':'İşlem kaydedilemedi. Süreyi, yetkinizi ve kayıt sürümünü kontrol edin. Aynı göreve çakışan yetki verilemez.';
   }finally{loading=false;wrap.inert=false}
  }
  function paint(success){
@@ -204,6 +212,7 @@ export function monthly(parent,request,token,people,processes,isManager,initial=
   const pages={entries:'Aylık kayıtlar',queue:'Onay kutusu',time:'Ek süre',report:'Yönetim raporları'};
   if(state.admin)Object.assign(pages,{planning:'Hedef ve eylem tanımları',roles:'Kurumsal görevler'});
   if(!Object.hasOwn(pages,page))page='entries';
+  root.dataset.monthPage=page;
   const tabs=div(root,'tabs m-nav');
   for(const [key,title] of Object.entries(pages))btn(tabs,title,()=>{if(page!==key)remember();page=key;filter='';search='';paint()},key===page?'chosen':'plain');
   if(page==='roles')return rolesPage();
@@ -350,9 +359,24 @@ export function monthly(parent,request,token,people,processes,isManager,initial=
  function planning(rows){
   const c=div(root),head=div(c,'between');
   el(head,'h2',areas[category]+' · '+year());
-  btn(head,'Yeni tanım',newItem);
+  btn(head,'Yeni tanım',()=>newItem());
   el(c,'p','Aylık hedefler ilk veri girişiyle kilitlenir. Dağılım yoksa birim dönem hedefini giriş sırasında belirtir.','muted');
   grid(c,['Kod','Tanım','Hesaplama','Yıllık hedef','Bu ay',''],rows.map(i=>[i.code,i.name,modes[i.mode],fmt(plan(i)?.annual??i.annual?.[year()]),fmt(target(i)),td=>btn(td,'Aylık dağılım',()=>distribute(i),'plain')]));
+  if(transfer){
+   const {row,action,index}=transfer;transfer=null;
+   if(demo||!state.admin||row?.status!=='approved'||!['risk','control'].includes(category)||row.kind!==category||action?.unit!==unit||!Number.isInteger(index)||index<0){
+    notice(c).textContent='Yalnızca yetkili müdürlüğe ait onaylanmış eylem aktarılabilir.';
+    return;
+   }
+   // The permanent code uses the monthly primary key to guard concurrent transfers.
+   const key=(category==='control'?'IK':'RK')+'-'+row.id.replaceAll('-','').slice(0,24).toUpperCase()+'-'+(index+1);
+   const existing=items.find(i=>i.code===key||i.workspace?.id===row.id&&i.workspace.index===index);
+   if(existing){
+    notice(c).textContent='Eylem daha önce aktarıldı. '+existing.code+' · '+existing.start+' – '+existing.end;
+    return;
+   }
+   newItem({row,action,index,key});
+  }
  }
  function distribute(i){
   const d=pop(root,'Aylık dağılım · '+year());facts(d,i);
@@ -385,7 +409,7 @@ export function monthly(parent,request,token,people,processes,isManager,initial=
    send('plan',{unit,year:year(),code:i.code,annual:a,values},msg);
   });
  }
- function newItem(){
+ function newItem(imported){
   const d=pop(root,areas[category]+' · Yeni tanım'),progress=['control','risk'].includes(category);
   el(d,'p',name(unit)+' · '+period);
   const f=el(d,'form','','m-fields');
@@ -406,6 +430,25 @@ export function monthly(parent,request,token,people,processes,isManager,initial=
   }
   if(category==='risk')risk=field(f,'Risk tanımı','risk','','textarea');
   if(category==='plan')goal=select(f,'Stratejik hedef',[['','Hedef seçin'],...goals.map(g=>[g.code,g.code+' · '+g.title])]);
+  if(imported){
+   const {row,action,index,key}=imported;
+   const approved=Date.parse(row.updated);
+   code.value=key;code.readOnly=true;
+   source.value=[row.code,'Eylem '+(index+1),Number.isFinite(approved)?stamp(approved):''].filter(Boolean).join(' · ');
+   title.value=[action.text,action.output&&'Beklenen çıktı · '+action.output,action.indicator&&'Gösterge · '+action.indicator].filter(Boolean).join('\n');
+   end.value=action.due?.slice(0,7)||'';
+   start.value=Number.isFinite(approved)?dateTR(new Date(approved)).slice(0,7):period;
+   if(start.value>end.value||start.value<start.min)start.value=period;
+   if(condition){condition.value=row.code;condition.disabled=true}
+   if(risk){
+    risk.value=row.data.risk||'';
+    const process=processes.find(r=>r.process_id===row.data.process)?.data;
+    flow.value=process?.ref||'';
+    flow.onchange();
+    flow.disabled=true;
+   }
+   el(d,'p','Onaylı eylemin metnini, çıktısını ve uygulanacağı ayları kontrol edin. Tanımı kaydet düğmesine basana kadar kayıt oluşturulmaz.','m-info');
+  }
   if(!progress){
    mode=select(f,'Hesaplama',Object.entries(modes).filter(([k])=>k!=='progress'));
    measure=field(f,'Ölçü birimi','measure');
@@ -414,6 +457,10 @@ export function monthly(parent,request,token,people,processes,isManager,initial=
   for(const n of f.querySelectorAll('input,select,textarea'))n.required=true;
   f.onsubmit=e=>e.preventDefault();
   const msg=notice(d);
+  if(imported&&!(condition||flow)?.value){
+   msg.textContent='Eylemin genel şartı veya ilgili süreci bu müdürlükte bulunamadı. Plan ile müdürlük eşleştirmesini kontrol edin.';
+   return;
+  }
   btn(d,'Tanımı kaydet',()=>{
    if(!f.reportValidity())return;
    const p=linked.find(r=>r.ref===flow?.value);
@@ -421,6 +468,10 @@ export function monthly(parent,request,token,people,processes,isManager,initial=
    const item={code:code.value,unit,area:category,name:title.value.trim(),source:source.value.trim(),start:start.value,end:end.value,
     mode:progress?'progress':mode.value,measure:progress||mode.value==='percent'?'%':measure.value.trim(),lower:lower?.value==='1',
     condition:condition?.value,risk:risk?.value.trim(),process:flow?.value,goals:goal?[goal.value]:p?.targets||[]};
+   if(imported){
+    const {row,action,index}=imported;
+    item.workspace={id:row.id,index,rev:row.rev,indicator:action.indicator,partners:action.partners,due:action.due};
+   }
    send('new',{unit,item},msg);
   });
  }
