@@ -92,3 +92,81 @@
  #portal .workspace .block{padding:13px}
  .workspace .m-tools{flex-wrap:wrap}
 }
+
+/* Organization chart and its dedicated editing panel */
+#portal .orgActions,.orgEditor .orgButtons,.orgEditor .orgTools{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+#portal .orgActions button,.copyEditor button.orgJump,.orgEditor button{padding:8px 12px;font-size:13px;font-weight:600;line-height:1.35;border-radius:8px;max-width:100%;overflow-wrap:anywhere}
+#portal .orgActions .plain,.copyEditor button.orgJump,.orgEditor button.plain{color:#5046a7;background:#f0efff}
+.copyEditor button.orgJump{justify-self:start}
+#portal .chief:has(+.orgGrid){max-width:min(100%,410px);background:linear-gradient(113deg,#5149b4,#7168d4);box-shadow:0 5px 16px #41388418;line-height:1.5}
+#portal .chief b{font-size:1.08rem}
+#portal .chief span{color:#f1f1ff}
+#portal .chief .orgDirect{border-top:1px solid #ffffff40;margin-top:8px;padding-top:8px;white-space:pre-line;overflow-wrap:anywhere;text-align:left}
+#portal .orgGrid{--org-gap:16px;gap:var(--org-gap);grid-template-columns:repeat(var(--org-columns,3),minmax(0,1fr))}
+#portal .orgGrid>.block{border-top-color:#837cdb;min-width:0;margin:0}
+#portal .orgGrid .kicker{color:#584da9;letter-spacing:.06em}
+#portal .orgGrid h3{margin:6px 0 10px;line-height:1.35}
+#portal .orgGrid .orgPerson{margin:-4px 0 12px;color:#56617e;font-size:.93rem}
+#portal .orgGrid .unitLink{padding:11px 3px;white-space:normal;overflow-wrap:anywhere;line-height:1.4}
+#portal .orgGrid .unitLink:hover{background:#f7f7ff}
+#portal .orgGrid .unitLink>*{max-width:100%;min-width:0}
+#portal .orgGrid:before{left:calc((100% + var(--org-gap)) / (2 * var(--org-columns,3)) - var(--org-gap) / 2);right:calc((100% + var(--org-gap)) / (2 * var(--org-columns,3)) - var(--org-gap) / 2)}
+#portal .orgGrid:before,#portal .orgGrid>.block:before,#portal .chief:has(+.orgGrid):after{border-color:#bfc2eb}
+#portal .orgGrid.orgMany>.block:nth-child(n+4):before,#portal .orgGrid:has(>.block:only-child):before{display:none}
+@media(max-width:950px){
+ #portal .orgGrid{grid-template-columns:minmax(0,1fr);margin-top:14px;gap:12px}
+ #portal .orgGrid:before,#portal .orgGrid>.block:before,#portal .chief:has(+.orgGrid):after{display:none}
+}
+
+dialog.sideView:has(.orgEditor){width:min(840px,100vw);padding:22px clamp(15px,3vw,28px) 0;overflow:auto;overscroll-behavior:contain;scroll-padding-block:20px 125px}
+dialog.sideView:has(.orgEditor)>h2{margin:0 0 6px;line-height:1.25;font-size:21px;overflow-wrap:anywhere}
+dialog.sideView:has(.orgEditor)>.closePanel{margin-left:10px}
+.orgEditor{clear:both;display:grid;grid-template-columns:minmax(0,1fr);gap:14px;min-width:0;overflow-wrap:anywhere;font-size:14px;color:#273552}
+.orgEditor .orgVersion{font-weight:600;color:#574ea1;font-size:12px}
+.orgEditor .orgHint{margin:0;padding:11px 13px;background:#f1f3ff;border-radius:8px;color:#435179;font-size:13px;line-height:1.5}
+.orgEditor .orgSection,.orgEditor .orgPreview{min-width:0;border:1px solid #dfe3f2;border-radius:12px;padding:15px;background:#fff}
+.orgEditor .orgSection h3{font-size:15px;line-height:1.35;margin:0 0 12px;color:#302d69}
+.orgEditor label{display:grid;min-width:0;gap:5px;font-weight:600;font-size:13px}
+.sideView .orgEditor :is(input,select,textarea){font-family:inherit;font-weight:400;font-size:14px;line-height:1.4;min-width:0;width:100%;max-width:100%;margin:0;background:#fff;color:#293653;border:1px solid #bac3da;padding:8px 9px;border-radius:7px}
+.orgEditor textarea{min-height:82px;resize:vertical}
+.orgEditor .orgPair,.orgEditor .orgBranch,.orgEditor .orgUnit{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:10px}
+.orgEditor .orgPair{margin-bottom:10px}
+.orgEditor .orgBranch,.orgEditor .orgUnit{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto;padding:10px 0;border-bottom:1px solid #e6e9f3}
+.orgEditor :is(.orgBranch,.orgUnit):first-child{padding-top:0}
+.orgEditor :is(.orgBranch,.orgUnit):last-child{border:0;padding-bottom:0}
+.orgEditor .orgUnit{align-items:center;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) auto}
+.orgEditor .orgUnit label{line-height:1.4}
+.orgEditor .orgBranches+button,.orgEditor .orgBranch+button{margin-top:12px}
+.orgEditor .orgTools{gap:5px}
+.orgEditor .orgTools .plain{display:inline-flex;align-items:center;justify-content:center;min-width:36px;min-height:37px;padding:6px 9px;font-size:15px}
+.orgEditor .orgBranch .orgTools .plain:last-child{background:#fff0f3;color:#a42945;font-size:12px}
+.orgEditor button:disabled{opacity:.48;cursor:not-allowed}
+.orgEditor .orgPreview{background:#f8f9ff;margin-bottom:6px}
+.orgEditor .orgPreview summary{font-weight:650;color:#5144ac;cursor:pointer}
+.orgEditor .orgPreview h4{margin:12px 0 3px;color:#373275}
+.orgEditor .orgPreview p{white-space:pre-line;line-height:1.5;margin:0 0 8px;font-size:13px}
+.orgEditor .orgFooter{position:sticky;bottom:0;z-index:3;background:white;align-self:end;border-top:1px solid #dfe2f4;box-shadow:0 -8px 10px #ffffffdb;padding:12px 0 max(12px,env(safe-area-inset-bottom))}
+.orgEditor .orgFooter [role=status]{margin:0 0 9px;color:#483c96;font-size:13px;font-weight:600}
+.orgEditor .orgFooter [role=status]:empty{display:none}
+.orgEditor .orgButtons{justify-content:flex-end}
+.orgEditor .orgButtons button{min-height:38px}
+.orgEditor .orgButtons button:last-child{margin-left:auto;background:white;color:#535e77}
+.orgEditor .orgButtons button:not(.plain){background:#16735e}
+@media(max-width:680px){
+ dialog.sideView:has(.orgEditor){border-radius:0;padding:16px 12px 0;scroll-padding-bottom:165px}
+ dialog.sideView:has(.orgEditor)>h2{font-size:18px}
+ .orgEditor .orgSection,.orgEditor .orgPreview{padding:12px}
+ .orgEditor .orgPair,.orgEditor .orgBranch{grid-template-columns:minmax(0,1fr)}
+ .orgEditor .orgUnit{grid-template-columns:minmax(0,1fr) auto;gap:7px}
+ .orgEditor .orgUnit label{grid-column:1/-1}
+ .orgEditor .orgBranch .orgTools{justify-content:flex-end}
+ .orgEditor .orgTools .plain,.orgEditor .orgButtons button,#portal .orgActions button{min-height:42px}
+ .orgEditor .orgTools .plain{min-width:42px}
+ .sideView .orgEditor :is(input,select,textarea){font-size:16px}
+ .orgEditor .orgButtons{gap:6px}
+ .orgEditor .orgButtons button{flex:1 1 auto;padding:8px;font-size:12.5px;text-align:center}
+}
+@media(max-height:420px){
+ .orgEditor .orgFooter{padding-block:5px;max-height:40dvh;overflow-y:auto}
+ .orgEditor .orgButtons button{min-height:34px;padding:5px 8px}
+}

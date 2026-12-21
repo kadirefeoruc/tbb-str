@@ -1,4 +1,4 @@
-import {pageInfo} from './page-info.js';
+import {pageInfo} from './page-info.js?v=org39';
 export const workspaceViews=['tasks','controlEntry','controlReview','controlResults','controlPlan','riskEntry','riskReview','riskMatrix','riskPlan','riskReport','riskStrategy','workSettings'];
 const groups=[
  ['home','Yönetim paneli',[['home','Genel bakış'],['tasks','Görevlerim']]],
