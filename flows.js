@@ -1,12 +1,12 @@
 import {lanes} from './lanes.js?v=fen24';
 import {categories,units,kinds,latest,measure,validate} from './flow-model.js?v=olcu33';
-import {draw,contains,decisionMinY} from './flow-drawing.js?v=diamond1';
+import {draw,contains,decisionMinY} from './flow-drawing.js?v=ok34';
 
 function el(parent,tag,text='',cls=''){
  const n=document.createElement(tag);n.textContent=text;n.className=cls;parent.append(n);return n;
 }
 function button(parent,text,fn){
- const b=el(parent,'button',text);b.onclick=fn;return b;
+ const b=el(parent,'button',text);b.type='button';b.onclick=fn;return b;
 }
 const row=parent=>el(parent,'div','','row');
 function branch(parent,title){
@@ -22,6 +22,7 @@ function field(parent,label,obj,key,choices,onchange=()=>{}){
  else if(choices==='number'){input.type='number';input.step='any'}
  input.value=obj[key]??'';
  input.oninput=()=>{obj[key]=key==='step'?+input.value:input.value;onchange()};
+ if(Array.isArray(choices))input.onchange=()=>{if(input.isConnected&&String(obj[key]??'')!==input.value)input.oninput()};
  return input;
 }
 export async function openFlows(member,request,token,bridge={}){
@@ -47,7 +48,7 @@ export async function openFlows(member,request,token,bridge={}){
  }catch{el(root,'p','Süreçler yüklenemedi.');button(root,'Yenile',()=>openFlows(member,request,token,bridge));return}
  const goals=targets.map(t=>[t.code,t.code+' · '+t.title]);
  function tree(){
-  root.oninput=null;bridge.dirty=false;
+  root.oninput=null;root.onkeydown=null;bridge.dirty=false;
   bridge.reset=tree;bridge.show=id=>{
    const record=latest(versions).find(r=>r.process_id===id);
    if(record)edit(structuredClone(record));
@@ -114,55 +115,129 @@ export async function openFlows(member,request,token,bridge={}){
   const revLabel='Revizyon No. '+String(1+Number(revision||0)).padStart(2,'0')+' · Son güncelleme '+new Date(record.recorded_at||'2026-12-20').toLocaleDateString('tr-TR',{timeZone:'Europe/Istanbul'});
   el(root,'p',revision?'Sürüm '+revision+' · '+revLabel:p.nodes.length?'Eğitim örneği · '+revLabel:'Taslak','eyebrow');
   if(!archive)for(const old of versions.filter(r=>r.process_id===process_id&&r.revision<revision))button(root,'Sürüm '+old.revision,()=>{if(!bridge.dirty)edit(structuredClone(old),true);else alert('Önce değişiklikleri kaydedin.')});
+  const checks=new Map(),unitChoices=units.map(u=>[u,display(u)]);
+  function includeUnit(u){
+   if(!u)return;
+   if(!p.units.includes(u))p.units.push(u);
+   if(checks.has(u))checks.get(u).checked=true;
+   if(!p.owner)p.owner=u;
+   for(const n of p.nodes)if(!n.unit)n.unit=p.owner;
+  }
   if(write){
-   field(root,'Süreç adı',p,'name');field(row(root),'Kategori ',p,'category',categories);
+   field(root,'Süreç adı',p,'name');field(row(root),'Kategori ',p,'category',categories,()=>properties());
    for(const [key,label,options] of [['targets','Hedefler',goals],['units','Birimler',units.map(u=>[u,display(u)])]]){
     const group=branch(root,label+' · Çoklu seçim'),grid=el(group,'div','','options');
+    if(key==='units'){
+     group.parentElement.open=true;
+     group.classList.add('unitChoices');
+     el(group,'small','Birden fazla müdürlük seçebilirsiniz. Her müdürlüğe en az bir faaliyet atayın.');
+    }
     for(const [id,title] of options){
      const l=el(grid,'label'),c=el(l,'input');c.type='checkbox';c.checked=p[key].includes(id);l.append(title);
-     c.onchange=()=>{p[key]=c.checked?[...p[key],id]:p[key].filter(x=>x!==id);properties()};
+     if(key==='units')checks.set(id,c);
+     c.onchange=()=>{
+      bridge.dirty=true;
+      if(key==='units'&&c.checked)includeUnit(id);
+      else{
+       p[key]=c.checked?[...p[key],id]:p[key].filter(x=>x!==id);
+       if(key==='units'){
+        if(p.owner===id)p.owner=p.units[0]||'';
+        for(const n of p.nodes)if(n.unit===id)n.unit=[0,4].includes(n.k)?p.owner:'';
+       }
+      }
+      properties();
+     };
     }
    }
   }
   const ownerBox=el(root,'div'),summary=el(root,'p'),tools=row(root),board=el(root,'div','','board'),canvas=el(board,'canvas'),props=el(root,'div');
-  let selected=p.nodes[0],drag;
+  let selected=p.nodes[0],drag,link=null;
+  const connectors=el(root,'div','','connections');
+  root.insertBefore(connectors,board);
+  const hint=el(root,'div','','connectionHint');
+  hint.setAttribute('aria-live','polite');root.insertBefore(hint,board);
+  function cancelLink(){link=null;canvas.style.cursor='';hint.textContent=''}
+  function connect(from,to,label){
+   if(to&&(to===from||to.k===0)){hint.textContent='Başlangıç dışında farklı bir hedef seçin.';return false}
+   if(to&&from.k===2&&p.edges.some(e=>e.a===from.id&&e.b===to.id&&e.label!==label)){
+    hint.textContent='Evet ve Hayır için farklı hedefler seçin.';return false;
+   }
+   p.edges=p.edges.filter(e=>e.a!==from.id||(e.label||'')!==label);
+   if(to)p.edges.push({a:from.id,b:to.id,label});
+   bridge.dirty=true;cancelLink();
+   hint.textContent=to?from.id+' · '+from.label+' → '+(label?label+' → ':'')+to.id+' · '+to.label:'Ok kaldırıldı.';
+   return true;
+  }
+  function arm(from,label){
+   link={from,label};canvas.style.cursor='crosshair';
+   hint.textContent=from?from.id+' · '+from.label+' '+label+' → Hedef kutuya tıklayın.':'Önce okun çıkacağı kutuya tıklayın.';
+   properties();
+  }
+  function pick(n){
+   if(!link){selected=n;cancelLink();properties();return}
+   if(!link.from){
+    if(n.k===4){hint.textContent='Bitiş kutusundan ok çıkamaz. Başka bir kutu seçin.';return}
+    selected=n;
+    if(n.k===2){cancelLink();hint.textContent='Evet veya Hayır okunu seçin.';properties()}
+    else arm(n,'');
+   }else if(connect(link.from,n,link.label)){selected=n;properties()}
+  }
   const preview=el(root,'details');el(preview,'summary','Birimler arası iş akışı');
   const figure=el(preview,'div');
   const paint=()=>{draw(canvas,p,selected,display);if(preview.open&&!drag)lanes(figure,p,display)};
   preview.ontoggle=paint;
-  const stepBar=row(root);
+  const stepBar=row(root);root.insertBefore(stepBar,connectors);
   const node=id=>p.nodes.find(n=>n.id===id);
   if(write){
    kinds.forEach((kind,k)=>button(tools,'+ '+(k===2?'◇ ':'')+kind,()=>{
-    bridge.dirty=true;let j=0,x,y;
+    cancelLink();bridge.dirty=true;let j=0,x,y;
     do{x=105+j%4*220;y=125+Math.floor(j/4)*210;j++}while(p.nodes.some(n=>Math.abs(n.x-x)<185&&Math.abs(n.y-y)<155));
-    selected={id:Math.max(0,...p.nodes.map(n=>n.id))+1,k,x,y,label:kind,unit:p.units[0]||''};
-    p.nodes.push(selected);properties();metrics();board.scrollTop=y-150;
+    selected={id:Math.max(0,...p.nodes.map(n=>n.id))+1,k,x,y,label:kind,unit:p.owner||p.units[0]||''};
+    p.nodes.push(selected);properties();metrics();board.scrollTop=y-150;board.scrollLeft=x-300;
    }));
-   el(tools,'small','Şekli sürükleyin. Ok eklemek için şekli seçip aşağıdan hedef adımı belirleyin.');
-   canvas.onpointerdown=e=>{
-    const n=p.nodes.findLast(n=>contains(n,e.offsetX,e.offsetY));
-    if(!n)return;
-    selected=n;drag=[e.offsetX-n.x,e.offsetY-n.y];canvas.setPointerCapture(e.pointerId);properties();
+   el(tools,'small','Kutuları sürükleyerek taşıyın. Ok için kaynak kutuyu seçin, Ok ekle’ye basın ve hedef kutuya tıklayın.');
+   const point=e=>{
+    const r=canvas.getBoundingClientRect();
+    return [(e.clientX-r.left)*canvas.width/r.width,(e.clientY-r.top)*canvas.height/r.height];
    };
-   canvas.onpointermove=e=>{if(drag){bridge.dirty=true;selected.x=Math.min(4000,Math.max(95,e.offsetX-drag[0]));selected.y=Math.min(5000,Math.max(selected.k===2?decisionMinY:40,e.offsetY-drag[1]));paint()}};
-   canvas.onpointerup=canvas.onpointercancel=()=>drag=null;
+   canvas.onpointerdown=e=>{
+    if(e.button!==0||drag)return;
+    const [x,y]=point(e),n=p.nodes.findLast(n=>contains(n,x,y));
+    if(!n)return;
+    if(link){pick(n);return}
+    pick(n);drag={id:e.pointerId,dx:x-n.x,dy:y-n.y};
+    if(e.isTrusted)canvas.setPointerCapture(e.pointerId);
+   };
+   canvas.onpointermove=e=>{
+    if(!drag||drag.id!==e.pointerId)return;
+    const [x,y]=point(e);
+    bridge.dirty=true;selected.x=Math.min(4000,Math.max(95,x-drag.dx));selected.y=Math.min(5000,Math.max(selected.k===2?decisionMinY:40,y-drag.dy));paint();
+   };
+   canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(drag?.id===e.pointerId){drag=null;paint()}};
+   root.onkeydown=e=>{if(e.key==='Escape'&&link){cancelLink();properties()}};
   }
   function properties(){
-   stepBar.replaceChildren();
+   stepBar.replaceChildren();connectors.replaceChildren();
    if(write&&p.nodes.length){
     const sel=el(stepBar,'select');
     sel.setAttribute('aria-label','Adım seç');
     for(const step of p.nodes)sel.add(new Option(step.id+' · '+step.label,step.id));
     sel.value=selected?.id;
     sel.onchange=()=>{
-     selected=node(+sel.value);properties();
+     pick(node(+sel.value));
      board.scrollTop=selected.y-170;board.scrollLeft=selected.x-230;
     };
    }
    ownerBox.replaceChildren();
    if(!p.units.includes(p.owner))p.owner=p.units[0];
-   if(write)field(row(ownerBox),'Süreç sahibi ',p,'owner',p.units.map(u=>[u,display(u)]));
+   if(write){
+    const owner=field(row(ownerBox),'Süreç sahibi ',p,'owner',[['','Müdürlük seçin'],...unitChoices],()=>{
+     includeUnit(p.owner);
+     for(const n of p.nodes)if([0,4].includes(n.k))n.unit=p.owner;
+     bridge.dirty=true;properties();
+    });
+    owner.setAttribute('aria-label','Süreç sahibi');owner.options[0].disabled=true;
+   }
    summary.textContent=[p.category,p.targets.join(', '),p.units.map(display).join(' · ')].join(' / ');
    paint();props.replaceChildren();const n=selected;if(!write||!n)return;
    const bar=row(props);
@@ -173,20 +248,34 @@ export async function openFlows(member,request,token,bridge={}){
      n[key]??='';field(bar,title,n,key).maxLength=100;
     }
    }
-   if(![0,4].includes(n.k))field(bar,'Birim ',n,'unit',['',...p.units.map(u=>[u,display(u)])],paint);
+   if(![0,4].includes(n.k)){
+    const unit=field(bar,'Birim ',n,'unit',[['','Birim seçin'],...unitChoices],()=>{includeUnit(n.unit);bridge.dirty=true;properties()});
+    unit.setAttribute('aria-label','Adım birimi');
+    unit.options[0].disabled=true;
+   }
    button(bar,'Şekli kaldır',()=>{
     if(p.metrics.some(m=>m.step===n.id))return alert('Önce bağlı göstergeleri başka bir faaliyete aktarın.');
-    bridge.dirty=true;p.nodes=p.nodes.filter(x=>x!==n);p.edges=p.edges.filter(e=>e.a!==n.id&&e.b!==n.id);selected=p.nodes[0];properties();metrics();
+    cancelLink();bridge.dirty=true;p.nodes=p.nodes.filter(x=>x!==n);p.edges=p.edges.filter(e=>e.a!==n.id&&e.b!==n.id);selected=p.nodes[0];properties();metrics();
    });
-   if(n.k===4)return;
-   const arrows=row(props);
-   for(const label of n.k===2?['Evet','Hayır']:['Akış']){
-    const edge=p.edges.find(e=>e.a===n.id&&e.label===(n.k===2?label:''));
-    const state={to:edge?.b||''};
-    field(arrows,label+' → ',state,'to',[['','Ok yok'],...p.nodes.filter(b=>b!==n&&b.k!==0).map(b=>[b.id,b.id+' · '+b.label])],()=>{
-     p.edges=p.edges.filter(e=>e!==edge);
-     if(state.to)p.edges.push({a:n.id,b:+state.to,label:n.k===2?label:''});properties();
+   if(link){
+    button(connectors,'Ok eklemeyi iptal et',()=>{cancelLink();properties()});
+    return;
+   }
+   if(n.k===4){
+    button(connectors,'Ok ekle',()=>arm(null,''));
+    el(connectors,'small','Bitiş seçili. Ok eklemek için kaynak kutuyu belirleyin.');
+    return;
+   }
+   for(const label of n.k===2?['Evet','Hayır']:['']){
+    const edge=p.edges.find(e=>e.a===n.id&&(e.label||'')===label);
+    const wrap=row(connectors),state={to:edge?.b||''};
+    button(wrap,label?label+' oku ekle':'Ok ekle',()=>arm(n,label)).className='linkAction';
+    const target=field(wrap,(label||'Akış')+' → ',state,'to',[['','Ok yok'],...p.nodes.filter(b=>b!==n&&b.k!==0).map(b=>[b.id,b.id+' · '+b.label])],()=>{
+     if(!connect(n,node(+state.to),label))state.to=edge?.b||'';
+     properties();
     });
+    target.setAttribute('aria-label',(label||'Akış')+' hedefi');
+    if(edge)button(wrap,(label?label+' ':'')+'Oku kaldır',()=>{connect(n,null,label);properties()});
    }
   }
   properties();

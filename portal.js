@@ -12,7 +12,7 @@ import {conditions as rules} from './conditions.js';
 import {directory,deputies,allocation} from './directorates.js?v=olcu33';
 import {goals as baseGoals,objectives as baseObjectives} from './plan-data.js';
 import {examples,latest,measure,categories} from './flow-model.js?v=olcu33';
-import {draw} from './flow-drawing.js?v=diamond1';
+import {draw} from './flow-drawing.js?v=ok34';
 
 function el(parent,tag,text='',cls=''){
  const item=document.createElement(tag);

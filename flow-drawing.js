@@ -24,7 +24,7 @@ export function draw(canvas,p,selected,display=u=>u){
   ctx.strokeStyle=ctx.fillStyle=e.label==='Hayır'?'#b0432e':e.label?'#00745e':'#42647b';
   ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(X,Y);ctx.lineTo(u,v);ctx.stroke();
   ctx.save();ctx.translate(u,v);ctx.rotate(Math.atan2(v-Y,u-X));ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(-11,5);ctx.lineTo(-11,-5);ctx.fill();ctx.restore();
-  if(e.label){const lx=bend?X:(x+u)/2,ly=bend?Y:(y+v)/2;ctx.save();ctx.fillStyle='white';ctx.fillRect(lx-23,ly-11,46,22);ctx.restore();ctx.fillText(e.label,lx,ly+4)}
+  if(e.label){const lx=bend?X:(x+u)/2,ly=(bend?Y:(y+v)/2)-(Math.abs(u-x)<85&&Math.abs(v-y)<45?19:0);ctx.save();ctx.fillStyle='white';ctx.fillRect(lx-23,ly-11,46,22);ctx.restore();ctx.fillText(e.label,lx,ly+4)}
  }
  for(const n of p.nodes){
   ctx.save();ctx.translate(n.x,n.y);
