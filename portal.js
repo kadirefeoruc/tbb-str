@@ -13,8 +13,8 @@ import {editTree,previewTree,validateChart} from './org-tree.js?v=org42';
 import {previewDoc,editDoc} from './unit-docs.js?v=org42';
 import {buildInstitution,reference,types,firstDay,checkDocument,restoredTree} from './institution.js?v=org42';
 import {revisionPanel} from './revision-panel.js?v=org42';
-import {workspaceViews,menuGroups,navigation,helpBar} from './navigation.js?v=org42';
-import {workspace} from './workspace.js?v=str41';
+import {workspaceViews,menuGroups,navigation,helpBar} from './navigation.js?v=team43';
+import {workspace} from './workspace.js?v=team43';
 import {pageModel,identity,editCopy,isPageText} from './page-copy.js?v=str41';
 import {attainment,unitAttainment,unitMeasures,summarize,strategicMeasure,overview} from './budget-progress.js?v=denk31';
 import {publicGuide} from './public-guide.js?v=org42';
@@ -22,7 +22,7 @@ import {breakdown} from './expenses.js?v=cost25';
 import {lanes} from './lanes.js?v=fen24';
 import {sequence} from './fen.js?v=role30';
 import {unitLabel,managerLabel,contact,contactCard,civicNav,publicPage,editorial} from './civic.js?v=org42';
-import {components,assignmentText,tasks} from './workshop.js?v=rap40';
+import {components,assignmentText,tasks} from './workshop.js?v=team43';
 import {conditions as rules} from './conditions.js';
 import {directory,deputies,allocation} from './directorates.js?v=olcu33';
 import {goals as baseGoals,objectives as baseObjectives} from './plan-data.js';
@@ -219,7 +219,7 @@ export function createPortal(request){
   const host=box(root,brief?'workTasks':'workspace');
   const initial=initialState;initialState=null;
   return workspace(host,{
-   view,go,manager,role,people,goals,records,token:session,request,assignment,space,refreshState,
+   view,go,manager,role,people,allUnits:institution.units,goals,records,token:session,request,assignment,space,refreshState,
    code:track,id:filter,draft,enabled,initial,clearDraft:()=>{draft={}},
    retry:()=>{if(canLeave())load(bridge)},
    mark:value=>{if(host.isConnected)dirty=value},
@@ -283,7 +283,7 @@ export function createPortal(request){
   if(session&&['control','org','risk'].includes(view)){
    if(assignment){
     const card=box(notice,'block workshopTask');
-    el(card,'strong','Atölye görevim');el(card,'p',assignmentText(assignment));
+    el(card,'strong','Atölye görevim');el(card,'p',assignmentText(assignment,institution.units));
     const links=box(card,'tabs');
     button(links,'Müdürlüğüm',()=>go('org',assignment.unit));
     button(links,'Bileşenimi aç',()=>go('control'));
@@ -312,7 +312,7 @@ export function createPortal(request){
   }
   if(view==='guide'){
    heading('TBB STR · ATÖLYE','Kullanım kılavuzu','Adımları ayrı sekmede açarak uygulama ile yan yana takip edebilirsiniz.');
-   const link=el(root,'a','Kılavuzu ayrı sekmede aç ↗');link.href='./kilavuz.html?v=org42';link.target='_blank';link.rel='noopener';
+   const link=el(root,'a','Kılavuzu ayrı sekmede aç ↗');link.href='./kilavuz.html?v=team43';link.target='_blank';link.rel='noopener';
    const frame=el(root,'iframe');frame.src=link.href;frame.title='TBB STR kullanım kılavuzu';frame.style.cssText='display:block;width:100%;height:72vh;margin-top:14px;border:none;border-radius:16px;background:white';
    return;
   }
@@ -672,6 +672,7 @@ export function createPortal(request){
   if(row.approved){
    publications=[...publications.filter(r=>r.unit_no!==row.unit_no||r.kind!==row.kind),row];
    merge();
+   if(row.kind==='chart'||row.kind==='general')current.refreshTeams?.();
   }
   dirty=false;render();
   const msg=row.approved?'Yayımlandı. Önceki sürüm revizyon arşivinde saklanıyor.':'Taslak kaydedildi. Kamuya açık sürüm değişmedi.';
@@ -1272,7 +1273,7 @@ export function createPortal(request){
    if(!manual||available)enabled=available;
    initialState=available&&(workspaceViews.includes(view)||view==='home')?state:null;
    registry=publication||{};summary=[...actions,...indicators];applyTexts(texts||[]);assignmentFailed=mine===false;assignment=mine||null;
-   publications=institute||[];history=rows;results=pub;merge();
+   publications=institute||[];history=rows;results=pub;merge();bridge?.refreshTeams?.();
   };
  }
  async function load(current){
@@ -1324,7 +1325,7 @@ export function createPortal(request){
   registry={};live=null;applyTexts([]);news=[];lastPublic='';assignment=null;assignmentFailed=false;trail.length=0;dialog.close();dialog.replaceChildren();draft={};summary=[];year=2026;filter='';hide();session=token;manager=member?.role==='manager';
   unitId=null;editing=dirty=false;view='home';track='';period='auto';
   records=examples();history=[];publications=[];merge();results=[];
-  const current={unitKeys:()=>institution.active.map(d=>d.key),context:()=>({people:institution.units,records,view,unitId,track,assignment,flow:view==="flows"?current.flow:null}),name:unitName,goals:()=>goals,openHierarchy:()=>go('hierarchy'),refresh(rows){if(current===bridge){records=rows;if(!updating&&ready&&!dirty&&!editing&&!workspaceViews.includes(view)&&!isMonth(view)&&!Object.hasOwn(reports,view)&&!special.includes(view))render()}}};
+  const current={activeUnits:()=>institution.active,unitKeys:()=>institution.active.map(d=>d.key),context:()=>({people:institution.units,records,view,unitId,track,assignment,flow:view==="flows"?current.flow:null}),name:unitName,goals:()=>goals,openHierarchy:()=>go('hierarchy'),refresh(rows){if(current===bridge){records=rows;if(!updating&&ready&&!dirty&&!editing&&!workspaceViews.includes(view)&&!isMonth(view)&&!Object.hasOwn(reports,view)&&!special.includes(view))render()}}};
   removeGuide?.();removeGuide=session?null:publicGuide(()=>!session&&bridge===current&&ready?{people:institution.active,live:!!live,records,unitId:view==='org'?unitId:null}:null,go);
   bridge=current;load(current);if(!session&&new URLSearchParams(location.search).get('birim')==='fen-isleri')go('org',0);return current;
  }

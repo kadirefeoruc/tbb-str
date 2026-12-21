@@ -1,6 +1,6 @@
 import {conditions} from './conditions.js';
-import {components,assignmentText} from './workshop.js?v=rap40';
-import {menuGroups} from './navigation.js?v=str41';
+import {components,assignmentText} from './workshop.js?v=team43';
+import {menuGroups} from './navigation.js?v=team43';
 import {baseItems,available,stateAt,canonicalCode,dueMonth} from './monthly-model.js?v=str41';
 
 function el(parent,tag,text='',cls=''){
@@ -61,7 +61,7 @@ function dashboard(host,ctx,brief){
  if(manager||Object.values(state.leaders).includes(state.me))tile('İnceleme ve onay',reviews.length+' bekleyen','Grup ve yönetici işlemleri →',()=>brief?go('tasks'):go((reviews[0]?.kind||'control')+'Review'));
  if(brief)return;
  monthSummary(host,ctx);
- if(assignment)el(host,'p',assignmentText(assignment));
+ if(assignment)el(host,'p',assignmentText(assignment,ctx.allUnits));
  if(!manager&&!targets.length)el(host,'p','Risk çalışması için henüz hedef atanmamış. Grup yöneticinizden görevlendirme isteyin.','muted');
  if(targets.length){
   const list=el(host,'details');el(list,'summary','Risk hedefleri ('+targets.length+')');
@@ -164,7 +164,7 @@ export async function workspace(host,ctx,brief=false){
  if(!ctx.enabled){
   if(!home)return;
   const line=box(panel,'block');
-  if(assignment)el(line,'b',assignmentText(assignment));
+  if(assignment)el(line,'b',assignmentText(assignment,ctx.allUnits));
   const bar=box(line,'tabs');
   if(assignment)button(bar,'Müdürlüğüm',()=>go('org',assignment.unit));
   button(bar,'Şartları incele',()=>go('control'));
@@ -205,7 +205,7 @@ export async function workspace(host,ctx,brief=false){
    const {renderRisk}=await import('./risk-entry.js?v=rap40');
    if(host.isConnected)renderRisk(content,{...ctx,mode:view.slice(4).toLowerCase()});
   }else{
-   const {workReview}=await import('./work-review.js?v=rap40');
+   const {workReview}=await import('./work-review.js?v=team43');
    const kind=view.startsWith('control')?'control':'risk';
    if(host.isConnected)workReview(content,{...ctx,kind,mode:view.slice(kind.length).toLowerCase()});
   }

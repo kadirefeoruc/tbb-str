@@ -1,5 +1,5 @@
 import {conditions} from './conditions.js';
-import {components} from './workshop.js?v=rap40';
+import {components} from './workshop.js?v=team43';
 import {exportTables} from './monthly-export.js?v=rap40';
 import {renderActions,controlCheck} from './control-entry.js?v=rap40';
 import {riskError,responses} from './risk-entry.js?v=rap40';

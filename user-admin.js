@@ -1,4 +1,4 @@
-import {workshopPanel} from "./workshop.js?v=rap40";
+import {workshopPanel} from "./workshop.js?v=team43";
 const panel = document.querySelector("#user-admin");
 const content = document.querySelector("#user-admin-content");
 const roleNames = {
@@ -59,7 +59,9 @@ export function mountUserAdmin(request, token, bridge = {}) {
   const newRole = roleSelect("participant");
   form.querySelector("[data-new-role]").append(newRole);
   const table = content.querySelector("tbody");
-  const refreshWorkshop=workshopPanel(content.querySelector("[data-workshop]"),request,token);
+  const refreshWorkshop=workshopPanel(content.querySelector("[data-workshop]"),request,token,bridge.activeUnits);
+  let teamRoster;
+  bridge.refreshTeams=()=>{if(current===revision&&teamRoster)refreshWorkshop(teamRoster)};
   const reset = content.querySelector("[data-reset]");
   const resetForm = reset.querySelector("form");
   const launch = content.querySelector("[data-open-reset]");
@@ -142,6 +144,7 @@ export function mountUserAdmin(request, token, bridge = {}) {
       const allLimits=await Promise.all([quota,drawing].map(fn=>fn({op:"list"}).catch(()=>null)));
       if(current!==revision || callId!==requestId)return false;
       if(refresh && allLimits.includes(null))throw Error();
+      teamRoster=users;
       await refreshWorkshop(users,refresh);
       if(current!==revision || callId!==requestId)return false;
       accounts = users.filter(u => u.active && !u.self);
