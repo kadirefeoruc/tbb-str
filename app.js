@@ -1,7 +1,6 @@
-import { createPortal } from "./portal.js?v=rap40";
+import { createPortal } from "./portal.js?v=str41";
 import { openFlows } from "./flows.js?v=rap40";
 import { mountUserAdmin, unmountUserAdmin } from "./user-admin.js?v=rap40";
-import { openStrategicPlan, closeStrategicPlan } from "./strategic-plan.js?v=rap40";
 
 const login = document.querySelector("#login");
 const submit = document.querySelector("#submit");
@@ -80,7 +79,6 @@ function clearSession(message) {
   if(wasActive){access.close();portal.start()}
   document.querySelector("#flows").replaceChildren();
   document.querySelector("#flows").hidden = true;
-  closeStrategicPlan();
   unmountUserAdmin();
   membershipRole.textContent = "";
   workspaces.hidden = true;
@@ -152,7 +150,6 @@ login.addEventListener("submit", async (event) => {
     signin.hidden=true;
     const bridge=portal.start(membership,session.access_token);
     openFlows(membership, request, session.access_token,bridge);
-    openStrategicPlan(membership, request, session, bridge);
     if (membership.role === "manager") mountUserAdmin(request, session.access_token, bridge);
     portal.home();
     mountAssistant(bridge,session.access_token);

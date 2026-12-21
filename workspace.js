@@ -1,7 +1,7 @@
 import {conditions} from './conditions.js';
 import {components,assignmentText} from './workshop.js?v=rap40';
-import {menuGroups} from './navigation.js?v=rap40';
-import {baseItems,available,stateAt} from './monthly-model.js?v=olcu33';
+import {menuGroups} from './navigation.js?v=str41';
+import {baseItems,available,stateAt,canonicalCode,dueMonth} from './monthly-model.js?v=str41';
 
 function el(parent,tag,text='',cls=''){
  const n=document.createElement(tag);n.className=cls;n.textContent=text;parent.append(n);return n;
@@ -32,12 +32,17 @@ async function monthSummary(host,{request,token,go}){
  try{
   const m=await request('/rest/v1/rpc/str_monthly',{method:'POST',token,body:{cmd:'read',p:{year:period.slice(0,4)}}});
   if(!host.isConnected||!m.units?.length)return;
-  const latest=stateAt(m.events,period),all=[...baseItems,...m.custom].filter(i=>available(i,period)&&m.units.includes(i.unit));
-  const is=(d,u)=>m.admin||m.mine.some(x=>x.duty===d&&(x.unit===u||x.unit===-1));
+  const latest=stateAt(m.events,period);
+  const plans=new Map(m.events.filter(e=>e.action==='plan'&&e.period===period.slice(0,4)).map(e=>[e.unit+'/'+e.code,e.data]));
+  const all=[...baseItems,...m.custom].filter(i=>available(i,period)&&m.units.includes(i.unit)&&canonicalCode(i.code)===i.code);
+  const scheduled=i=>{const p=plans.get(i.unit+'/'+i.code);return p&&dueMonth(period,p.frequency||'month')};
+  const is=(d,u)=>m.mine.some(x=>x.duty===d&&(x.unit===u||x.unit===-1));
   const done=i=>latest.get(i.unit+'/'+i.code)?.action;
-  const entries=all.filter(i=>is('entry',i.unit)),queue=all.filter(i=>(done(i)==='submit'&&is('director',i.unit))||(done(i)==='approve'&&is('strategy',i.unit))||(done(i)==='accept'&&m.admin));
+  const entries=all.filter(i=>scheduled(i)&&is(i.area==='budget'?'finance':'entry',i.unit)),queue=all.filter(i=>(done(i)==='submit'&&is('director',i.unit))||(done(i)==='approve'&&is('strategy',i.unit))||(done(i)==='accept'&&m.admin));
   const line=box(host,'taskLine');el(line,'b',period+' · Aylık izleme');
-  if(entries.length)button(line,entries.filter(i=>['submit','approve','accept','publish'].includes(done(i))).length+' / '+entries.length+' iletildi · Veri gir',()=>go('monthly'));
+  if(entries.length)button(line,entries.filter(i=>['submit','approve','accept','publish'].includes(done(i))).length+' / '+entries.length+' iletildi · Veri gir',()=>{const i=entries.find(i=>!done(i)||['return','draft'].includes(done(i)))||entries[0];go(i.area==='budget'?'budgetEntry':'monthly',i.unit,i.area)});
+  const asks=[...latest.values()].filter(e=>e.action==='ask'&&is('president',e.unit));
+  if(asks.length)button(line,asks.length+' ek süre talebi',()=>go('extraTime'));
   button(line,queue.length+' bekleyen · Onay kutusu',()=>go('monthly',null,'queue'),'plain');
  }catch{if(host.isConnected)button(host,'Aylık görevleri kontrol et',()=>go('monthly'),'plain')}
 }
@@ -164,7 +169,7 @@ export async function workspace(host,ctx,brief=false){
   if(assignment)button(bar,'Müdürlüğüm',()=>go('org',assignment.unit));
   button(bar,'Şartları incele',()=>go('control'));
   button(bar,'Örnek risk analizi',()=>go('risk'),'plain');
-  button(bar,'Çeyreklik performans girişi',()=>go('strategic-plan'),'plain');
+  button(bar,'Performans gerçekleşmeleri',()=>go('monthly'),'plain');
   if(brief)button(bar,'Görevlerim →',()=>go('tasks'),'plain');
   else{
    monthSummary(line,ctx);

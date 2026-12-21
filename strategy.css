@@ -1,0 +1,12 @@
+#navigation.groupMenu .current button[aria-current=page]{background:#fff;color:#433e98;box-shadow:inset 3px 0 #c1bcff}
+#navigation.groupMenu details button{white-space:normal;line-height:1.35;overflow-wrap:anywhere;min-height:34px;height:auto;text-align:left}
+#navigation.groupMenu{overflow-y:auto;scrollbar-width:thin}
+#portal .planTools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0 15px}
+#portal .planTools select{margin-left:6px}
+#portal .planHint{padding:13px 16px;margin:12px 0;color:#393872;background:#efefff;border-left:3px solid #635ccc;border-radius:5px;line-height:1.55}
+#portal .planHint strong{margin-right:8px}
+#portal .planHint p{margin:5px 0}
+#portal .planHint button{margin-left:6px}
+#portal .planNote{white-space:pre-wrap;overflow-wrap:anywhere}
+#portal .goalAnnual{margin-top:14px}
+#portal .goalAnnual summary{font-weight:600;color:#4d47ac}

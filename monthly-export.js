@@ -11,7 +11,7 @@ function checksum(data){
  }
  return ~n;
 }
-function pack(files){
+export function pack(files){
  const chunks=[],index=[];let position=0,size=0;
  for(const [key,content] of files){
   const name=encoder.encode(key),data=encoder.encode(content);

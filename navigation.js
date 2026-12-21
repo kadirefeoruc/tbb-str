@@ -1,16 +1,17 @@
-import {pageInfo} from './page-info.js?v=rap40';
+import {pageInfo} from './page-info.js?v=str41';
 export const workspaceViews=['tasks','controlEntry','controlReview','controlResults','controlPlan','riskEntry','riskReview','riskMatrix','riskPlan','riskReport','riskStrategy','workSettings'];
 const groups=[
  ['home','Yönetim paneli',[['home','Genel bakış'],['tasks','Görevlerim']]],
  ['org','Kurumsal yapı',[['org','Organizasyon'],['units','Müdürlükler']]],
- ['goals','Stratejik yönetim',[['goals','Stratejik plan'],['performance','Performans programı'],['program','Performans ve bütçe'],['strategic-plan','Çeyreklik performans girişi']]],
+ ['goals','Stratejik yönetim',[['goals','Stratejik plan'],['performance','Performans programı'],['program','Program bütçe'],['annualReport','Faaliyet raporu']]],
  ['catalog','Süreç yönetimi',[['catalog','Süreçler'],['hierarchy','Süreç hiyerarşisi ve raporlama'],['flows','Akış panosu']]],
  ['control','İç kontrol',[['controlEntry','Mevcut durum analizi'],['control','Şart kataloğu'],['controlReview','Grup değerlendirmesi'],['controlResults','Değerlendirme sonuçları'],['controlPlan','Uyum eylem planı']]],
  ['risk','Risk yönetimi',[['riskEntry','Risk tespiti'],['riskReview','Grup değerlendirmesi'],['riskMatrix','Risk matrisi'],['riskPlan','Risk kontrol eylem planı'],['riskStrategy','Risk strateji belgesi'],['riskReport','Risk raporu'],['risk','Örnek risk analizi']]],
- ['report','İzleme ve raporlama',[['monthly','Aylık izleme'],['queue','Onay kutusu'],['publicActions','Yayımlanan eylem planları'],['report','Yönetim raporları']]],
+ ['monthly','Veri girişi ve izleme',[['monthly','Performans gerçekleşmeleri'],['budgetEntry','Bütçe gerçekleşmeleri'],['controlMonth','İç kontrol eylem gerçekleşmeleri'],['riskMonth','Risk eylem gerçekleşmeleri'],['processMonth','Süreç göstergeleri'],['queue','Onay bekleyen işlemler'],['extraTime','Ek süre talepleri']]],
+ ['report','Yönetim raporları',[['goalReport','Stratejik plan izleme'],['performanceReport','Performans programı izleme'],['budgetReport','Bütçe izleme'],['comparison','Performans ve bütçe karşılaştırması'],['report','Aylık izleme ve eylem raporları'],['publicActions','Yayımlanan eylem planları']]],
  ['settings','Sistem yönetimi',[['user-admin','Kullanıcılar'],['workSettings','Çalışma grupları'],['settings','Aylık izleme yetkileri'],['editorial','Kamuoyu yayınları']]]
 ];
-export const menuGroups=(manager,enabled=true)=>groups.slice(0,manager?8:7).map(([key,name,links])=>[key,name,links.filter(([id])=>enabled||id==='tasks'||!workspaceViews.includes(id))]);
+export const menuGroups=(manager,enabled=true)=>groups.filter(([key])=>manager||key!=='settings').map(([key,name,links])=>[key,name,links.filter(([id])=>enabled||id==='tasks'||!workspaceViews.includes(id))]);
 export function navigation(nav,manager,current,visit,icon,enabled=true){
  nav.classList.add('groupMenu');
  for(const [key,title,pages] of menuGroups(manager,enabled)){

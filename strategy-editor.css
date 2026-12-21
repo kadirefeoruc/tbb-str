@@ -1,0 +1,30 @@
+.strEditor{margin:1rem 0}
+.strEditor .seLine{display:flex;align-items:center;gap:.65rem;flex-wrap:wrap}
+.strEditor>.seLine{align-items:end}
+.strEditor>.seLine>:is(h3,strong){margin:0 auto .45rem 0}
+.strEditor :is(p,small){display:block;white-space:pre-line;overflow-wrap:anywhere}
+.strEditor small{margin-top:.55rem}
+.strEditor label{display:grid;gap:.28rem;font-size:.88rem;font-weight:600;min-width:0;max-width:100%}
+.strEditor>.seLine label:has([name=planKey]){flex:1 1 18rem}
+#portal .strEditor :is(select,input,textarea){font:inherit;font-weight:400;color:#273452;min-width:0;max-width:100%;margin:0;padding:.57rem .65rem;line-height:1.25;border-radius:.48rem;border:1px solid #b7bfd8;background:#fff;text-overflow:ellipsis}
+#portal .strEditor :is(select,input,textarea):is(:disabled,[readonly]){background:#f2f4fa}
+.strEditor .seLine button.plain{background:#f0f0ff;color:#453ba1;padding:.6rem .8rem;border-radius:.55rem}
+.strEditor button:disabled{opacity:.62}
+.strEditor .seNote:not(:empty){color:#624010;background:#fff5d9;padding:.6rem .8rem;border-radius:.45rem;margin-top:.65rem}
+.strEditor .strEdit{box-sizing:border-box;margin:auto;color:#25344f;max-width:96vw;width:48rem;max-height:92dvh;padding:1.35rem;border:0;border-radius:1rem;overflow:auto}
+.strEditor .strEdit::backdrop{background:#18245180}
+.strEdit>.seLine{justify-content:space-between}
+#portal .strEdit h2{margin:0}
+.strEdit form{margin-top:.7rem;gap:.8rem}
+.strEdit form .seLine{background:white;position:sticky;bottom:-1.35rem;padding:1rem 0;border-top:1px solid #e5e7f5}
+.strEdit textarea{resize:vertical}
+.strEdit :is(.sePair,.seYears){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.85rem}
+.strEdit .seYears{grid-template-columns:repeat(5,minmax(0,1fr))}
+.strEdit .seCheck{display:flex;align-items:center;gap:.45rem;font-weight:400}
+#portal .strEdit input[type=checkbox]{width:1rem;height:1rem;flex-shrink:0}
+.strEdit .seCheck:has(input:disabled){opacity:.55}
+.strEdit details{padding:.65rem 0;border-top:1px solid #e5e7f5}
+.strEdit summary{font-weight:600;cursor:pointer;color:#4c44ae}
+.strEdit details>div{margin-top:.7rem}
+@media(max-width:580px){.strEditor .strEdit{padding:1rem}.strEdit .sePair{grid-template-columns:1fr}.strEdit .seYears{grid-template-columns:repeat(2,minmax(0,1fr))}.strEdit form .seLine{bottom:-1rem}.strEditor>.seLine button{flex-grow:1}}
+@media print{.strEditor button,.strEdit{display:none!important}}

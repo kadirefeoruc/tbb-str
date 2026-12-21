@@ -1,5 +1,5 @@
-import {isPageText} from './page-copy.js?v=copy29';
-import {goals} from './plan-data.js';
+import {isPageText} from './page-copy.js?v=str41';
+
 const kinds=['Haberler','Duyurular','Projeler','Yayınlar'];
 const samples=[
  ['Parklarda bakım takvimi yenilendi','Park ve Bahçeler Müdürlüğü, çim biçme ve ağaç bakım çalışmalarını mahalle bazında planlıyor. Tamamlanan işlerin süresi ve bakım yapılan alan süreç göstergeleriyle izleniyor.','catalog'],
@@ -57,7 +57,7 @@ export function civicNav(go,view,people){
 }
 document.addEventListener('click',e=>{if(!e.target.closest('#civicNav details'))for(const d of document.querySelectorAll('#civicNav details'))d.open=false});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')for(const d of document.querySelectorAll('#civicNav details'))d.open=false});
-export function publicPage({view,root,go,icon,people,results,summary,news,records,report,panel,modal,tab,sample}){
+export function publicPage({view,root,go,icon,people,goals,results,summary,news,records,report,panel,modal,tab,sample}){
  const title=(label,heading)=>{el(root,'div',label,'kicker');el(root,'h1',heading)};
  const all=list(news);
  function read(n){
@@ -91,10 +91,10 @@ export function publicPage({view,root,go,icon,people,results,summary,news,record
    card(title,rate(hits,total),month+' · Yayımlanan sonuçlar',rows.length+' müdürlükte '+total+' göstergeden '+hits+' tanesi hedefini karşıladı. Hedefin gerisinde kalan gösterge sayısı '+(total-hits)+'.','performance',area);
    return true;
   }
-  card('Stratejik plan',strategy.average,period==='model'?'Kasım 2026 · Temsili':period.replace('-',' · ')+'. çeyrek',describe(strategy),'goals');
-  card('Performans programı',program.average,'Kasım 2026 · Temsili',describe(program),'performance','plan');
-  published('plan','Aylık performans · Tam hedefe ulaşanların payı');
-  card('Program bütçe',cash,'Ocak–Kasım 2026 · Harcama oranı',amount(budget)+' ödeneğin '+amount(spent)+' tutarındaki kısmı harcandı. Kalan ödenek '+amount(budget-spent)+'.','program');
+  card('Stratejik plan',strategy.average,report.label||'Kasım 2026 · Temsili',describe(strategy),'goals');
+  card('Performans programı',program.average,report.label||'Kasım 2026 · Temsili',describe(program),'performance','plan');
+  if(!report.label)published('plan','Aylık performans · Tam hedefe ulaşanların payı');
+  card('Program bütçe',cash,report.label||'Ocak–Kasım 2026 · Temsili harcama',budget==null?'Bu ay için yayımlanmış harcama yok.':amount(budget)+(report.label?' dönem planının ':' ödeneğin ')+amount(spent)+' tutarındaki kısmı harcandı. Kalan ödenek '+amount(budget-spent)+'.','program');
   const linked=records.filter(r=>r.data.targets.length&&r.data.units.length).length;
   if(!published('process','Süreç göstergeleri'))card('Süreç yönetimi',rate(linked,records.length),'Hedef ve birim bağlantısı · Eğitim modeli',records.length+' sürecin '+linked+' tanesi hem hedef hem müdürlükle eşleştirildi. İş akışında sorumlu birimleri ve ölçümleri görebilirsiniz.','catalog');
   for(const area of ['control','risk']){

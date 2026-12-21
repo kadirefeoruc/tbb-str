@@ -12,19 +12,41 @@ const unitHelp={
  'Birim planları':['Örnek eylemlerin sorumlusunu, çıktısını ve izleme zamanını inceleyin.','Örnekler idare planına otomatik aktarılmaz. Birimin kayıtlarına gitmek için “Aylık ilerlemeyi aç”ı seçin.'],
  'Yönetim':['Üst makamı değiştirmek için “Şemayı düzenle”yi seçin. Açılan listede müdürlüğün bağlı olduğu makamı seçin.','Müdürlük bilgilerini güncellemek için “Müdürlüğü düzenle”yi seçin.','Bilgileri girip “Taslağı kaydet” ile saklayın. Kamuya açmak için “Onayla ve yayımla”yı seçin.','Önceki kayıtları görmek için sürüm başlıklarını açın.']
 };
-const monthlyHelp={
- entries:['Aylık kayıtlar','Yıl, rapor ayı, müdürlük ve izleme alanını seçin.','“Veri gir”i açın. Gerçekleşmeyi, kanıtı ve varsa sapma gerekçesiyle düzeltici faaliyeti yazın.','“Taslağı kaydet” ile ara verebilir, bitirdiğinizde “Müdür onayına gönder”i seçebilirsiniz.','Üstteki son tarihe kadar giriş ve müdür onayı tamamlanmalıdır. Süre kapandıysa Ek süre sekmesini açın.'],
- queue:['Onay kutusu','Dönemde kararınızı bekleyen kayıtları gösterir. Satırın sonundaki “İncele”yi seçin.','Hedef, gerçekleşme, kanıt ve sapmayı kontrol edin. Eksikse gerekçe yazıp “İade et”i seçin.','Müdür “Onayla ve stratejiye ilet” ile gönderir. Strateji sorumlusu “Kesinleştir” ile tamamlar.','Yönetici kesinleşen sonucu “Kamuya yayımla” ile kamuoyu ekranına aktarabilir.'],
- time:['Ek süre','Giriş ve müdür onayı izleyen ayın ilk beş gününde yapılır. Beşinci gün tatilse süre ilk iş günü sonunda biter.','Süre geçince müdür ilgili birimde “İncele”yi açar, gerekçeyi yazar ve “Başkana gönder”i seçer.','Başkan “24 saat ek süre ver”i seçerse süre onay anında başlar. Bitiş saatini tablodan kontrol edin.'],
- planning:['Hedef ve eylem tanımları','Yıl, müdürlük ve alan seçerek aylık izlenecek hedefleri ve eylemleri tanımlayın.','“Yeni tanım”ı açın. Kod, dayanak, ölçüm ve tarih bilgilerini girin. Eylemi ilgili şart veya süreçle eşleştirin.','“Tanımı kaydet”i seçin. İlk veri girişinden önce “Aylık dağılım”ı açıp hedefleri girin ve “Dağılımı kaydet”i seçin.'],
- roles:['Kurumsal görevler','Aylık veriyi kimin gireceğini, inceleyeceğini ve onaylayacağını belirleyin.','“Görevlendir”i seçin. Görev, hesap, geçerlilik tarihleri, olur bilgisi ve gerekiyorsa müdürlüğü girin.','Birim sorumlusu ve müdür için ayrı kişiler seçin. “Görevi kaydet”ten sonra listeyi kontrol edin.'],
- report:['Yönetim raporları','Yetkiniz kapsamındaki gerçekleşme, sapma ve onay durumlarını karşılaştırın.','Yıl ve rapor ayını seçin. “Seçilen ay sonuna kadar” ile dönem aralığını, “İzleme alanı” ile konuyu daraltın.','Önce eksik ve inceleme gerektiren kayıtları kontrol edin. Birim ayrıntısı için müdürlük seçimini değiştirin.','“Excel indir” ile tabloyu alın. PDF için “Yazdır / PDF”yi seçip yazıcı listesinden PDF olarak kaydedin.']
+const entryHelp={
+ plan:['Performans gerçekleşmeleri','“Veri gir” ile gerçekleşen miktarı yazın. Oranlarda pay ve paydayı ayrı girin. Aynı ölçümü çeyrek sonunda tekrarlamayın.'],
+ budget:['Bütçe gerçekleşmeleri','Mali Hizmetler bütçe sorumlusu, ilgili faaliyet için “Veri gir”i açar ve yalnız o ayın harcamasını TL olarak girer.'],
+ control:['İç kontrol eylem gerçekleşmeleri','“Veri gir” ile ay sonuna kadar toplam ilerlemeyi yüzde olarak yazın. Çıktıyı, kanıtı ve bittiğinde eylemin etkinliğini belirtin.'],
+ risk:['Risk eylem gerçekleşmeleri','“Veri gir” ile ay sonundaki toplam ilerlemeyi, çalışmayı, kanıtı, önceki ve güncel artık risk puanını girin. Eylem tamamlanınca etkinliğini değerlendirin.'],
+ process:['Süreç göstergeleri','“Veri gir” ile ölçümü girin. Birim süre için toplam süreyi ve iş miktarını ayrı yazın. Aynı ölçümü farklı alanlarda tekrarlamayın.']
 };
-export function pageInfo(view,{session,manager,unitId,tab,bridge,enabled=true,role}={}){
+const entryAreas={monthly:'plan',budgetEntry:'budget',controlMonth:'control',riskMonth:'risk',processMonth:'process'};
+const planningDetails={
+ budget:'Önce stratejik hedefi, sonra aynı müdürlüğün göstergesini seçin. Başlangıç ödeneği ile net değişikliğin toplamını dönemlere dağıtın.',
+ risk:'“İlgili süreç” alanından iş akışını seçin. Bağlı hedefleri doğrulayın ve “Risk tanımı” alanını doldurun.',
+ control:'“Genel şart” alanından ilgili şartı seçin. Eylemi ve beklenen çıktıyı yazın.',
+ process:'“İlgili süreç” alanından iş akışını seçin. Hesaplama yöntemini ve ölçü birimini belirleyin.',
+ plan:'Stratejik hedefi seçin. Hesaplama yöntemini, ölçü birimini ve hangi yönde değişimin başarı sayılacağını belirtin.'
+};
+const monthPages={report:'report',settings:'roles',queue:'queue',extraTime:'time',planning:'planning'};
+const monthlyHelp={
+ queue:['Onay kutusu','Dönemi seçin. “İncele” ile hedefi, gerçekleşmeyi, kanıtı ve sapmayı karşılaştırın.','Müdür süre dolmadan “Onayla ve stratejiye ilet”i seçer. Strateji sorumlusu “Kesinleştir” ile tamamlar.','Eksikse gerekçe yazıp “İade et”i seçin. İade, giriş süresini uzatmaz.','Yönetici kesinleşen sonucu “Kamuya yayımla” ile kamuoyu ekranına aktarabilir.'],
+ time:['Ek süre','Giriş ve müdür onayı izleyen ayın ilk beş gününde yapılır. Beşinci gün tatilse süre izleyen ilk tam iş günü sonunda biter.','Süre dolunca müdür ilgili ay ve müdürlük için “İncele”yi açar, gerekçeyi yazar ve “Başkana gönder”i seçer.','Üst yönetici “24 saat ek süre ver”i seçip onayladığında yalnızca o müdürlüğün o ayı açılır.','Bitiş saatinde giriş ve müdür onayı otomatik kapanır. Aynı müdürlük ve ay için ikinci talep alınmaz.'],
+ planning:['Hedef ve eylem tanımları','Yılı, müdürlüğü ve izleme alanını seçin. Mevcut kaydı bulun veya “Yeni tanım” ile kod, dayanak ve tarihleri girip “Tanımı kaydet”i seçin.','“Aylık dağılım”ı açın. “Ölçüm sıklığı” alanını seçin. Yıl ve dönem hedeflerini girip “Dağılımı kaydet”i seçin.','İlk gerçekleşme kaydına kadar “Düzenle” ile dağılımı güncelleyebilirsiniz. Sonrasında yalnızca inceleyebilirsiniz.'],
+ roles:['Kurumsal görevler','Görev kartları bilgilendirme amaçlıdır. Yetki vermek için altta “Görevlendir”i seçin.','Birim performans sorumlusunu, Mali Hizmetler bütçe sorumlusunu ve müdürü her müdürlük için ayrı atayın.','Strateji sorumlusu ve üst yönetici tüm kuruma yetkilidir. Kimse kendi girişini onaylayamaz.','Etkin hesabı, geçerlilik tarihlerini ve olur bilgisini girip “Görevi kaydet”i seçin.'],
+ report:['Yönetim raporları','Yetkiniz kapsamındaki gerçekleşme, sapma ve onay durumlarını karşılaştırın.','Yıl ve rapor ayını seçin. “Seçilen ay sonuna kadar” ile dönem aralığını, “İzleme alanı” ile konuyu daraltın.','Eksik ve inceleme gerektiren kayıtları kontrol edin. Birim ayrıntısı için müdürlük seçimini değiştirin.','“Excel indir” ile tabloyu alın. PDF için “Yazdır / PDF”yi seçip PDF olarak kaydedin.']
+};
+const reportHelp={
+ goalReport:['Stratejik plan izleme','Hedefin göstergesini ve ölçü birimini kontrol edin. Dönem hedefiyle kesinleşen sonucu karşılaştırın.'],
+ performanceReport:['Performans programı izleme','Müdürlük göstergelerinin hedef ve gerçekleşmelerini karşılaştırın. Eksik ölçümleri sıfır olarak yorumlamayın.'],
+ budgetReport:['Bütçe izleme','Harcama oranı, seçili dönemdeki harcamanın o dönem için planlanan tutara oranıdır. Güncel ödenek yıllıktır.'],
+ comparison:['Performans ve bütçe karşılaştırması','Aynı dönem için iş ilerlemesiyle harcama oranını karşılaştırın. Negatif fark, harcamanın işten daha hızlı ilerlediğini gösterir.']
+};
+const reportDownload='Üstte “Word indir”, “Excel indir” veya “PDF indir” ile seçtiğiniz raporu alın.';
+export function pageInfo(view,{session,manager,unitId,tab,bridge,enabled=true}={}){
  const query=s=>globalThis.document?.querySelector(s);
  if(view==='login')return info('Personel girişi','Eğitim kullanıcı adınızı veya e-posta adresinizi ve şifrenizi yazın. “Giriş yap”ı seçin.','Telefondan açmak için QR kodu kameranızla okutun. Kendi hesabınızla giriş yapın.','Şifreniz kabul edilmezse kullanıcı adını kontrol edin. Gerekirse yöneticinizden şifre sıfırlama isteyin.');
  if(view==='password')return info('İlk girişte parola değişikliği','Yeni parolayı iki alana da aynı şekilde yazın. En az 12 karakter kullanın.','“Parolayı değiştir”i seçin ve yeni parolanızla tekrar giriş yapın.');
- if(view==='tasks'&&!enabled)return info('Görevlerim','Atanmış müdürlük ve bileşeninizi inceleyin. “Şartları incele” ile kendi bileşeninizden başlayın.','Notlarınızı “Taslağı indir” ile saklayın. “Çeyreklik performans girişi” sizi doğrudan gösterge formuna götürür.','Aylık yetkiniz varsa bekleyen işlem sayısına tıklayarak kayıtları açın.');
+ if(view==='tasks'&&!enabled)return info('Görevlerim','Atanmış müdürlük ve bileşeninizi inceleyin. “Şartları incele” ile kendi bileşeninizden başlayın.','Notlarınızı “Taslağı indir” ile saklayın. Aylık ölçümler için “Veri girişi ve izleme”yi açın.','Aylık yetkiniz varsa bekleyen işlem sayısına tıklayarak kayıtları açın.');
  if(view==='units')return info('Müdürlükler','İncelemek istediğiniz müdürlüğü seçin.','Üst sekmelerden ekip, görev, hizmet standardı ve harcama bilgilerine ulaşın.');
  if(view==='org'&&unitId!=null){
   const part=unitHelp[tab]?tab:'Genel bakış';
@@ -32,9 +54,26 @@ export function pageInfo(view,{session,manager,unitId,tab,bridge,enabled=true,ro
    session&&part==='Genel bakış'&&'Atölye incelemesini okuyup uygulamayı Belgeler ve Görevler sekmeleriyle karşılaştırın.',
    session&&part==='Hedefler'&&'Veri girişi için “Aylık göstergeleri aç”ı seçin.');
  }
- if(['monthly','report','settings'].includes(view)){
-  const key=query('.monthly[data-month-page]')?.dataset.monthPage||(view==='report'?'report':view==='settings'?'roles':tab==='queue'?'queue':'entries');
-  return info(...(monthlyHelp[key]||monthlyHelp.entries),query('.monthly-host .m-demo')&&'Gösterim modundasınız. Deneme kayıtları ekrandan çıkınca silinir.');
+ if(Object.hasOwn(entryAreas,view)||Object.hasOwn(monthPages,view)){
+  const current=query('.monthly[data-month-page]')?.dataset;
+  const key=current?.monthPage||monthPages[view]||(tab==='queue'?'queue':'entries');
+  const area=current?.monthArea||entryAreas[view]||tab;
+  const demo=query('.monthly .m-demo')&&'Gösterim modundasınız. Deneme kayıtları ekrandan çıkınca silinir.';
+  if(key==='planning'){
+   const [name,start,save,history]=monthlyHelp.planning;
+   return info(name,start,planningDetails[area],save,history,demo);
+  }
+  if(key!=='entries'&&monthlyHelp[key])return info(...monthlyHelp[key],demo);
+  const [title,entry]=entryHelp[area]||entryHelp.plan;
+  return info(title,'Yılı, rapor ayını ve müdürlüğü seçin. Hedefi sistem getirir. “Hedef bekleniyor” yazıyorsa yöneticiden dönem dağılımını tamamlamasını isteyin.',
+   entry,'Kanıtın tarih ve numarasını yazın. Sapma varsa gerekçeyi ve düzeltici faaliyeti belirtin.',
+   '“Taslağı kaydet” ile ara verin veya “Müdür onayına gönder”i seçin.',
+   'Giriş ve müdür onayı izleyen ayın ilk beş gününde tamamlanır. Son tarihi üstten kontrol edin. Süre dolunca müdür “Ek süre” sekmesini açabilir.',demo);
+ }
+ if(Object.hasOwn(reportHelp,view)){
+  const [title,description]=reportHelp[view];
+  return info(title,'Yılı, müdürlüğü ve dönemi seçin. Çeyrek sonuçları kesinleşen ölçümlerden hesaplanır.',description,
+   'Aylık ayrıntı, kanıt ve sapma gerekçesi için gösterge veya faaliyet adına tıklayın.',reportDownload);
  }
  if(view==='flows'&&bridge?.flow)return info('Süreç çizimi',
   'Birimler arası iş akışında her sütun bir müdürlüğü gösterir. Okları takip edin.',
@@ -50,16 +89,27 @@ export function pageInfo(view,{session,manager,unitId,tab,bridge,enabled=true,ro
   directory:info('Müdürlük rehberi','Arama alanına müdürlüğün ya da müdürün adını yazın.','İlgili kartı açıp iletişim, görev ve hizmet bilgilerini inceleyin.'),
   org:info('Organizasyon şeması','Her sütun bir üst makamı ve ona bağlı müdürlükleri gösterir.','Müdürlük adına tıklayın. Görevleri, personeli, bütçeyi ve belgeleri üst sekmelerden inceleyin.',manager&&'“Şemayı düzenle” ile başkan yardımcılarını ve görev alanlarını değiştirin. Her müdürlük için üst makamı seçin. Oklarla sıralayın.',manager&&'“Şemayı önizle” ile sonucu inceleyin. “Taslağı kaydet” çalışmayı saklar. “Onayla ve yayımla” şemayı kamuya açar.',manager&&'Müdürlük adı ve şeflikler için müdürlüğün Yönetim sekmesini açın. Başlık ve açıklama için “Metni düzenle”yi kullanın.'),
   annual:info('Yıllık hedefler','Seçilen yıl için planlanan gösterge değerlerini ve ölçü birimlerini okuyun.','Başka bir yıl için üstteki yıl seçimini değiştirin. Hedef adına tıklayıp süreçlere geçin.'),
-  goals:info('Stratejik plan','Dönem seçin. Hedefi, gerçekleşmeyi ve ilerleme oranını aynı satırda karşılaştırın. Çizgi, yayımlanmış sonuç bulunmadığını gösterir.','“Yıllık hedef değerleri”ni açarak 2025–2029 hedeflerini inceleyin. Hedef adına tıklayıp bağlı süreçlere geçin.',manager&&'Üstteki düzenleme düğmesinden misyon ve vizyonu, satırdaki “Hedef ve göstergeyi düzenle”den ilgili metni güncelleyin.'),
-  performance:info('Performans programı','İş ilerlemesi, ölçülen göstergelerin hedefe ulaşma oranlarının ortalamasıdır. Tam hedefe ulaşanların sayısı ayrı gösterilir.','Müdürlüğün adına tıklayıp göstergeleri inceleyin. Aylık sonuç yayımlanmışsa alan ve dönem seçin.',manager&&'“Müdürlüklerin program faaliyetleri”ni açın ve “Faaliyetleri düzenle”yi seçin.'),
-  program:info('Performans ve bütçe','İş ilerlemesi hedefin ne kadarına ulaşıldığını, bütçe kullanımı ödeneğin ne kadarının harcandığını gösterir.','İki oranı karşılaştırmadan önce dönemlere bakın. Hedef adına tıklayarak ilgili süreçleri açın.',manager&&'“Bütçe açıklamalarını düzenle” ile açıklama metnini değiştirebilirsiniz.'),
+  goals:info('Stratejik plan','Amaç, hedef, gösterge ve yıllık hedef değerlerini inceleyin. İlgili süreçler için hedefin adına tıklayın.',
+   manager?'“Planı düzenle” alanında amacı veya hedefi seçip “Düzenle”yi açın. Yeni kayıt için “Yeni amaç” veya “Yeni hedef”i seçin.':'Göstergeyi ölçü birimiyle birlikte okuyun. Eksik sonuç, sıfır gerçekleşme anlamına gelmez.',
+   manager&&'“Gerçekleşme kaynağı” ile göstergeyi bağlayın. “Taslağı kaydet” ile saklayın, kontrol ettikten sonra “Onayla ve yayımla”yı seçin.',
+   session&&'Dönem sonuçları için “Yönetim raporları → Stratejik plan izleme” yolunu izleyin.'),
+  performance:info('Performans programı','Müdürlüğün bu yıl yapacağı faaliyetleri ve ölçülecek çıktıları inceleyin. Göstergelerin ölçü birimine ve hedef yılına bakın.',
+   manager&&'Yılı ve müdürlüğü seçin. “Gösterge ve hedefleri planla” ile göstergeyi bulun veya ekleyin. “Aylık dağılım” ile dönem hedeflerini kaydedin.',
+   session?'Ölçümü kaydetmek için “Veri girişi ve izleme → Performans gerçekleşmeleri” yolunu izleyin.':'Ayrıntılı bilgi için ilgili müdürlüğü açın.'),
+  program:info('Program bütçe','Faaliyetlere ayrılan kaynakları inceleyin. Başlangıç ödeneğine yıl içindeki değişiklikler eklenince güncel ödenek bulunur.',
+   manager&&'Yılı ve müdürlüğü seçin. “Ödenekleri planla” ile bütçe kalemini ilgili göstergeye bağlayın ve dönemlere dağıtın.',
+   session?'Harcama kaydı için bütçe sorumlusu “Veri girişi ve izleme → Bütçe gerçekleşmeleri” yolunu izler.':'Harcama tutarını aynı dönemin ödeneğiyle karşılaştırın.',
+   session&&'İş ve harcama oranları için “Yönetim raporları → Performans ve bütçe karşılaştırması” yolunu izleyin.'),
+  annualReport:info('Faaliyet raporu','Yılı seçin. Birim raporu için müdürlüğü, idare raporu için “Tüm kurum”u seçin.',
+   'Kesinleşen yıllık sonuçları, sapmaları ve birim değerlendirmelerini kontrol edin.',
+   manager&&'“Değerlendirmeyi düzenle” ile metni yazın. “Taslağı kaydet” ile saklayın. “Onayla ve yayımla” ile metni kamuya açın.',
+   reportDownload),
   hierarchy:info('Süreç hiyerarşisi ve raporlama','Rapor kırılımında stratejik hedef, müdürlük, süreç kategorisi veya süreç seçin. Tüm kurumu ya da tek bir müdürlüğü inceleyin.','Envanter her süreci bir kez sayar. Birden fazla hedefe ya da müdürlüğe bağlı süreçler ilgili her dalda yer alır.','“Yalnızca onaylı süreçler” her sürecin son yayımlanan sürümünü getirir. Örnekler ve taslaklar bu seçime girmez.','Özet veya Ayrıntılı seçin. “PDF indir” ve “Excel indir” seçili kapsamın tüm dallarını açık aktarır.','Sol üstteki yenileme simgesiyle filtreleri koruyarak güncel kayıtları alın.'),
   catalog:info('Süreçler','Hedef, birim veya kategori seçin. Arama alanına süreç adı ya da referans kodu yazabilirsiniz.','Süreç adına tıklayın. Okları izleyin ve “Faaliyet ve sorumluluk listesi”ni açın. Eşkenar dörtgen bir kararı gösterir.',session&&'Çizim için “Akış panosunda aç”ı seçin. Kurum veya birim raporu için “Süreç hiyerarşisi ve raporlama”yı açın.'),
   flows:info('Süreç haritası','Hedef, Kategori, Birim veya Süreç görünümünü seçin. Başlıkları açarak görev dağılımını inceleyin.','“PDF indir” ve “Excel indir” seçili görünümün tüm dallarını açık aktarır. Arama yaparsanız yalnız eşleşen süreçler çıkar.','“Yapay zekâ ile süreç çiz”i seçin. Birimleri, işleri ve kararın iki sonucunu yazıp “Taslak oluştur”a basın.',manager&&'“+ Yeni süreç” ile elle çizin veya önizlemede “Taslağı editöre aktar”ı seçin. Aktarmak kaydetmez.'),
   control:info('Şart kataloğu','Bileşen seçin veya kodla arayın. Örneğin KOS 2.2 yazarak ilgili genel şarta ulaşın.',session?'Mevcut durumu yazıp 0–4 ölçüt puanını ve A–D kanıt düzeyini seçin. Kartlar doldurulan şart sayısını gösterir.':'Yüzdeler ilgili bileşenin 79 genel şart içindeki payını gösterir.',session&&'Notlar geçicidir. Yenilemeden veya çıkmadan önce “Taslağı indir” ile dosyayı alın.',session&&enabled?'Kalıcı değerlendirme için “Mevcut durum analizine geç”i seçin.':null),
   risk:info('Örnek risk haritası','Doğal risk kontrollerden önceki, kalıntı risk kontrollerden sonraki düzeydir. Puan, olasılık ile etkinin çarpımıdır.','Satırlar olasılığı, sütunlar etkiyi gösterir. Hücredeki sayı risk adedidir. Sayıya tıklayıp eğitim örneklerini inceleyin.'),
   publicActions:info('Yayımlanan eylem sonuçları','İç kontrol veya risk planını seçin. Yayımlanmış sonuçlar varsa dönemi değiştirin.','Her satırda müdürlüğün yayımlanan eylem sayısını ve ortalama ilerlemesini okuyun. “Temsili” etiketi eğitim örneğini gösterir.'),
-  'strategic-plan':info('Çeyreklik performans girişi','Gösterge, yıl ve çeyrek seçin. Dönem hedefi ile gerçekleşen değeri aynı ölçü biriminde yazın.','Sapma varsa açıklayın ve “Kaydet”i seçin. Rapor yılı ve çeyreğini seçip “Raporu yenile”ye basın.',role==='reviewer'&&'“Katılımcı kayıtlarını incele”yi seçerek gelen sonuçları kontrol edin.',manager&&'“Katılımcı kayıtlarını incele”den göstergeyi seçin. “Kurumsal sonuç olarak onayla” ve “Kamuya yayımla” ayrı işlemlerdir.'),
   editorial:info('Kamuoyu yayınları','Haber veya duyuru eklemek için “Yeni yayın”ı, mevcut bir metin için “Düzenle”yi seçin.','Başlık ve içeriği girin. “Taslağı kaydet” ile yalnızca yöneticilerin görebileceği bir sürüm oluşturun. “Onayla ve yayımla” içeriği kamuya açar.'),
   'user-admin':info('Kullanıcı yönetimi','“Kullanıcı ekle”den hesap açın. Şifre değişikliği için “Şifre sıfırla”yı seçin.','Kotalarda solda kullanım, sağda toplam hak görünür. Rol veya kotayı değiştirdikten sonra yanındaki disket simgesine basın.','“Atölye görevlendirmeleri”ni açın. “Görev ata” veya “Düzenle” ile müdürlük, pozisyon ve bileşen seçip “Görevi kaydet”e basın.'),
   guide:info('Kullanım kılavuzu','Görevinize uygun bölümde adımları sırayla izleyin.','Çalışırken yönergeleri görmek için “Kılavuzu ayrı sekmede aç”ı seçin.'),

@@ -3,8 +3,8 @@ const prefix='20252029-5018-4bb0-8100-';
 export const isPageText=row=>row.slug?.startsWith(prefix);
 const sections={
  goals:[1,'Stratejik plan','Hedefi seçerek ilgili süreçlere ve görev alan müdürlüklere ulaşabilirsiniz.'],
- performance:[2,'Birim performansı','Kasım 2026 · Temsili veriler'],
- program:[3,'Faaliyetler ve bütçe','2026 · 40 faaliyet, 48 birim hedefi · Temsili müdürlük dağılımı'],
+ performance:[2,'Performans programı','Yıllık hedefleri, faaliyetleri ve sorumlu müdürlükleri inceleyin.'],
+ program:[3,'Program bütçe','Program, alt program ve faaliyetlere ayrılan ödenekleri inceleyin.'],
  control:[4,'İç kontrol','5 bileşen · 18 standart · 79 genel şart'],
  risk:[5,'Risk haritası','Eğitim örneği · Risk puanı, olasılık ile etkinin çarpımıdır. Renkler A–E düzeylerini gösterir.'],
  catalog:[6,'Hizmetler ve iş akışları','Hedef → Süreç → Birim → Faaliyet · Temsili eğitim modeli'],
@@ -68,7 +68,7 @@ export function identity(root,read){
  node(card,'small','TBB STR Belediyesi · 2025–2029 eğitim senaryosu · Temsili kurum bilgileri');
 }
 export function editCopy({dialog,model,page,request,token,mark,commit,initial}){
- const groups=model.groups.filter(g=>g.pages.includes(page));
+ const groups=model.groups.filter(g=>g.pages.includes(page)&&!g.items.some(([key])=>/^(A\d+|H\d+\.\d+)$/.test(key)));
  const host=node(dialog,'div');host.className='copyEditor';
  const select=node(node(host,'label','Düzenlenecek bölüm'),'select');
  for(const g of groups)select.add(new Option(g.title,g.slug));
