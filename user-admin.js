@@ -37,8 +37,8 @@ export function mountUserAdmin(request, token) {
     <section data-workshop></section>
     <p role="status" data-admin-status></p>
     <button type="button" data-reload>Listeyi yenile</button>
-    <div class="plan-table"><table>
-      <thead><tr><th>Kullanıcı adı</th><th>Rol</th><th>Durum</th><th>TBBStr · kullanılan / toplam kota</th><th>Çizim · kullanılan / toplam kota</th><th>İşlemler</th></tr></thead>
+    <div class="plan-table accounts"><table>
+      <thead><tr><th>Kullanıcı adı</th><th>Rol</th><th>Durum</th><th>TBBStr<small>Kullanılan / Toplam</small></th><th>Çizim<small>Kullanılan / Toplam</small></th><th>İşlemler</th></tr></thead>
       <tbody></tbody>
     </table></div>
     <dialog data-reset aria-labelledby="reset-title">
@@ -96,6 +96,15 @@ export function mountUserAdmin(request, token) {
   let busy = false;
 
   const call = body => request("/functions/v1/manage-users", { method: "POST", token, body });
+  function saveField(label, action, username) {
+    const save=button(label,action);
+    save.className="saveField";
+    save.title=username+" · "+label;
+    save.setAttribute("aria-label",save.title);
+    save.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M4 3h12l5 5v13H3V3Z M7 3v6h9V3 M7 21v-8h10v8"/></svg><span></span>';
+    save.lastChild.textContent=label;
+    return save;
+  }
   function button(label, action) {
     const node = document.createElement("button");
     node.type = "button";
@@ -119,8 +128,8 @@ export function mountUserAdmin(request, token) {
       for (const user of users) {
         const row = table.insertRow();
         row.insertCell().textContent = user.username + (user.self ? " (siz)" : "");
-        const roleCell = row.insertCell();
-        const state = row.insertCell();
+        const roleCell = row.insertCell();roleCell.dataset.field="Rol";
+        const state = row.insertCell();state.dataset.field="Durum";
         state.textContent = user.active ? (user.pending ? "İlk parola değişikliği bekliyor" : "Aktif") : "Pasif";
         for(const [index,limits] of allLimits.entries()){
         const cell=row.insertCell();
@@ -130,8 +139,9 @@ export function mountUserAdmin(request, token) {
           const input=document.createElement("input");
           Object.assign(input,{type:"number",min:"0",max:"10000",step:"1",required:true,value:String(cap)});
           input.setAttribute("aria-label",user.username+(index?" toplam çizim kotası":" toplam sorgu kotası"));
-          input.style.width="6em";
-          const save=button(index?"Çizim kotasını kaydet":"Kotayı kaydet",async()=>{
+          input.style.width="5.5em";
+          cell.dataset.field=index?"Çizim kotası":"TBBStr kotası";
+          const save=saveField(index?"Çizim kotasını kaydet":"Kotayı kaydet",async()=>{
             if(!input.reportValidity())return;
             save.disabled=input.disabled=true;
             try{
@@ -139,7 +149,7 @@ export function mountUserAdmin(request, token) {
               if(current===revision){status.textContent=user.username+" için toplam kota kaydedildi.";await load()}
             }catch{status.textContent="Kota kaydedilemedi."}
             finally{save.disabled=input.disabled=false}
-          });
+          },user.username);
           cell.append(used+" / ",input,save);
         }
         }
@@ -151,15 +161,16 @@ export function mountUserAdmin(request, token) {
         }
         const role = roleSelect(user.role);
         role.setAttribute("aria-label", user.username + " rolü");
-        roleCell.append(role, button("Rolü kaydet", () => perform(
+        roleCell.append(role, saveField("Rolü kaydet", () => perform(
           { action: "role", id: user.id, role: role.value }, "Rol güncellendi."
-        )));
+        ),user.username));
         if (user.active) actions.append(button("Şifre sıfırla", () => openReset(user.id)));
         actions.append(button(user.active ? "Hesabı kaldır" : "Yeniden etkinleştir", () => {
           if (user.active && !window.confirm(user.username + " hesabının erişimi kapatılsın mı? Atölye kayıtları saklanır.")) return;
           perform({ action: user.active ? "deactivate" : "activate", id: user.id },
             user.active ? "Hesap erişimi kapatıldı." : "Hesap etkinleştirildi.");
         }));
+        if(user.active)actions.lastChild.className="removeAccount";
       }
     } catch {
       if (current === revision) status.textContent = "Kullanıcı listesi alınamadı. Yönetici oturumunu ve bağlantıyı kontrol edin.";
