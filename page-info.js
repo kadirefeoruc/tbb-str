@@ -144,7 +144,7 @@ export function pageInfo(view,{session,manager,unitId,tab,bridge,enabled=true}={
   controlEntry:info('Mevcut durum analizi',
    'Belediye genelinde 79 şart bir kez değerlendirilir. Müdürlüklerin kayıtları ortak değerlendirmenin dayanağıdır.',
    manager?'“Genel şart” alanından incelemek istediğiniz şartı seçin.':'“Genel şart” alanında size atanan şartlardan başlayın. Aynı bileşendeki diğer şartlara da katkı verebilirsiniz.',
-   'Mevcut durumu, eksikliği ve dayanak belgeyi yazın. Ölçüt puanını 0–4, kanıt puanını A–D arasından seçin.',
+   'Mevcut durumu ve eksikliği yazın. Önce ölçüt puanını (0–4), ardından kanıt düzeyini (A–D) seçin.','“Dayanak belge ve diğer bilgiler” alanına belgenin adını, ilgili birimi, tarih ve sayısını, varsa ek açıklamanızı yazın.',
    'Örnek · KOS 1.1 için Başkanlık iç kontrol görevlerini 2026/4 sayılı genelgeyle duyurdu. İki müdürlükte personelin bilgilendirildiğini gösteren toplantı kaydı bulunamadı.',
    'Ara vermek için “Taslak kaydet”, tamamlamak için “Grup yöneticisine gönder” seçeneğini kullanın.'),
   controlResults:info('Değerlendirme sonuçları',

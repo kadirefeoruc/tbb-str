@@ -1,8 +1,8 @@
 import {conditions} from './conditions.js';
 import {components} from './workshop.js?v=team43';
 import {exportTables} from './monthly-export.js?v=rap40';
-import {renderActions,controlCheck,actionCheck} from './control-entry.js?v=group46';
-import {riskError,responses} from './risk-entry.js?v=group46';
+import {renderActions,controlCheck,actionCheck} from './control-entry.js?v=proof47';
+import {riskError,responses} from './risk-entry.js?v=proof47';
 
 const normal=s=>String(s??'').trim().replace(/\s+/g,' ').toLocaleLowerCase('tr');
 const date=s=>s?new Date(s).toLocaleDateString('tr-TR',{timeZone:'Europe/Istanbul'}):'—';
@@ -136,7 +136,7 @@ export function workReview(host,ctx){
  function describe(parent,r){
   const d=r.data;
   const fields=control?
-   [['Şart',r.code+' · '+(conditions[r.code]||'')],['Mevcut durum',d.text],['Kanıt',d.evidence],['Eksiklik',d.gap],['Ölçüt / kanıt',d.score+' / '+d.proof]]:
+   [['Şart',r.code+' · '+(conditions[r.code]||'')],['Mevcut durum',d.text],['Eksiklik',d.gap],['Ölçüt puanı / Kanıt düzeyi',d.score+' / '+d.proof],['Dayanak belge ve diğer bilgiler',d.evidence]]:
    [['Hedef / süreç / birim / faaliyet',[r.code,d.processName,unit(r.unit),d.activityName].filter(Boolean).join(' → ')],['Risk',d.risk],['Neden',d.cause],['Hedefe etkisi',d.impact],['Mevcut kontroller',d.controls],['Doğal → kalıntı risk',(d.prob*d.severity)+' → '+(d.residualProb*d.residualSeverity)],['Yanıt',d.response]];
   for(const [label,value] of [...fields,['Gerekçe',d.reason]])if(value){
    const line=el(parent,'div','','wr-note');el(line,'b',label+' · ');line.append(String(value));
@@ -237,13 +237,14 @@ export function workReview(host,ctx){
   el(card,'p',decision?'Grubun metnini ve puanlarını kontrol edin. Değişiklikler onayla birlikte kaydedilir.':'Puanlar ilk seçilen yanıttan gelir. Grubun uzlaştığı puanları ve metni kontrol edip gönderin.');
   if(control)el(card,'p',conditions[first.code]);
   else el(card,'p',[data.processName,data.activityName,unit(first.unit)].join(' · '));
-  for(const [key,title] of control?[['text','Mevcut durum'],['evidence','Kanıt'],['gap','Eksiklik']]:[['risk','Risk'],['cause','Neden'],['impact','Sonuç'],['controls','Mevcut kontroller']]){
+  for(const [key,title] of control?[['text','Mevcut durum'],['gap','Eksiklik']]:[['risk','Risk'],['cause','Neden'],['impact','Sonuç'],['controls','Mevcut kontroller']]){
    field(card,title,data[key],null,v=>data[key]=v);
   }
   const tools=band(card);
   if(control){
-   field(tools,'Ölçüt',data.score,scores,v=>data.score=Number(v));
-   field(tools,'Kanıt derecesi',data.proof,proofs,v=>data.proof=v);
+   field(tools,'Ölçüt puanı',data.score,scores,v=>data.score=Number(v));
+   field(tools,'Kanıt düzeyi',data.proof,proofs,v=>data.proof=v);
+   field(card,'Dayanak belge ve diğer bilgiler',data.evidence,null,v=>data.evidence=v).placeholder='Belge adı, ilgili birim, tarih, sayı veya referans ve kanıt düzeyini destekleyen diğer bilgiler';
   }else{
    for(const [key,name] of [['prob','Olasılık'],['severity','Etki'],['residualProb','Kalıntı olasılık'],['residualSeverity','Kalıntı etki']]){
     field(tools,name,data[key],[1,2,3,4,5],v=>data[key]=Number(v));

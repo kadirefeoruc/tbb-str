@@ -1,6 +1,6 @@
 import {conditions} from './conditions.js';
 import {components,assignmentText} from './workshop.js?v=team43';
-import {menuGroups} from './navigation.js?v=group46';
+import {menuGroups} from './navigation.js?v=proof47';
 import {baseItems,available,stateAt,canonicalCode,dueMonth} from './monthly-model.js?v=str41';
 
 function el(parent,tag,text='',cls=''){
@@ -254,13 +254,13 @@ export async function workspace(host,ctx,brief=false){
   if(view==='workSettings'&&manager){settings(panel,ctx);return}
   const content=box(panel,'workForm');
   if(view==='controlEntry'){
-   const {controlEntry}=await import('./control-entry.js?v=group46');
+   const {controlEntry}=await import('./control-entry.js?v=proof47');
    if(host.isConnected)controlEntry(content,{...ctx,mode:space});
   }else if(['riskEntry','riskMatrix','riskStrategy','riskReport'].includes(view)){
-   const {renderRisk}=await import('./risk-entry.js?v=group46');
+   const {renderRisk}=await import('./risk-entry.js?v=proof47');
    if(host.isConnected)renderRisk(content,{...ctx,mode:view.slice(4).toLowerCase()});
   }else{
-   const {workReview}=await import('./work-review.js?v=group46');
+   const {workReview}=await import('./work-review.js?v=proof47');
    const kind=view.startsWith('control')?'control':'risk';
    if(host.isConnected)workReview(content,{...ctx,kind,mode:view.slice(kind.length).toLowerCase()});
   }

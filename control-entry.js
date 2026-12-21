@@ -189,8 +189,8 @@ export function controlEntry(host,ctx){
   el(card,'summary','Ortak değerlendirme · '+statuses[record.status]);
   el(card,'p',d.text);
   if(d.gap)el(card,'p','Eksiklik · '+d.gap);
-  if(d.evidence)el(card,'p','Dayanak · '+d.evidence);
-  el(card,'b','Ölçüt '+d.score+' / 4 · Kanıt '+d.proof);
+  el(card,'b','Ölçüt puanı '+d.score+' / 4 · Kanıt düzeyi '+d.proof);
+  if(d.evidence)el(card,'p','Dayanak belge ve diğer bilgiler · '+d.evidence);
  }
  function draw(){
   position.code=code;
@@ -220,15 +220,17 @@ export function controlEntry(host,ctx){
   const panel=el(form,'div','','performance-form ctlFields');
   field(panel,'Mevcut durum',data,'text',change).placeholder='Şart belediye genelinde nasıl uygulanıyor?';
   field(panel,'Tespit edilen eksiklik',data,'gap',change).placeholder='Hangi uygulama eksik veya hangi kayıt doğrulanamadı?';
-  const evidence=field(panel,'Dayanak belge, tarih ve referans',data,'evidence',change,'text');
-  evidence.placeholder='Belge adı, birim, tarih ve sayı';
   field(panel,'Ölçüt puanı',data,'score',change,[
    ['','0–4 seçin'],[0,'0 · Uygulama yok'],[1,'1 · %25’in altında'],[2,'2 · %25–59'],[3,'3 · %60–89'],[4,'4 · %90 ve üzeri']
   ]);
-  field(panel,'Kanıt puanı',data,'proof',change,[
+  field(panel,'Kanıt düzeyi',data,'proof',change,[
    ['','A–D seçin'],['A','A · Güncel ve doğrudan'],['B','B · Doğrudan, kapsamı veya güncelliği sınırlı'],
    ['C','C · Dolaylı veya tekil'],['D','D · Doğrulanabilir belge yok']
   ]);
+  const evidence=field(panel,'Dayanak belge ve diğer bilgiler',data,'evidence',change);
+  evidence.parentElement.classList.add('ctlEvidence');
+  evidence.rows=2;
+  evidence.placeholder='Belge adı, ilgili birim, tarih, sayı veya referans ve kanıt düzeyini destekleyen diğer bilgiler';
   form.append(status);
   if(locked){
    panel.querySelectorAll('textarea,input,select').forEach(n=>n.disabled=true);
