@@ -1,8 +1,8 @@
 import {conditions} from './conditions.js';
-import {components} from './workshop.js?v=olcu33';
-import {exportTables} from './monthly-export.js';
-import {renderActions,controlCheck} from './control-entry.js';
-import {riskError,responses} from './risk-entry.js';
+import {components} from './workshop.js?v=rap40';
+import {exportTables} from './monthly-export.js?v=rap40';
+import {renderActions,controlCheck} from './control-entry.js?v=rap40';
+import {riskError,responses} from './risk-entry.js?v=rap40';
 
 const normal=s=>String(s??'').trim().replace(/\s+/g,' ').toLocaleLowerCase('tr');
 const date=s=>s?new Date(s).toLocaleDateString('tr-TR',{timeZone:'Europe/Istanbul'}):'—';
@@ -62,7 +62,7 @@ function mergeKey(r){
  return r.kind==='control'?r.code:JSON.stringify([r.code,r.data.process,r.data.activity,r.unit]);
 }
 export function workReview(host,ctx){
- const {state,kind,mode,manager,rpc,people}=ctx;
+ const {state,kind,mode,manager,rpc,people,position={}}=ctx;
  const control=kind==='control',unit=i=>people[i]?.name??'—';
  const all=state.rows.filter(r=>r.kind===kind);
  const approved=approvedRows(all,kind);
@@ -100,7 +100,7 @@ export function workReview(host,ctx){
  let dirty=false;
  const mark=v=>{dirty=v;ctx.mark?.(v)};
  function cancel(){
-  if(dirty&&!confirm('Kaydedilmemiş birleştirme silinsin mi?'))return;
+  if(dirty&&!confirm('Kaydedilmemiş değişikliklerden vazgeçilsin mi?'))return;
   mark(false);area.replaceChildren();queue();
  }
  function describe(parent,r){
@@ -142,7 +142,7 @@ export function workReview(host,ctx){
   if(busy)return;
   busy=true;area.inert=true;notice.textContent='';
   try{
-   await rpc(op,p);mark(false);
+   await rpc(op,p);mark(false);delete position.compare;
    area.replaceChildren();const done=block(area);
    el(done,'h3',({merge:'Birleştirilen kayıt yönetici onayına gönderildi.',return:'Kayıt gerekçesiyle geri gönderildi.',approve:'Kayıt onaylandı. Seçili eylemler idare planına alındı.'})[op]);
    const row=band(done);btn(row,'Onay listesine dön',()=>ctx.go(task));
@@ -154,15 +154,18 @@ export function workReview(host,ctx){
  }
  function sendBack(parent,r){
   const box=el(parent,'details');el(box,'summary',r.status==='merged'?'Gruba geri gönder':'Katılımcıya iade et');
-  const note=field(box,'İade gerekçesi','',null,()=>{});note.required=true;
+  const note=field(box,'İade gerekçesi','',null,()=>mark([...area.querySelectorAll('textarea')].some(t=>t.value.trim())));note.required=true;
   btn(box,'İade et',()=>{
    if(!note.value.trim()){note.value='';note.reportValidity();return}
    save('return',{id:r.id,rev:r.rev,note:note.value.trim()});
   },'reject');
  }
  function compare(rows,focus){
+  if(dirty&&!confirm('Kaydedilmemiş değişikliklerden vazgeçilsin mi?'))return;
+  mark(false);
   area.replaceChildren();notice.textContent='';
   const initial=rows.find(r=>r.id===focus)||rows[0];
+  position.compare=initial.id;
   const head=block(area);btn(head,'← Liste',cancel,'plain');
   el(head,'h2',initial.code+' · '+(control?conditions[initial.code]:initial.data.processName));
   el(head,'p','Birleştirilecek yanıtları seçin. Seçili eylemleri düzenleyebilir veya çıkarabilirsiniz. Aynı içerikteki eylemler bir kez alınır.');
@@ -228,6 +231,7 @@ export function workReview(host,ctx){
   });
  }
  function queue(){
+  delete position.compare;
   const header=block(area);el(header,'h2','Grup değerlendirmesi ve yönetici onayı');
   el(header,'p',env+' · '+sources.length+' yanıt incelemede · '+waiting.length+' kayıt yönetici onayında');
   if(sources.length){
@@ -242,7 +246,9 @@ export function workReview(host,ctx){
    const panel=block(area);el(panel,'h3','Yönetici onayı');
    for(const r of waiting){
     const d=el(panel,'details');el(d,'summary',[r.code,r.username,unit(r.unit),r.data.actions.length+' eylem'].join(' · '));
-    d.open=ctx.id===r.id;
+    d.open=position.open?position.open.includes(String(r.id)):ctx.id===r.id;
+    d.dataset.reviewId=r.id;
+    d.ontoggle=()=>{if(d.isConnected)position.open=[...panel.querySelectorAll('[data-review-id][open]')].map(n=>n.dataset.reviewId)};
     record(d,r);
     if(manager){
      if(control&&approved.some(a=>a.code===r.code))el(d,'p','Onay, bu şartın önceki değerlendirmesini ve eylemlerini güncel planda değiştirecek.');
@@ -280,8 +286,8 @@ export function workReview(host,ctx){
   const tools=band(header),content=el(area,'div','','wr-main');
   const actions=approved.flatMap(r=>r.data.actions.map((a,i)=>({r,a,i})));
   const units=[...new Set(actions.map(({a})=>a.unit))].map(i=>[i,unit(i)]);
-  let filter='';
-  field(tools,'Sorumlu müdürlük','',[['','Tümü'],...units],v=>{filter=v;paint()});
+  let filter=units.some(([i])=>String(i)===position.filter)?position.filter:'';
+  field(tools,'Sorumlu müdürlük',filter,[['','Tümü'],...units],v=>{position.filter=filter=v;paint()});
   function paint(){
    content.replaceChildren();
    const rows=actions.filter(({a})=>!filter||String(a.unit)===filter);
@@ -306,5 +312,9 @@ export function workReview(host,ctx){
   }
   paint();
  }
- if(mode==='plan')plan();else if(mode==='results')results();else queue();
+ if(mode==='plan')plan();else if(mode==='results')results();else{
+  const selected=sources.find(r=>r.id===position.compare);
+  if(selected)compare(sources.filter(r=>mergeKey(r)===mergeKey(selected)),selected.id);
+  else queue();
+ }
 }

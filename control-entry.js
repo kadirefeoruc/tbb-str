@@ -1,5 +1,5 @@
 import {conditions} from './conditions.js';
-import {exportTables} from './monthly-export.js';
+import {exportTables} from './monthly-export.js?v=rap40';
 const names={KOS:'Kontrol ortamı',RDS:'Risk değerlendirme',KFS:'Kontrol faaliyetleri',BİS:'Bilgi ve iletişim',İS:'İzleme'};
 const statuses={draft:'Taslak',returned:'İade edildi',submitted:'Grup değerlendirmesinde',included:'Grup çalışmasına alındı',merged:'Yönetici onayında',approved:'Onaylandı'};
 const headings=['Şartı incele','Mevcut durumu yaz','Puanla','Eylem öner','Onaya gönder'];
@@ -74,23 +74,23 @@ function oldDraft(d){
  return values;
 }
 export function controlEntry(host,ctx){
- const {state,assignment,manager,people,rpc,go,mark}=ctx;
+ const {state,assignment,manager,people,rpc,go,mark,position={}}=ctx;
  const unitOptions=people.map((p,i)=>[i,p.name]);
  const requested=state.rows.find(r=>r.id===ctx.id&&r.author===state.me&&r.kind==='control');
- let unit=(manager?requested?.unit:null)??assignment?.unit??0;
+ let unit=(manager?(unitOK(position.unit)?position.unit:requested?.unit):null)??assignment?.unit??0;
  const assigned=manager?codes:codes.filter(c=>c.split(' ')[0]===assignment?.part);
  if(!assigned.length||(!manager&&!unitOK(assignment?.unit))){
   el(host,'p','Değerlendirme için önce yöneticinizin size bir müdürlük ve iç kontrol bileşeni ataması gerekir.');return;
  }
  const find=c=>state.rows.find(r=>r.kind==='control'&&r.code===c&&r.author===state.me&&r.unit===unit&&!r.sources?.length);
  const pending=c=>['draft','returned'].includes(find(c)?.status);
- let code=[requested?.code,ctx.code,assigned.find(c=>find(c)?.status==='returned'),assigned.find(pending),assigned.find(c=>!find(c)),assigned[0]].find(c=>assigned.includes(c));
+ let code=[position.code,requested?.code,ctx.code,assigned.find(c=>find(c)?.status==='returned'),assigned.find(pending),assigned.find(c=>!find(c)),assigned[0]].find(c=>assigned.includes(c));
  const box=el(host,'div','','block'),status=el(box,'p');status.setAttribute('role','status');
  const form=el(box,'div');let row,data,step,locked,busy=false,timer,dirty=false,seq=0;
  function load(){
   row=find(code);
   data=row?structuredClone(row.data):oldDraft(ctx.mode==='training'?ctx.draft?.[code]:null);
-  step=data.step||0;
+  step=position.unit===unit&&position.code===code&&headings[position.step]?position.step:data.step||0;
   locked=!!row&&!pending(code);
   status.textContent=locked?statuses[row.status]:row?'Kayıtlı çalışma · Revizyon '+row.rev:has(data.text)?'Hızlı değerlendirme taslağınız aktarıldı. Kaydetmek için Taslak kaydet’i seçin.':'Yeni değerlendirme';
   draw();
@@ -99,7 +99,10 @@ export function controlEntry(host,ctx){
   if(locked)return;
   seq++;dirty=true;mark(true);clearTimeout(timer);
   status.textContent='Kaydedilmemiş değişiklikler';
-  timer=setTimeout(()=>{if(host.isConnected)save('save')},1200);
+  timer=setTimeout(autoSave,1200);
+ }
+ function autoSave(){
+  if(host.isConnected&&!host.closest('#portal[inert]'))save('save');
  }
  async function persist(op,c,payload,original){
   const saved=await rpc(op,{kind:'control',code:c,unit,data:structuredClone(payload),...(original?{id:original.id,rev:original.rev}:{})});
@@ -119,7 +122,7 @@ export function controlEntry(host,ctx){
   try{
    row=await persist(op,code,{...data,step},row);
    if(!host.isConnected)return false;
-   if(seq!==version){clearTimeout(timer);timer=setTimeout(()=>{if(host.isConnected)save('save')},500);return false}
+   if(seq!==version){clearTimeout(timer);timer=setTimeout(autoSave,500);return false}
    dirty=false;mark(false);status.textContent='Taslak kaydedildi · Revizyon '+row.rev;
    if(op==='submit')load();
    return true;
@@ -131,6 +134,7 @@ export function controlEntry(host,ctx){
   fn();
  }
  function draw(){
+  Object.assign(position,{code,unit,step});
   form.replaceChildren();
   const top=el(form,'div','','filters');
   const switchTo=c=>move(()=>{code=c;load()});

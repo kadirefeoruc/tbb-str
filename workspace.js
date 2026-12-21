@@ -1,6 +1,6 @@
 import {conditions} from './conditions.js';
-import {components,assignmentText} from './workshop.js?v=olcu33';
-import {menuGroups} from './navigation.js';
+import {components,assignmentText} from './workshop.js?v=rap40';
+import {menuGroups} from './navigation.js?v=rap40';
 import {baseItems,available,stateAt} from './monthly-model.js?v=olcu33';
 
 function el(parent,tag,text='',cls=''){
@@ -60,6 +60,8 @@ function dashboard(host,ctx,brief){
  if(!manager&&!targets.length)el(host,'p','Risk çalışması için henüz hedef atanmamış. Grup yöneticinizden görevlendirme isteyin.','muted');
  if(targets.length){
   const list=el(host,'details');el(list,'summary','Risk hedefleri ('+targets.length+')');
+  list.open=!!ctx.position.targets;
+  list.ontoggle=()=>{if(list.isConnected)ctx.position.targets=list.open};
   for(const g of targets)button(box(list,'taskLine'),g.code+' · '+g.title,()=>go('riskEntry',null,undefined,{track:g.code}),'plain');
  }
  for(const [label,rows,review] of [['İnceleme ve onay',reviews,true],['İade edilenler',returned],['Taslaklar',pending.filter(r=>r.status==='draft')],['Gönderilenler',mine.filter(r=>!pending.includes(r))]]){
@@ -82,12 +84,14 @@ function settings(host,ctx){
  el(top,'p','İç kontrol üyeleri Kullanıcılar sayfasındaki bileşen atamalarından gelir. Risk çalışmalarında her hedefe birden fazla katılımcı seçebilirsiniz. Grup yöneticisi önerileri birleştirir. Son onayı yönetici verir.');
  button(top,'Kullanıcılar ve bileşen atamaları',()=>go('user-admin'),'plain');
  const list=select(top,'Bileşen veya hedef',[...Object.entries(components),...ctx.goals.map(g=>[g.code,g.code+' · '+g.title])]);
+ if([...list.options].some(o=>o.value===ctx.position.group))list.value=ctx.position.group;
  const form=box(top,'');
  let prev=list.value;
  list.onchange=()=>{if(form.dataset.dirty&&!confirm('Kaydedilmemiş seçimler kapatılsın mı?')){list.value=prev;return}prev=list.value;mark(false);paint()};
  function paint(){
   form.replaceChildren();delete form.dataset.dirty;
   const part=list.value,control=!!components[part];
+  ctx.position.group=part;
   const leader=select(form,'Grup yöneticisi',[['','Doğrudan yönetici incelemesi'],...state.users.map(u=>[u.id,u.username])]);
   leader.value=state.leaders[part]||'';
   const group=box(form,'assignGrid');
@@ -117,6 +121,7 @@ function settings(host,ctx){
   const archive=select(session,'Arşiv',[['','Oturum seçin'],...Array.from({length:state.session-1},(_,i)=>[i+1,'Oturum '+(i+1)])]);
   const results=box(session,'');
   archive.onchange=async()=>{
+   ctx.position.archive=archive.value;
    results.replaceChildren();if(!archive.value)return;
    const v=archive.value;
    try{
@@ -128,6 +133,9 @@ function settings(host,ctx){
     if(!past.rows.length)el(results,'p','Bu oturumda kayıt yok.');
    }catch{el(results,'p','Arşiv alınamadı.')}
   };
+  if(ctx.position.archive&&[...archive.options].some(o=>o.value===ctx.position.archive)){
+   archive.value=ctx.position.archive;archive.onchange();
+  }
  }
  const reset=button(session,'Yeni eğitim başlat',async()=>{
   if(form.dataset.dirty){alert('Önce grup seçimini kaydedin.');return}
@@ -170,6 +178,10 @@ export async function workspace(host,ctx,brief=false){
   const state=ctx.initial||await call('list');
   if(!host.isConnected)return;
   if(!state||!Array.isArray(state.rows)||!state.me||!state.session)throw Error('Eksik veri');
+  // Store navigation coordinates only, never form contents or server rows.
+  const cache=ctx.refreshState??{},key=[view,space,state.session,state.me].join('/');
+  if(cache.work?.key!==key)cache.work={key};
+  ctx.position=cache.work;
   ctx.state=state;ctx.rpc=(op,p={})=>call(op,{session:state.session,...p});
   panel.replaceChildren();
   if(!brief)el(panel,'small',space==='training'?'Eğitim · Oturum '+state.session:'Kurumsal çalışma','muted');
@@ -182,13 +194,13 @@ export async function workspace(host,ctx,brief=false){
   }
   const content=box(panel,'workForm');
   if(view==='controlEntry'){
-   const {controlEntry}=await import('./control-entry.js');
+   const {controlEntry}=await import('./control-entry.js?v=rap40');
    if(host.isConnected)controlEntry(content,{...ctx,mode:space});
   }else if(['riskEntry','riskMatrix','riskStrategy','riskReport'].includes(view)){
-   const {renderRisk}=await import('./risk-entry.js');
+   const {renderRisk}=await import('./risk-entry.js?v=rap40');
    if(host.isConnected)renderRisk(content,{...ctx,mode:view.slice(4).toLowerCase()});
   }else{
-   const {workReview}=await import('./work-review.js');
+   const {workReview}=await import('./work-review.js?v=rap40');
    const kind=view.startsWith('control')?'control':'risk';
    if(host.isConnected)workReview(content,{...ctx,kind,mode:view.slice(kind.length).toLowerCase()});
   }

@@ -76,10 +76,11 @@ export function workshopPanel(host,request,token){
  find('[data-close]').onclick=()=>dialog.close();remove.onclick=()=>save(true);
  tools.onchange=paint;search.oninput=paint;
  let stamp=0;
- return async roster=>{
+ return async (roster,refresh=false)=>{
   const seq=++stamp;
   const result=await tasks(request,token,{op:'list'}).catch(()=>null);
   if(!host.isConnected||seq!==stamp)return;
+  if(refresh&&!result)throw Error('Atamalar alınamadı.');
   map=result;users=roster.filter(u=>u.active).sort((a,b)=>(map?.[a.id]?.unit??99)-(map?.[b.id]?.unit??99)||a.username.localeCompare(b.username,'tr'));
   notice='';paint();
  };

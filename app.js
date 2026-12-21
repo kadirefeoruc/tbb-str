@@ -1,7 +1,7 @@
-import { createPortal } from "./portal.js?v=org39";
-import { openFlows } from "./flows.js?v=ai36";
-import { mountUserAdmin, unmountUserAdmin } from "./user-admin.js?v=ui37";
-import { openStrategicPlan, closeStrategicPlan } from "./strategic-plan.js";
+import { createPortal } from "./portal.js?v=rap40";
+import { openFlows } from "./flows.js?v=rap40";
+import { mountUserAdmin, unmountUserAdmin } from "./user-admin.js?v=rap40";
+import { openStrategicPlan, closeStrategicPlan } from "./strategic-plan.js?v=rap40";
 
 const login = document.querySelector("#login");
 const submit = document.querySelector("#submit");
@@ -152,8 +152,8 @@ login.addEventListener("submit", async (event) => {
     signin.hidden=true;
     const bridge=portal.start(membership,session.access_token);
     openFlows(membership, request, session.access_token,bridge);
-    openStrategicPlan(membership, request, session);
-    if (membership.role === "manager") mountUserAdmin(request, session.access_token);
+    openStrategicPlan(membership, request, session, bridge);
+    if (membership.role === "manager") mountUserAdmin(request, session.access_token, bridge);
     portal.home();
     mountAssistant(bridge,session.access_token);
   } catch {
@@ -213,7 +213,12 @@ async function configure() {
   }
 }
 
-configure().then(()=>{if(new URLSearchParams(location.search).get('giris')==='1')showLogin()});
+configure().then(()=>{
+ if(portal.resumeLogin()){
+  showLogin();
+  status.textContent='Önceki panel sayfasına dönmek için giriş yapın.';
+ }else if(new URLSearchParams(location.search).get('giris')==='1')showLogin();
+});
 
 import {goals as aiGoals} from './plan-data.js';
 function mountAssistant(bridge,token){

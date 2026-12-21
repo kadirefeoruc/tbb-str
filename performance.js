@@ -5,7 +5,7 @@ function setOptions(select, options) {
   select.replaceChildren(...options.map(([value, label]) => new Option(label, value)));
 }
 
-export function performanceEntry(indicators, request, token, userId) {
+export function performanceEntry(indicators, request, token, userId, previous = {}) {
   const details = document.createElement("details");
   details.open = true;
   details.innerHTML = `
@@ -36,9 +36,14 @@ export function performanceEntry(indicators, request, token, userId) {
   let existing;
   let revision = 0;
   let busy = false;
+  const fields = [target, realized, explanation];
+  const clean = () => fields.forEach(field => { field.defaultValue = field.value; });
+  details.hasChanges = () => fields.some(field => field.value !== field.defaultValue || field.validity.badInput);
 
   setOptions(indicator, indicators.map(entry => [entry.id, entry.code + " · " + entry.title]));
   setOptions(quarter, [1, 2, 3, 4].map(n => [n, n + ". çeyrek"]));
+  if (indicators.some(item => item.id === previous.indicator)) indicator.value = previous.indicator;
+  if (previous.quarter) quarter.value = previous.quarter;
 
   function selected() {
     return indicators.find(entry => entry.id === indicator.value);
@@ -64,6 +69,7 @@ export function performanceEntry(indicators, request, token, userId) {
     target.value = "";
     realized.value = "";
     explanation.value = "";
+    clean();
     updateDifference();
     reference.textContent = "Yıllık plan hedefi · " + format.format(entry.annual_targets[year.value]);
     lock(true);
@@ -84,23 +90,27 @@ export function performanceEntry(indicators, request, token, userId) {
         realized.value = existing.realized;
         explanation.value = existing.explanation;
       }
+      clean();
       updateDifference();
       lock(false);
       status.textContent = existing ? "Kayıtlı atölye çalışmanız açıldı." : "Bu dönem için henüz kaydınız yok.";
+      return true;
     } catch {
       if (stamp === revision) status.textContent = "Dönem kaydı yüklenemedi. Dönemi yeniden seçin.";
+      return false;
     }
   }
 
-  function chooseIndicator() {
+  function chooseIndicator(preferredYear) {
     const years = Object.keys(selected().annual_targets).sort();
     setOptions(year, years.map(value => [value, value]));
     const currentYear = String(new Date().getFullYear());
-    if (years.includes(currentYear)) year.value = currentYear;
-    load();
+    if (years.includes(preferredYear)) year.value = preferredYear;
+    else if (years.includes(currentYear)) year.value = currentYear;
+    return load();
   }
 
-  indicator.addEventListener("change", chooseIndicator);
+  indicator.addEventListener("change", () => chooseIndicator());
   year.addEventListener("change", load);
   quarter.addEventListener("change", load);
   target.addEventListener("input", updateDifference);
@@ -138,6 +148,7 @@ export function performanceEntry(indicators, request, token, userId) {
       });
       if (rows.length !== 1) throw new Error("Observation was not saved");
       existing = rows[0];
+      clean();
       status.textContent = "Dönem kaydınız kaydedildi. Sapma · " + format.format(existing.deviation);
     } catch {
       status.textContent = "Kayıt alınamadı. Kayıt başka bir sekmede eklenmişse dönemi yeniden seçin.";
@@ -148,6 +159,6 @@ export function performanceEntry(indicators, request, token, userId) {
     }
   });
 
-  chooseIndicator();
+  details.ready = chooseIndicator(previous.year);
   return details;
 }

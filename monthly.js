@@ -1,7 +1,7 @@
 import {baseItems,areas,labels,modes,offices,available,value,deviation,assessment,validateEntry,aggregate,stateAt,totals,windowFor,planMonths,round} from './monthly-model.js?v=olcu33';
 import {conditions} from './conditions.js';
 import {goals} from './plan-data.js';
-import {exportTables} from './monthly-export.js';
+import {exportTables} from './monthly-export.js?v=rap40';
 
 const monthNames='Ocak Şubat Mart Nisan Mayıs Haziran Temmuz Ağustos Eylül Ekim Kasım Aralık'.split(' ');
 const stamp=t=>new Date(t).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul',dateStyle:'short',timeStyle:'short'});
@@ -56,11 +56,6 @@ function facts(p,i){
  if(i.risk)el(p,'p','Risk · '+i.risk);
  if(i.source)el(p,'small','Kaynak · '+i.source);
 }
-function pop(parent,title){
- const dialog=el(parent,'dialog','','m-pop');const head=div(dialog,'between');
- el(head,'h2',title);btn(head,'Kapat',()=>dialog.close(),'plain');
- dialog.onclose=()=>dialog.remove();dialog.showModal();return dialog;
-}
 function notice(p){const n=el(p,'p','','m-note');n.setAttribute('role','status');return n}
 const roleCards=[
  ['Üst yönetici','11','İç kontrol sisteminin kurulmasını sağlar, işleyişini izler ve gerekli tedbirleri alır.'],
@@ -73,17 +68,20 @@ const roleCards=[
  ['İç kontrol ve risk koordinatörü','19 ve 20','Harcama yetkilisinin görevlendirdiği kişi, alt birim yöneticileri ve personelin katılımıyla her iki birim planının hazırlığını koordine eder.']
 ];
 
-export async function publicMonthly(parent,request,people,initialArea,sample=[]){
+export async function publicMonthly(parent,request,people,initialArea,sample=[],refreshState={}){
  const root=div(parent,'monthly');
  el(root,'h1','Eylem planları');
  el(root,'p','Yayımlanan eylemlerin ay sonu ilerlemesi gösterilir. Yayın bulunmayan planlar için eğitim örneği ayrıca belirtilir.','muted');
  try{
   const rows=await request('/rest/v1/rpc/str_monthly_public');
-  let area=initialArea==='risk'?'risk':'control',period='';
+  let area=(refreshState.publicArea??initialArea)==='risk'?'risk':'control',period=refreshState.publicPeriod||'';
   function paint(){
    body.replaceChildren();const tabs=div(body,'tabs');
    for(const k of ['control','risk'])btn(tabs,areas[k],()=>{area=k;period='';paint()},area===k?'chosen':'plain');
    const latest=rows.filter(r=>r.area===area);
+   const periods=[...new Set(latest.map(r=>r.period))].sort().reverse();
+   if(!periods.includes(period))period=periods[0]||'';
+   Object.assign(refreshState,{publicArea:area,publicPeriod:period});
    const percent=n=>'%'+fmt(+n.toFixed(1));
    if(!latest.length){
     el(body,'p','Bu plan için yayımlanmış aylık sonuç bulunmuyor.');
@@ -94,18 +92,18 @@ export async function publicMonthly(parent,request,people,initialArea,sample=[])
     }
     return;
    }
-   const periods=[...new Set(latest.map(r=>r.period))].sort().reverse();period ||=periods[0];
    select(tabs,'Dönem',periods.map(x=>[x,x]),period,x=>{period=x;paint()});
    const current=latest.filter(r=>r.period===period),total=current.reduce((s,r)=>s+Number(r.published),0);
    if(total)el(body,'h3','Ortalama ilerleme '+percent(current.reduce((s,r)=>s+r.average_progress*r.published,0)/total));
    grid(body,['Müdürlük','Yayımlanan eylem','Ortalama ilerleme'],current.map(r=>[people[r.unit].name,r.published,percent(+r.average_progress)]));
   }
   const body=div(root);paint();
- }catch{el(root,'p','Yayın bilgilerine erişilemedi.');btn(root,'Tekrar dene',()=>{root.remove();publicMonthly(parent,request,people,initialArea,sample)})}
+ }catch{el(root,'p','Yayın bilgilerine erişilemedi.');btn(root,'Tekrar dene',()=>{root.remove();publicMonthly(parent,request,people,initialArea,sample,refreshState)});return false}
 }
 export function monthly(parent,request,token,people,processes,isManager,initial={}){
  const root=div(parent,'monthly');
- const steps=[];
+ // Reuse only the current screen's choices. Real records and permissions are fetched again.
+ const cache=initial.refreshState||{},saved=cache.monthly,steps=saved?.steps||[];
  function remember(){steps.push({page,category,filter,search,y:window.scrollY});if(steps.length>40)steps.shift()}
  initial.onBack?.(()=>{
   if(!steps.length||!state)return false;
@@ -114,7 +112,11 @@ export function monthly(parent,request,token,people,processes,isManager,initial=
  let page=initial.page||'entries',unit=initial.unit??null,category=Object.hasOwn(areas,initial.category)?initial.category:'plan',state,items,snapshot,users=[],version=0,loading=false;
  const nowM=new Date(dateTR(new Date())+'T00:00:00Z');nowM.setUTCDate(1);nowM.setUTCMonth(nowM.getUTCMonth()-1);
  let period=nowM.toISOString().slice(0,7),demo=false,role='entry',day='2',local=[],sampleTime,clock=0,filter='',reportSpan=1,search='';
- let transfer=isManager&&initial.page==='planning'?initial.transfer:null;
+ if(saved)({page,unit,category,period,demo,role,day,local,filter,reportSpan,search}=saved);
+ let transfer=!saved&&isManager&&initial.page==='planning'?initial.transfer:null;
+ function saveView(){
+  cache.monthly={page,unit,category,period,demo,role,day,local,filter,reportSpan,search,steps};
+ }
  if(transfer){
   const due=transfer.action?.due?.slice(0,7);
   if(/^202[5-9]-(0[1-9]|1[0-2])$/.test(due))period=due;
@@ -130,6 +132,30 @@ export function monthly(parent,request,token,people,processes,isManager,initial=
  const target=i=>plan(i)?.values[Number(period.slice(5))-1];
  const unitItems=u=>items.filter(i=>i.unit===u&&available(i,period));
  const name=u=>people[u]?.name||'İdare';
+ function pop(parent,title){
+  const dialog=el(parent,'dialog','','m-pop'),head=div(dialog,'between');
+  el(head,'h2',title);
+  let dirty=false;
+  function mark(value){
+   if(dirty===value)return;
+   dirty=value;
+   if(root.isConnected)initial.mark?.(dirty);
+  }
+  function leave(){
+   if(loading||dirty&&!confirm('Kaydedilmemiş değişikliklerden vazgeçilsin mi?'))return false;
+   mark(false);return true;
+  }
+  btn(head,'Kapat',()=>{if(leave())dialog.close()},'plain');
+  dialog.oncancel=e=>{if(!leave())e.preventDefault()};
+  dialog.onclose=()=>{mark(false);dialog.remove()};
+  dialog.showModal();
+  // Capture prefilled values once every field has been created. Search and report filters stay clean.
+  const values=()=>JSON.stringify([...dialog.querySelectorAll('input,textarea,select')].map(n=>[n.value,n.validity.badInput]));
+  let baseline;
+  queueMicrotask(()=>{if(dialog.open&&!dirty)baseline=values()});
+  dialog.oninput=dialog.onchange=()=>mark(values()!==baseline);
+  return dialog;
+ }
  function demoState(){
   const ids=people.map(p=>p.id);
   const start=windowFor(period,0).start;
@@ -138,6 +164,7 @@ export function monthly(parent,request,token,people,processes,isManager,initial=
  }
  async function refresh(success=''){
   if(!root.isConnected)return;
+  saveView();
   const id=++version;
   root.replaceChildren();el(root,'p','Aylık izleme yükleniyor.');
   try{
@@ -162,7 +189,7 @@ export function monthly(parent,request,token,people,processes,isManager,initial=
    root.replaceChildren();el(root,'p','Aylık kayıtlar yüklenemedi. Bağlantınızı ve oturumunuzu kontrol edin.');
    btn(root,'Yeniden dene',()=>refresh());
    if(isManager&&!demo)btn(root,'Gösterim modunu aç',()=>toggleDemo());
-   console.error('Aylık izleme',error.message);
+   console.error('Aylık izleme',error.message);return false;
   }
  }
  function toggleDemo(){
@@ -178,6 +205,8 @@ export function monthly(parent,request,token,people,processes,isManager,initial=
     const data=p.data||{...old?.data,...(cmd==='return'?{review:p.note}:{note:p.note})};
     local.push({id:local.length+1,period,unit:p.unit,code:p.code||'@time',action:cmd,data,actor:offices[role],at:new Date(sampleTime).toISOString()});
    }else await rpc(cmd,p);
+   if(!root.isConnected)return;
+   initial.mark?.(false);
    if(cmd==='new'&&p.item.workspace){
     period=p.item.start;
     await refresh('Eylem tanımı kaydedildi. Hedefleri belirlemek için Aylık dağılım düğmesini seçin.');
@@ -187,6 +216,7 @@ export function monthly(parent,request,token,people,processes,isManager,initial=
   }finally{loading=false;wrap.inert=false}
  }
  function paint(success){
+  saveView();
   root.replaceChildren();
   const top=div(root,'m-header');
   const title=div(top,'m-title');
@@ -211,7 +241,7 @@ export function monthly(parent,request,token,people,processes,isManager,initial=
   if(!state.units.length){el(root,'p','Bu hesap için etkin aylık izleme görevi yok. Atölye ve diğer çalışmalarınıza ana menüden ulaşabilirsiniz.','block');return}
   const pages={entries:'Aylık kayıtlar',queue:'Onay kutusu',time:'Ek süre',report:'Yönetim raporları'};
   if(state.admin)Object.assign(pages,{planning:'Hedef ve eylem tanımları',roles:'Kurumsal görevler'});
-  if(!Object.hasOwn(pages,page))page='entries';
+  if(!Object.hasOwn(pages,page)){page='entries';filter=search='';saveView()}
   root.dataset.monthPage=page;
   const tabs=div(root,'tabs m-nav');
   for(const [key,title] of Object.entries(pages))btn(tabs,title,()=>{if(page!==key)remember();page=key;filter='';search='';paint()},key===page?'chosen':'plain');
@@ -250,6 +280,7 @@ export function monthly(parent,request,token,people,processes,isManager,initial=
   input.oninput=()=>{search=input.value;show()};
   if(!mine('entry')&&!mine('director'))el(head,'small','İnceleme görünümü');
   function show(){
+   saveView();
    output.replaceChildren();
    const subset=rows.filter(i=>(!filter||(get(i)?.action||'empty')===filter)&&[i.code,i.name,i.process,i.condition,...(i.goals||[])].join(' ').toLocaleLowerCase('tr').includes(search.trim().toLocaleLowerCase('tr')));
    grid(output,['Gösterge veya eylem','Hedef','Gerçekleşme','Sapma','Durum','İşlem'],subset.map(i=>{
@@ -394,6 +425,7 @@ export function monthly(parent,request,token,people,processes,isManager,initial=
    if(!annual.value||!annual.checkValidity()){msg.textContent='Yıl hedefini girin.';return}
    const values=planMonths(i,+annual.value,kind,indexes);
    months.forEach((n,k)=>{n.value=values[k]});
+   d.oninput();
    msg.textContent='';
   }
   btn(top,i.mode==='progress'?'Kademeli dağıt':i.mode==='sum'?'Eşit dağıt':'Her aya uygula',()=>fill('even'),'plain');
@@ -602,5 +634,5 @@ export function monthly(parent,request,token,people,processes,isManager,initial=
   ]));
   btn(tools,'Yazdır / PDF',()=>window.print(),'plain');
  }
- refresh();
+ return refresh();
 }

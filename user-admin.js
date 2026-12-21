@@ -1,4 +1,4 @@
-import {workshopPanel} from "./workshop.js";
+import {workshopPanel} from "./workshop.js?v=rap40";
 const panel = document.querySelector("#user-admin");
 const content = document.querySelector("#user-admin-content");
 const roleNames = {
@@ -8,18 +8,18 @@ let revision = 0;
 
 function roleSelect(value) {
   const select = document.createElement("select");
-  for (const [key, label] of Object.entries(roleNames)) select.add(new Option(label, key));
-  select.value = value;
+  for (const [key, label] of Object.entries(roleNames)) select.add(new Option(label, key, key === value, key === value));
   return select;
 }
 
 export function unmountUserAdmin() {
   revision++;
   panel.hidden = true;
+  content.inert = false;
   content.replaceChildren();
 }
 
-export function mountUserAdmin(request, token) {
+export function mountUserAdmin(request, token, bridge = {}) {
   unmountUserAdmin();
   const current = revision;
   panel.hidden = false;
@@ -113,15 +113,37 @@ export function mountUserAdmin(request, token) {
     return node;
   }
 
-  async function load() {
+  bridge.usersDirty = () => current === revision && (
+    !!form.elements.username.value || !!form.elements.password.value || newRole.value !== "participant" ||
+    [...table.querySelectorAll("input")].some(input => input.value !== input.defaultValue || input.validity.badInput) ||
+    [...table.querySelectorAll("select")].some(select => !select.selectedOptions[0]?.defaultSelected)
+  );
+  bridge.reloadUsers = async () => {
+    if (current !== revision || busy || content.inert || content.querySelector("dialog[open], .saveField:disabled")) return false;
+    content.inert = true;
+    try {
+      if (!await load(true)) return false;
+      form.reset();
+      status.textContent = "";
+      return true;
+    } finally {
+      if (current === revision) content.inert = false;
+    }
+  };
+
+  let requestId = 0;
+  async function load(refresh = false) {
+    const callId = ++requestId;
     try {
       const { users } = await call({ action: "list" });
-      if (current !== revision) return;
-      refreshWorkshop(users);
+      if (current !== revision || callId !== requestId) return false;
       const quota=body=>request("/rest/v1/rpc/str_ai",{method:"POST",token,body});
       const drawing=body=>request("/rest/v1/rpc/str_flow_ai",{method:"POST",token,body});
       const allLimits=await Promise.all([quota,drawing].map(fn=>fn({op:"list"}).catch(()=>null)));
-      if(current!==revision)return;
+      if(current!==revision || callId!==requestId)return false;
+      if(refresh && allLimits.includes(null))throw Error();
+      await refreshWorkshop(users,refresh);
+      if(current!==revision || callId!==requestId)return false;
       accounts = users.filter(u => u.active && !u.self);
       launch.disabled = !accounts.length;
       table.replaceChildren();
@@ -138,6 +160,7 @@ export function mountUserAdmin(request, token) {
           const {used,cap}=limits[user.id]||{used:0,cap:0};
           const input=document.createElement("input");
           Object.assign(input,{type:"number",min:"0",max:"10000",step:"1",required:true,value:String(cap)});
+          input.defaultValue = input.value;
           input.setAttribute("aria-label",user.username+(index?" toplam çizim kotası":" toplam sorgu kotası"));
           input.style.width="5.5em";
           cell.dataset.field=index?"Çizim kotası":"TBBStr kotası";
@@ -172,8 +195,10 @@ export function mountUserAdmin(request, token) {
         }));
         if(user.active)actions.lastChild.className="removeAccount";
       }
+      return true;
     } catch {
-      if (current === revision) status.textContent = "Kullanıcı listesi alınamadı. Yönetici oturumunu ve bağlantıyı kontrol edin.";
+      if (current === revision && callId === requestId) status.textContent = "Kullanıcı listesi alınamadı. Yönetici oturumunu ve bağlantıyı kontrol edin.";
+      return false;
     }
   }
 
@@ -236,6 +261,6 @@ export function mountUserAdmin(request, token) {
   });
 
   reset.querySelector("[data-cancel]").addEventListener("click", () => {resetForm.reset(); reset.close();});
-  content.querySelector("[data-reload]").addEventListener("click", load);
+  content.querySelector("[data-reload]").addEventListener("click", () => load());
   load();
 }

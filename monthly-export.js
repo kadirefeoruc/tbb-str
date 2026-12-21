@@ -47,15 +47,18 @@ export function workbook(tables,layout){
   const path='worksheets/s'+i;
   types+=override(path,'worksheet');
   if(layout){
-   const {widths,bands,breaks}=layout,merges=[];
+   const {widths,bands,breaks=[],freeze=0,filter=false,portrait=false}=layout.sheets?.[i]||layout,merges=[];
+   const letter=j=>String.fromCharCode(65+j),last=letter(widths.length-1);
+   const pane=freeze?`<sheetViews><sheetView workbookViewId="0"><pane ySplit="${freeze}" topLeftCell="A${freeze+1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`:'';
+   const auto=filter?`<autoFilter ref="A${freeze||1}:${last}${rows.length}"/>`:'';
    const cols=widths.map((w,k)=>`<col min="${k+1}" max="${k+1}" width="${w}" customWidth="1"/>`).join('');
    const body=rows.map((r,k)=>{
-    if(r.length<widths.length)merges.push(`<mergeCell ref="${r.length===1?'A':'B'}${k+1}:F${k+1}"/>`);
+    if(r.length<widths.length)merges.push(`<mergeCell ref="${letter(r.length-1)}${k+1}:${last}${k+1}"/>`);
     const lines=Math.max(...r.map((v,j)=>String(v).split('\n').reduce((n,t)=>n+Math.max(1,Math.ceil(t.length/((j===r.length-1?widths.slice(j).reduce((a,b)=>a+b):widths[j])*.7))),0)));
-    return `<row r="${k+1}" ht="${Math.min(405,12+lines*19)}" customHeight="1">${r.map(v=>`<c s="${bands[k]}" t="inlineStr"><is><t xml:space="preserve">${escapeXml(v)}</t></is></c>`).join('')}</row>`;
+    return `<row r="${k+1}" ht="${Math.min(405,12+lines*19)}" customHeight="1">${r.map((v,j)=>Number.isFinite(v)?`<c r="${letter(j)}${k+1}" s="${bands[k]}"><v>${v}</v></c>`:`<c r="${letter(j)}${k+1}" s="${bands[k]}" t="inlineStr"><is><t xml:space="preserve">${escapeXml(v)}</t></is></c>`).join('')}</row>`;
    }).join('');
    const split=breaks.length?`<rowBreaks count="${breaks.length}" manualBreakCount="${breaks.length}">${breaks.map(id=>`<brk id="${id}" max="16383" man="1"/>`).join('')}</rowBreaks>`:'';
-   files.push(['xl/'+path+'.xml',`<worksheet xmlns="${ns}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><cols>${cols}</cols><sheetData>${body}</sheetData><mergeCells count="${merges.length}">${merges.join('')}</mergeCells><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>${split}</worksheet>`]);
+   files.push(['xl/'+path+'.xml',`<worksheet xmlns="${ns}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>${pane}<cols>${cols}</cols><sheetData>${body}</sheetData>${auto}${merges.length?`<mergeCells count="${merges.length}">${merges.join('')}</mergeCells>`:''}<pageSetup paperSize="9" orientation="${portrait?'portrait':'landscape'}" fitToWidth="1" fitToHeight="0"/>${split}</worksheet>`]);
    return;
   }
   const headers=rows[0].length<rows[1]?.length?2:1;

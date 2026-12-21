@@ -26,7 +26,7 @@ function makeTable(headers, rows) {
   return container;
 }
 
-export function performanceReview(indicators, request, token, role) {
+export function performanceReview(indicators, request, token, role, previous = {}) {
   const canReview = role === "manager" || role === "reviewer";
   const box = document.createElement("section");
   box.className = "period-review";
@@ -50,7 +50,9 @@ export function performanceReview(indicators, request, token, role) {
   year.replaceChildren(...years.map(value => new Option(value, value)));
   quarter.replaceChildren(...[1, 2, 3, 4].map(value => new Option(value + ". çeyrek", value)));
   const today = String(new Date().getFullYear());
-  if (years.includes(today)) year.value = today;
+  if (years.includes(previous.year)) year.value = previous.year;
+  else if (years.includes(today)) year.value = today;
+  if (previous.quarter) quarter.value = previous.quarter;
   let revision = 0;
 
   function query(fields) {
@@ -65,6 +67,7 @@ export function performanceReview(indicators, request, token, role) {
 
   async function load() {
     const current = ++revision;
+    const selectedId = review.querySelector("select")?.value || previous.indicator;
     report.replaceChildren();
     review.replaceChildren();
     status.textContent = "Dönem sonuçları yükleniyor.";
@@ -105,7 +108,7 @@ export function performanceReview(indicators, request, token, role) {
           report.append(publish);
         }
       }
-      if (!canReview) return;
+      if (!canReview) return true;
 
       review.append(cell("h4", "Katılımcı kayıtlarını incele"));
       const picker = document.createElement("select");
@@ -113,6 +116,7 @@ export function performanceReview(indicators, request, token, role) {
       const selectedQuarter = quarter.value;
       const options = indicators.filter(entry => Object.hasOwn(entry.annual_targets, selectedYear));
       picker.replaceChildren(...options.map(entry => new Option(titles.get(entry.id), entry.id)));
+      if (options.some(entry => entry.id === selectedId)) picker.value = selectedId;
       const label = cell("label", "İncelenecek gösterge");
       label.append(picker);
       const queue = document.createElement("div");
@@ -159,22 +163,25 @@ export function performanceReview(indicators, request, token, role) {
             }
             queue.append(item);
           }
+          return true;
         } catch {
           if (current === revision && lookup === reviewRevision) {
             queue.replaceChildren(cell("p", "Katılımcı kayıtları yüklenemedi."));
           }
+          return false;
         }
       }
       picker.addEventListener("change", list);
-      await list();
+      return await list();
     } catch {
       if (current === revision) status.textContent = "Dönem sonuçları yüklenemedi.";
+      return false;
     }
   }
 
   year.addEventListener("change", load);
   quarter.addEventListener("change", load);
   box.querySelector("[data-refresh]").addEventListener("click", load);
-  load();
+  box.ready = load();
   return box;
 }

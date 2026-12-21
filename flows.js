@@ -1,5 +1,5 @@
 import {assistant} from './flow-ai.js?v=ai36';
-import {sections,excel,pdf} from './flow-export.js?v=export35';
+import {sections,excel,pdf} from './flow-export.js?v=rap40';
 import {lanes} from './lanes.js?v=fen24';
 import {categories,units,kinds,latest,measure,validate} from './flow-model.js?v=olcu33';
 import {draw,contains,decisionMinY} from './flow-drawing.js?v=ok34';
@@ -11,8 +11,10 @@ function button(parent,text,fn){
  const b=el(parent,'button',text);b.type='button';b.onclick=fn;return b;
 }
 const row=parent=>el(parent,'div','','row');
-function branch(parent,title){
- const d=el(parent,'details');el(d,'summary',title);return el(d,'div','','tree');
+function branch(parent,title,path){
+ const d=el(parent,'details');el(d,'summary',title);
+ if(path)d.dataset.branch=JSON.stringify(path);
+ return el(d,'div','','tree');
 }
 function field(parent,label,obj,key,choices,onchange=()=>{}){
  const l=el(parent,'label',label);
@@ -33,36 +35,87 @@ export async function openFlows(member,request,token,bridge={}){
  const display=u=>bridge.name?.(u)||u;
  const manager=member.role==='manager';
  const api='/rest/v1/process_versions';
- let targets,versions,releases,view='Hedef';
- try{
-  [targets,versions,releases]=await Promise.all([
-   request('/rest/v1/strategic_targets?select=code,title&order=code',{token}),
-   (async()=>{
-    const rows=[];
-    for(let offset=0;;offset+=500){
-     const page=await request(api+'?select=process_id,revision,recorded_at,data&order=revision.asc,process_id.asc&limit=500&offset='+offset,{token});
-     rows.push(...page);
-     if(page.length<500)return rows;
-    }
-   })(),
-   manager?request('/rest/v1/process_publications?select=process_id,revision',{token}):[]
-  ]);
- }catch{el(root,'p','Süreçler yüklenemedi.');button(root,'Yenile',()=>openFlows(member,request,token,bridge));return}
- const goals=targets.map(t=>[t.code,t.code+' · '+t.title]);
- function tree(){
+ let targets=[],versions=[],releases=[],view='Hedef',goals=[],epoch=0,active=null;
+ const blank=()=>({process_id:crypto.randomUUID(),revision:0,data:{name:'',category:categories[0],targets:[],units:[],nodes:[],edges:[],metrics:[]}});
+ function goalLabels(){
+  const names=new Map((bridge.goals?.()||[]).map(t=>[t.code,t.title]));
+  return targets.map(t=>[t.code,t.code+' · '+(names.get(t.code)||t.title)]);
+ }
+ // Invalidate pending reads when the user starts editing or changes the active flow.
+ root.addEventListener('input',()=>{epoch++},true);
+ root.addEventListener('click',e=>{if(e.target.closest('button'))epoch++},true);
+ root.addEventListener('pointerdown',e=>{if(e.target.tagName==='CANVAS')epoch++},true);
+ async function pages(path,id){
+  const rows=[];
+  for(let offset=0;id===epoch&&root.isConnected;offset+=500){
+   const page=await request(path+'&limit=500&offset='+offset,{token});
+   rows.push(...page);
+   if(page.length<500)break;
+  }
+  return rows;
+ }
+ async function reload(){
+  if(!root.isConnected)return;
+  if(root.inert)throw Error('Süreç kaydı devam ediyor.');
+  const id=++epoch;
+  let nextTargets,nextVersions,nextReleases;
+  try{
+   [nextTargets,nextVersions,nextReleases]=await Promise.all([
+    request('/rest/v1/strategic_targets?select=code,title&order=code',{token}),
+    pages(api+'?select=process_id,revision,recorded_at,data&order=revision.asc,process_id.asc',id),
+    manager?pages('/rest/v1/process_publications?select=process_id,revision&order=revision.asc,process_id.asc',id):[]
+   ]);
+  }catch(error){
+   if(!root.isConnected||id!==epoch)return;
+   if(!bridge.show){
+    root.replaceChildren();el(root,'p','Süreçler yüklenemedi.');
+    button(root,'Yenile',initial);
+   }
+   throw error;
+  }
+  if(!root.isConnected||id!==epoch)return;
+  const all=latest(nextVersions);
+  let record;
+  if(active){
+   const {process_id,archive,revision,isNew}=active;
+   record=isNew?blank():archive?
+    (revision?nextVersions:latest([])).find(r=>r.process_id===process_id&&r.revision===revision):
+    all.find(r=>r.process_id===process_id);
+   if(!record)throw Error('Açık süreç sürümüne erişilemiyor.');
+  }
+  const opened=new Set([...root.querySelectorAll('details[open]')].map(d=>d.dataset.branch||d.querySelector('summary')?.textContent));
+  const search=root.querySelector('input[type=search]')?.value||'';
+  const {scrollTop,scrollLeft}=root.querySelector('.board')||{};
+  const step=root.querySelector('[aria-label="Adım seç"]')?.value;
+  targets=nextTargets;versions=nextVersions;releases=nextReleases;
+  if(record){
+   bridge.dirty=false;
+   edit(structuredClone(record),active.archive,false,{step});
+   const next=root.querySelector('.board');
+   if(next){next.scrollTop=scrollTop||0;next.scrollLeft=scrollLeft||0}
+   bridge.refresh?.(all);
+  }else tree(search,all);
+  if(record||opened.size||search)for(const d of root.querySelectorAll('details'))d.open=opened.has(d.dataset.branch||d.querySelector('summary')?.textContent);
+  return all;
+ }
+ bridge.reloadFlows=reload;
+ function tree(searchValue='',all=latest(versions)){
+  epoch++;active=null;goals=goalLabels();
   root.oninput=null;root.onkeydown=null;bridge.dirty=false;
   bridge.reset=tree;bridge.show=id=>{
    const record=latest(versions).find(r=>r.process_id===id);
    if(record)edit(structuredClone(record));
   };
   root.replaceChildren();el(root,'h2','Süreç haritası');
-  bridge.flow=null;const all=latest(versions);
+  bridge.flow=null;
   bridge.refresh?.(all);
   const search=el(root,'input');search.type='search';search.placeholder='Süreç adı veya referans numarası ara';search.setAttribute('aria-label','Süreç ara');
+  search.value=searchValue;
   el(root,'p',all.length+' süreç · '+targets.length+' hedef · '+units.length+' müdürlük');
   const bar=row(root);
   for(const v of ['Hedef','Kategori','Birim','Süreç'])button(bar,v,()=>{view=v;tree()}).className=v===view?'active':'';
-  if(manager)button(bar,'+ Yeni süreç',()=>edit({process_id:crypto.randomUUID(),revision:0,data:{name:'',category:categories[0],targets:[],units:[],nodes:[],edges:[],metrics:[]}}));
+  if(manager)button(bar,'+ Yeni süreç',()=>edit(blank()));
+  button(bar,'Süreç hiyerarşisi ve raporlama',()=>bridge.openHierarchy?.());
   assistant(root,{display,goals,request,token,apply:manager?data=>{
    bridge.dirty=true;edit({process_id:crypto.randomUUID(),revision:0,data},false,true);
   }:null});
@@ -94,13 +147,13 @@ export async function openFlows(member,request,token,bridge={}){
   status.textContent=(term?'Arama sonuçları':'Tüm süreçler')+' · '+view+' görünümündeki tüm dallar açık olarak indirilir.';
   for(const [key,title,rows] of grouped){
    if(term&&!rows.length)continue;
-   const group=branch(results,title+' ('+rows.length+')');
+   const group=branch(results,title+' ('+rows.length+')',[key]);
    if(term)group.parentElement.open=true;
    for(const r of rows){
-    const p=r.data,sub=view==='Süreç'?group:branch(group,p.ref+' · '+p.name);
+    const p=r.data,sub=view==='Süreç'?group:branch(group,p.ref+' · '+p.name,[key,r.process_id]);
     button(sub,'Akışı ve göstergeleri aç',()=>edit(structuredClone(r)));
     for(const u of p.units.filter(u=>view!=='Birim'||u===key)){
-     const list=branch(sub,display(u));
+     const list=branch(sub,display(u),[key,r.process_id,u]);
      for(const n of p.nodes.filter(n=>n.k===1&&n.unit===u))el(list,'p',n.label);
     }
    }
@@ -109,12 +162,14 @@ export async function openFlows(member,request,token,bridge={}){
   }
   search.oninput=list;list();
  }
- function edit(record,archive=false,draft=false){
+ function edit(record,archive=false,draft=false,restore=null){
+  epoch++;goals=goalLabels();
   bridge.flow=record.process_id;
   const {data:p,revision,process_id}=record,write=manager&&!archive;
+  active={process_id,revision,archive,isNew:!revision&&!p.ref};
   root.replaceChildren();
   root.oninput=e=>{if(write&&e.target.getAttribute('aria-label')!=='Adım seç')bridge.dirty=true};
-  root.scrollIntoView?.({block:'start'});
+  if(!restore)root.scrollIntoView?.({block:'start'});
   button(root,'← Süreç haritası',()=>{if(!bridge.dirty||confirm('Kaydedilmemiş değişiklikler kapanacak. Devam edilsin mi?'))tree()});
   el(root,'h3',(p.ref?p.ref+' · ':'')+(p.name||'Yeni süreç'));
   el(root,'small','Eğitim modeli · Çizim, sahada uygulanmış kontrol kanıtı sayılmaz.');
@@ -179,7 +234,7 @@ export async function openFlows(member,request,token,bridge={}){
    }
   }
   const ownerBox=el(root,'div'),summary=el(root,'p'),tools=row(root),board=el(root,'div','','board'),canvas=el(board,'canvas'),props=el(root,'div');
-  let selected=p.nodes[0],drag,link=null;
+  let selected=p.nodes.find(n=>String(n.id)===restore?.step)||p.nodes[0],drag,link=null;
   const connectors=el(root,'div','','connections');
   root.insertBefore(connectors,board);
   const hint=el(root,'div','','connectionHint');
@@ -346,5 +401,9 @@ export async function openFlows(member,request,token,bridge={}){
    });
   }
  }
- tree();
+ async function initial(){
+  root.textContent='Süreçler yükleniyor…';
+  try{await reload()}catch{/* The retry button remains available for the initial load. */}
+ }
+ await initial();
 }

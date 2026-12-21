@@ -170,3 +170,19 @@ dialog.sideView:has(.orgEditor)>.closePanel{margin-left:10px}
  .orgEditor .orgFooter{padding-block:5px;max-height:40dvh;overflow-y:auto}
  .orgEditor .orgButtons button{min-height:34px;padding:5px 8px}
 }
+
+/* Every public and staff page shares the same in-place refresh control. */
+.pageTools .pageRefresh{flex:none;display:inline-grid;place-items:center;min-height:36px;width:37px;padding:0;background:#fff;color:#554abe;border:1px solid #d6daf0;border-radius:9px;box-shadow:0 2px 4px #37438809}
+.pageTools .pageRefresh:hover{background:#ebeaff;border-color:#a099df}
+.pageRefresh svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pageTools .pageRefresh[aria-busy=true]{opacity:1;cursor:progress;background:#efefff}
+.pageTools .pageRefresh[aria-busy=true] svg{animation:pageSpin 1s linear infinite}
+@keyframes pageSpin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.pageTools .pageRefresh[aria-busy=true] svg{animation:none}}
+.pageTools .pageRefresh:has(+[hidden]){margin-right:auto}
+.pageFeedback{display:block;position:fixed;z-index:45;left:50%;transform:translateX(-50%);bottom:28px;max-width:min(88vw,480px);width:max-content;box-sizing:border-box;color:white;font-size:13px;line-height:1.5;background:#353264;border-radius:10px;padding:10px 17px;box-shadow:0 6px 24px #25205926;pointer-events:none}
+.pageFeedback:empty{display:none}
+.pageFeedback[data-error=true]{background:#933044}
+#navigation.groupMenu button[data-route=hierarchy]{white-space:normal;line-height:1.35;text-align:left;min-height:40px}
+@media(max-width:760px){.pageTools .pageRefresh{min-height:40px;width:40px}.pageTools .pageBack{padding-inline:10px}}
+@media print{.pageFeedback{display:none}}

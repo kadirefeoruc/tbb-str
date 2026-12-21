@@ -1,10 +1,10 @@
-import {pageInfo} from './page-info.js?v=org39';
+import {pageInfo} from './page-info.js?v=rap40';
 export const workspaceViews=['tasks','controlEntry','controlReview','controlResults','controlPlan','riskEntry','riskReview','riskMatrix','riskPlan','riskReport','riskStrategy','workSettings'];
 const groups=[
  ['home','Yönetim paneli',[['home','Genel bakış'],['tasks','Görevlerim']]],
  ['org','Kurumsal yapı',[['org','Organizasyon'],['units','Müdürlükler']]],
  ['goals','Stratejik yönetim',[['goals','Stratejik plan'],['performance','Performans programı'],['program','Performans ve bütçe'],['strategic-plan','Çeyreklik performans girişi']]],
- ['catalog','Süreç yönetimi',[['catalog','Süreçler'],['flows','Akış panosu']]],
+ ['catalog','Süreç yönetimi',[['catalog','Süreçler'],['hierarchy','Süreç hiyerarşisi ve raporlama'],['flows','Akış panosu']]],
  ['control','İç kontrol',[['controlEntry','Mevcut durum analizi'],['control','Şart kataloğu'],['controlReview','Grup değerlendirmesi'],['controlResults','Değerlendirme sonuçları'],['controlPlan','Uyum eylem planı']]],
  ['risk','Risk yönetimi',[['riskEntry','Risk tespiti'],['riskReview','Grup değerlendirmesi'],['riskMatrix','Risk matrisi'],['riskPlan','Risk kontrol eylem planı'],['riskStrategy','Risk strateji belgesi'],['riskReport','Risk raporu'],['risk','Örnek risk analizi']]],
  ['report','İzleme ve raporlama',[['monthly','Aylık izleme'],['queue','Onay kutusu'],['publicActions','Yayımlanan eylem planları'],['report','Yönetim raporları']]],

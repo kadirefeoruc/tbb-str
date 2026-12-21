@@ -1,5 +1,5 @@
-import { performanceReview } from "./performance-review.js";
-import { performanceEntry } from "./performance.js";
+import { performanceReview } from "./performance-review.js?v=rap40";
+import { performanceEntry } from "./performance.js?v=rap40";
 
 const panel = document.querySelector("#strategic-plan");
 const status = document.querySelector("#plan-status");
@@ -30,6 +30,7 @@ function planCard(plan) {
 
   for (const objective of objectives) {
     const section = document.createElement("details");
+    section.dataset.section = plan.start_year + "-" + objective.code;
     section.open = true;
     section.append(element("summary", objective.code + " · " + objective.title));
     section.append(element("p", "Sorumlu müdürlükler · " + objective.responsible_units.join(", ")));
@@ -66,10 +67,11 @@ function planCard(plan) {
 export function closeStrategicPlan() {
   revision++;
   panel.hidden = true;
+  results.inert = false;
   results.replaceChildren();
 }
 
-export async function openStrategicPlan(membership, request, session) {
+export async function openStrategicPlan(membership, request, session, bridge = {}) {
   closeStrategicPlan();
   const current = revision;
   const token = session.access_token;
@@ -80,20 +82,48 @@ export async function openStrategicPlan(membership, request, session) {
     organization_id: "eq." + membership.organization_id,
     order: "start_year.desc"
   });
-  try {
-    const plans = await request("/rest/v1/strategic_plans?" + filter, { token });
-    if (current !== revision) return;
-    status.textContent = plans.length ? "" : "TBB STR Belediyesi için stratejik plan kaydı bulunmuyor.";
-    const cards = plans.map(planCard);
-    const indicators = plans.flatMap(plan => plan.strategic_objectives.flatMap(
-      objective => objective.strategic_targets.flatMap(target => target.performance_indicators)
-    ));
-    if (indicators.length) {
-      cards.unshift(performanceEntry(indicators, request, token, session.user.id));
-      cards.push(performanceReview(indicators, request, token, membership.role));
+  let entry, loading = false;
+  bridge.planDirty = () => current === revision && !!entry?.hasChanges();
+  bridge.reloadPlan = () => load(true);
+  async function load(refresh) {
+    if (current !== revision || loading || results.querySelector("[name=indicator]:disabled, button:disabled:not([type=submit])")) return false;
+    loading = true;
+    results.inert = refresh;
+    const value = selector => results.querySelector(selector)?.value;
+    const open = new Map(Array.from(results.querySelectorAll("details"), d => [d.dataset.section, d.open]));
+    try {
+      const plans = await request("/rest/v1/strategic_plans?" + filter, { token });
+      if (current !== revision) return false;
+      const cards = plans.map(planCard);
+      const indicators = plans.flatMap(plan => plan.strategic_objectives.flatMap(
+        objective => objective.strategic_targets.flatMap(target => target.performance_indicators)
+      ));
+      let nextEntry;
+      if (indicators.length) {
+        nextEntry = performanceEntry(indicators, request, token, session.user.id, {
+          indicator: value("[name=indicator]"), year: value("[name=year]"), quarter: value("[name=quarter]")
+        });
+        const review = performanceReview(indicators, request, token, membership.role, {
+          indicator: value("[data-review] select"), year: value("[data-year]"), quarter: value("[data-quarter]")
+        });
+        cards.unshift(nextEntry);
+        cards.push(review);
+        // Keep the old form intact until the newly selected period and review data are ready.
+        if (refresh && !(await Promise.all([nextEntry.ready, review.ready])).every(Boolean)) throw Error();
+      }
+      if (current !== revision) return false;
+      entry = nextEntry;
+      results.replaceChildren(...cards);
+      for (const d of results.querySelectorAll("details")) if (open.has(d.dataset.section)) d.open = open.get(d.dataset.section);
+      status.textContent = plans.length ? "" : "TBB STR Belediyesi için stratejik plan kaydı bulunmuyor.";
+      return true;
+    } catch {
+      if (current === revision) status.textContent = "Stratejik plan yüklenemedi.";
+      return false;
+    } finally {
+      loading = false;
+      if (current === revision) results.inert = false;
     }
-    results.replaceChildren(...cards);
-  } catch {
-    if (current === revision) status.textContent = "Stratejik plan yüklenemedi.";
   }
+  return load(false);
 }

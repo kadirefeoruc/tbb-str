@@ -1,6 +1,6 @@
 import {sequence} from './fen.js?v=role30';
 import {kinds} from './flow-model.js?v=olcu33';
-import {workbook} from './monthly-export.js?v=export35';
+import {workbook} from './monthly-export.js?v=rap40';
 
 export function sections(groups,view,goals,display){
  const names=new Map(goals);
@@ -48,7 +48,7 @@ function encode(s){
  }).join('');
 }
 const stream=s=>'<< /Length '+s.length+' >>\nstream\n'+s+'\nendstream';
-function wrap(text,width,size){
+export function wrap(text,width,size){
  const lines=[];let line='',used=0;
  for(const word of String(text).trim().split(/\s+/)){
   const weight=c=>size*('ilıİjt.,:;! '.includes(c)?.34:'MWmw%@'.includes(c)?.99:/[A-ZÜĞŞÖÇ]/.test(c)?.8:.61);
@@ -60,20 +60,41 @@ function wrap(text,width,size){
  }
  return [...lines,line];
 }
-export function pdf(parts){
+// Shared PDF primitives. Coordinates are points from the top left of A4.
+export function pdfDocument(draw){
  const map=Array.from(extra,(c,i)=>'<'+hex(128+i)+'> <'+hex(c.charCodeAt(0)).padStart(4,'0')+'>').join('\n');
  const font=name=>'<< /Type /Font /Subtype /Type1 /BaseFont /'+name+' /Encoding << /Type /Encoding /BaseEncoding /WinAnsiEncoding /Differences [128 /'+glyphs.replaceAll(' ',' /')+'] >> /ToUnicode 5 0 R >>';
  const objects=['','<< /Type /Catalog /Pages 2 0 R >>','',font('Helvetica'),font('Helvetica-Bold'),
   stream('/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def /CMapName /STR def /CMapType 2 def 1 begincodespacerange <00> <FF> endcodespacerange 2 beginbfrange <20> <7E> <0020> <A0> <FF> <00A0> endbfrange 14 beginbfchar\n'+map+'\nendbfchar endcmap CMapName currentdict /CMap defineresource pop end end')];
- const pages=[],ink='.13 .18 .27',violet='.32 .27 .65',white='1 1 1';
- let y,ops;
- function rect(top,h,color){ops+=color+' rg 32 '+(842-top-h)+' 531 '+h+' re f\n'}
- function print(s,x,top,size,bold=false,color=ink){
+ const pages=[];
+ let ops='';
+ function rectAt(x,top,w,h,color){ops+=color+' rg '+x+' '+(842-top-h)+' '+w+' '+h+' re f\n'}
+ function print(s,x,top,size,bold=false,color='.13 .18 .27'){
   ops+='BT '+color+' rg /F'+(bold?2:1)+' '+size+' Tf '+x+' '+(842-top)+' Td <'+encode(s)+'> Tj ET\n';
  }
+ function page(){
+  const id=objects.length;pages.push(id+' 0 R');
+  objects.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents '+(id+1)+' 0 R >>',stream(ops));
+  ops='';
+ }
+ draw({print,rectAt,page,pages});
+ objects[2]='<< /Type /Pages /Count '+pages.length+' /Kids ['+pages.join(' ')+'] >>';
+ let file='%PDF-1.4\n',xref='xref\n0 '+objects.length+'\n0000000000 65535 f \n';
+ for(let i=1;i<objects.length;i++){
+  xref+=String(file.length).padStart(10,'0')+' 00000 n \n';
+  file+=i+' 0 obj\n'+objects[i]+'\nendobj\n';
+ }
+ return new Blob([file,xref,'trailer\n<< /Size '+objects.length+' /Root 1 0 R >>\nstartxref\n'+file.length+'\n%%EOF'],{type:'application/pdf'});
+}
+
+export function pdf(parts){
+ return pdfDocument(({print,rectAt,page,pages})=>{
+ const violet='.32 .27 .65',white='1 1 1';
+ let y;
+ function rect(top,h,color){rectAt(32,top,531,h,color)}
  for(const p of parts){
   function start(cont=false){
-   ops='';y=30;
+   y=30;
    const lines=wrap(p.group,500,10);
    rect(y,lines.length*14+16,violet);y+=18;
    for(const l of lines){print(l,43,y,10,true,white);y+=14}
@@ -83,8 +104,7 @@ export function pdf(parts){
   }
   function finish(){
    rect(775,32,violet);print(p.footer,44,795,10,true,white);print('Sayfa '+(pages.length+1),492,795,10,false,white);
-   const id=objects.length;pages.push(id+' 0 R');
-   objects.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents '+(id+1)+' 0 R >>',stream(ops));
+   page();
   }
   function row(label,body,shade){
    const left=wrap(label,134,10),right=wrap(body,356,10);
@@ -108,11 +128,5 @@ export function pdf(parts){
   p.steps.forEach(([a,b,u,pos,record,next],i)=>row(a,[b,u,pos,record&&'Kayıt: '+record,next&&'Sonraki adım: '+next].filter(Boolean).join('  ·  '),i%2===0));
   finish();
  }
- objects[2]='<< /Type /Pages /Count '+pages.length+' /Kids ['+pages.join(' ')+'] >>';
- let file='%PDF-1.4\n',xref='xref\n0 '+objects.length+'\n0000000000 65535 f \n';
- for(let i=1;i<objects.length;i++){
-  xref+=String(file.length).padStart(10,'0')+' 00000 n \n';
-  file+=i+' 0 obj\n'+objects[i]+'\nendobj\n';
- }
- return new Blob([file,xref,'trailer\n<< /Size '+objects.length+' /Root 1 0 R >>\nstartxref\n'+file.length+'\n%%EOF'],{type:'application/pdf'});
+ });
 }
