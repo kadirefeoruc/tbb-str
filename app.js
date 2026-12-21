@@ -1,5 +1,5 @@
 import {assistantWindow} from './assistant-window.js?v=robot45';
-import { createPortal } from "./portal.js?v=proof47";
+import { createPortal } from "./portal.js?v=evidence48";
 import { openFlows } from "./flows.js?v=har44";
 import { mountUserAdmin, unmountUserAdmin } from "./user-admin.js?v=team43";
 
@@ -26,22 +26,28 @@ const roleNames = {
 let configuration;
 let session;
 
-async function request(path, { method = "GET", body, token, prefer } = {}) {
+async function request(path, { method = "GET", body, token, prefer, uploadType, blob = false } = {}) {
   const headers = { apikey: configuration.publishableKey };
   if (prefer) headers.Prefer = prefer;
   if (token) headers.Authorization = "Bearer " + token;
-  if (body) headers["Content-Type"] = "application/json";
+  if (body) headers["Content-Type"] = uploadType || "application/json";
+  if (uploadType && !(body instanceof Blob)) throw new Error("Dosya okunamadı.");
 
   const response = await fetch(configuration.url + path, {
     method,
     headers,
-    body: body ? JSON.stringify(body) : undefined,
+    body: uploadType ? body : body ? JSON.stringify(body) : undefined,
     credentials: "omit",
     cache: "no-store",
     redirect: "error"
   });
 
-  if (!response.ok) throw new Error("Request failed");
+  if (!response.ok) {
+    const error = new Error("Request failed");
+    error.status = response.status;
+    throw error;
+  }
+  if (blob) return response.blob();
   const text=await response.text();
   return text ? JSON.parse(text) : null;
 }

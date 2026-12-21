@@ -1,8 +1,9 @@
+import {evidenceArchive,evidenceList} from './evidence.js?v=evidence48';
 import {conditions} from './conditions.js';
 import {components} from './workshop.js?v=team43';
 import {exportTables} from './monthly-export.js?v=rap40';
-import {renderActions,controlCheck,actionCheck} from './control-entry.js?v=proof47';
-import {riskError,responses} from './risk-entry.js?v=proof47';
+import {renderActions,controlCheck,actionCheck} from './control-entry.js?v=evidence48';
+import {riskError,responses} from './risk-entry.js?v=evidence48';
 
 const normal=s=>String(s??'').trim().replace(/\s+/g,' ').toLocaleLowerCase('tr');
 const date=s=>s?new Date(s).toLocaleDateString('tr-TR',{timeZone:'Europe/Istanbul'}):'—';
@@ -163,6 +164,7 @@ export function workReview(host,ctx){
  function record(parent,r){
   const card=block(parent);el(card,'h3',[r.code,r.username,date(r.updated),'Rev. '+r.rev].join(' · '));
   describe(card,r);
+  if(control&&canReview(r))evidenceList(card,ctx,r);
   for(const [i,a] of (r.data.actions||[]).entries())el(card,'p',(i+1)+'. '+actionText(a));
   history(card,r);return card;
  }
@@ -210,6 +212,7 @@ export function workReview(host,ctx){
    selected.push({r,on,isOld});
    if(r.note)el(card,'p','İade gerekçesi · '+r.note);
    describe(card,r);
+   if(control)evidenceList(card,ctx,r);
    if(!staged)for(const a of d.actions||[]){
     const box=check(card,actionText(a),on.checked);box.disabled=!on.checked;picked.push({r,box,a});
    }
@@ -227,6 +230,10 @@ export function workReview(host,ctx){
    }
    data.actions=combineActions(picked.filter(x=>!x.box.disabled&&x.box.checked).map(x=>x.a));
    if(staged){data.reason='';delete data.planProposal}
+   if(control){
+    delete data.evidencePrior;
+    if(old&&active.some(x=>x.isOld))data.evidencePrior=old.id;
+   }
    edit(rows,data);
   });
  }
@@ -244,7 +251,9 @@ export function workReview(host,ctx){
   if(control){
    field(tools,'Ölçüt puanı',data.score,scores,v=>data.score=Number(v));
    field(tools,'Kanıt düzeyi',data.proof,proofs,v=>data.proof=v);
-   field(card,'Dayanak belge ve diğer bilgiler',data.evidence,null,v=>data.evidence=v).placeholder='Belge adı, ilgili birim, tarih, sayı veya referans ve kanıt düzeyini destekleyen diğer bilgiler';
+   field(card,'Dayanak belge ve diğer bilgiler',data.evidence,null,v=>data.evidence=v).placeholder='İlgili birim, tarih, referans numarası veya ek açıklama';
+   const previous=decision?null:approved.find(r=>r.id===data.evidencePrior);
+   for(const r of previous?[...rows,previous]:rows)evidenceList(card,ctx,r);
   }else{
    for(const [key,name] of [['prob','Olasılık'],['severity','Etki'],['residualProb','Kalıntı olasılık'],['residualSeverity','Kalıntı etki']]){
     field(tools,name,data[key],[1,2,3,4,5],v=>data[key]=Number(v));
@@ -357,6 +366,7 @@ export function workReview(host,ctx){
   el(card,'p','Bir bileşenin puanı tüm şartları onaylandığında, idare puanı 79 şart tamamlandığında hesaplanır. A–D sütunları kanıt derecelerinin dağılımını gösterir.');
   const rule='Her şartın ölçüt puanı kanıt katsayısıyla çarpılır (A = 1, B = 0,75, C = 0,50, D = 0). Bu puanların ortalaması 25 ile çarpılarak 100 üzerinden gösterilir.';
   el(card,'small',rule);
+  evidenceArchive(card,ctx);
   const details=block(area),cols=['Genel şart','Mevcut durum','Eksiklik','Kanıt','Ölçüt','Derece','Puan / 4','Gerekçe','Güncelleme'];
   const items=approved.map(r=>[r.code+' · '+conditions[r.code],r.data.text,r.data.gap,r.data.evidence,r.data.score,r.data.proof,weighted(r.data),r.data.reason,date(r.updated)]);
   el(details,'h3','Onaylı değerlendirmeler');

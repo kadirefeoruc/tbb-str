@@ -1,3 +1,4 @@
+import {evidenceEditor,evidenceList} from './evidence.js?v=evidence48';
 import {conditions} from './conditions.js';
 import {exportTables} from './monthly-export.js?v=rap40';
 const names={KOS:'Kontrol ortamı',RDS:'Risk değerlendirme',KFS:'Kontrol faaliyetleri',BİS:'Bilgi ve iletişim',İS:'İzleme'};
@@ -97,6 +98,13 @@ export function controlEntry(host,ctx){
  const form=el(box,'div','','ctlForm');
  const status=el(box,'div','','ctlStatus');status.setAttribute('role','status');
  let row,data,locked,timer,dirty=false,seq=0,writing=null,importing=false;
+ let documentDirty=false,documentBusy=false;
+ const markChanges=()=>mark(dirty||documentDirty||documentBusy);
+ function finishDocumentFirst(){
+  if(!documentDirty&&!documentBusy)return false;
+  status.textContent=documentBusy?'Belge işleminin tamamlanmasını bekleyin.':'Önce belgeyi kaydedin veya belge eklemekten vazgeçin.';
+  return true;
+ }
  function load(){
   row=find(code);
   data=row?{...blank(),...structuredClone(row.data)}:oldDraft(ctx.mode==='training'?ctx.draft?.[code]:null);
@@ -107,7 +115,7 @@ export function controlEntry(host,ctx){
  }
  function change(){
   if(locked)return;
-  seq++;dirty=true;mark(true);clearTimeout(timer);
+  seq++;dirty=true;markChanges();clearTimeout(timer);
   status.textContent='Kaydedilmemiş değişiklikler';
   timer=setTimeout(autoSave,1200);
  }
@@ -124,7 +132,7 @@ export function controlEntry(host,ctx){
   return original||saved;
  }
  async function save(op){
-  if(locked||importing)return false;
+  if(locked||importing||op==='submit'&&finishDocumentFirst())return false;
   while(writing){
    const saved=await writing;
    if(!saved||locked||!host.isConnected)return false;
@@ -143,7 +151,7 @@ export function controlEntry(host,ctx){
    // This revision exists on the server. A queued submit must now use its ID
    // and revision, even if the contributor typed more while waiting.
    if(seq!==version){clearTimeout(timer);timer=setTimeout(autoSave,500);return true}
-   dirty=false;mark(false);
+   dirty=false;markChanges();
    if(op==='submit')load();
    else{
     status.textContent='Taslak kaydedildi · Revizyon '+row.rev;
@@ -177,7 +185,7 @@ export function controlEntry(host,ctx){
   select.value=code;
   select.onchange=async()=>{
    const next=select.value;
-   select.value=code;select.disabled=true;
+   select.value=code;if(finishDocumentFirst())return;select.disabled=true;
    if((dirty||writing)&&!await save('save')){select.disabled=false;return}
    if(host.isConnected&&allowed.includes(next)){code=next;load()}
   };
@@ -191,6 +199,8 @@ export function controlEntry(host,ctx){
   if(d.gap)el(card,'p','Eksiklik · '+d.gap);
   el(card,'b','Ölçüt puanı '+d.score+' / 4 · Kanıt düzeyi '+d.proof);
   if(d.evidence)el(card,'p','Dayanak belge ve diğer bilgiler · '+d.evidence);
+  const part=record.code.split(' ')[0];
+  if(manager||state.leaders?.[part]===state.me||state.deputies?.[part]===state.me)evidenceList(card,ctx,record);
  }
  function draw(){
   position.code=code;
@@ -230,7 +240,28 @@ export function controlEntry(host,ctx){
   const evidence=field(panel,'Dayanak belge ve diğer bilgiler',data,'evidence',change);
   evidence.parentElement.classList.add('ctlEvidence');
   evidence.rows=2;
-  evidence.placeholder='Belge adı, ilgili birim, tarih, sayı veya referans ve kanıt düzeyini destekleyen diğer bilgiler';
+  evidence.placeholder='İlgili birim, tarih, referans numarası veya ek açıklama (isteğe bağlı)';
+  const docs=el(form,'div','','ctlDocuments');
+  evidenceEditor(docs,ctx,{
+   getRow:()=>row,locked,
+   async ensureRow(){
+    if(!docs.isConnected||locked||importing)throw Error('Kayıt kapalı.');
+    if((!row||dirty||writing)&&!await save('save'))throw Error('Taslak kaydedilemedi.');
+    if(!docs.isConnected||!row||row.code!==code)throw Error('Şart değişti.');
+    return row;
+   },
+   mark(value){
+    if(!docs.isConnected)return;
+    documentDirty=value;markChanges();
+    if(!value&&status.textContent.startsWith('Önce belgeyi'))status.textContent='';
+   },
+   busy(value){
+    if(!docs.isConnected)return;
+    documentBusy=value;markChanges();
+    form.toggleAttribute('data-evidence-busy',value);
+    for(const node of form.querySelectorAll('.ctlTop,.ctlFields,.ctlActions,.ctlTools'))node.inert=value;
+   }
+  });
   form.append(status);
   if(locked){
    panel.querySelectorAll('textarea,input,select').forEach(n=>n.disabled=true);
@@ -253,6 +284,7 @@ export function controlEntry(host,ctx){
   const file=el(details,'input');file.type='file';file.accept='.xlsx';file.setAttribute('aria-label','Doldurulmuş Excel şablonu');
   file.onchange=async()=>{
    if(!file.files[0]||writing||importing||closed)return;
+   if(finishDocumentFirst()){file.value='';return}
    if(dirty&&!await save('save'))return;
    importing=true;form.inert=true;let count=0;
    try{

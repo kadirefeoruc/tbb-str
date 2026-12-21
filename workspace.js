@@ -1,6 +1,7 @@
+import {evidenceArchive} from './evidence.js?v=evidence48';
 import {conditions} from './conditions.js';
 import {components,assignmentText} from './workshop.js?v=team43';
-import {menuGroups} from './navigation.js?v=proof47';
+import {menuGroups} from './navigation.js?v=evidence48';
 import {baseItems,available,stateAt,canonicalCode,dueMonth} from './monthly-model.js?v=str41';
 
 function el(parent,tag,text='',cls=''){
@@ -191,6 +192,7 @@ function settings(host,ctx){
    const v=archive.value;
    try{
     const past=await rpc('list',{session:+v});if(v!==archive.value)return;
+    evidenceArchive(results,ctx,+v);
     for(const r of past.rows){
      const d=el(results,'details');el(d,'summary',r.code+' · '+r.username+' · '+status[r.status]);el(d,'p',r.data.text||r.data.risk);
      for(const a of r.data.actions||[])el(d,'p',a.text+' · '+a.due);
@@ -254,13 +256,13 @@ export async function workspace(host,ctx,brief=false){
   if(view==='workSettings'&&manager){settings(panel,ctx);return}
   const content=box(panel,'workForm');
   if(view==='controlEntry'){
-   const {controlEntry}=await import('./control-entry.js?v=proof47');
+   const {controlEntry}=await import('./control-entry.js?v=evidence48');
    if(host.isConnected)controlEntry(content,{...ctx,mode:space});
   }else if(['riskEntry','riskMatrix','riskStrategy','riskReport'].includes(view)){
-   const {renderRisk}=await import('./risk-entry.js?v=proof47');
+   const {renderRisk}=await import('./risk-entry.js?v=evidence48');
    if(host.isConnected)renderRisk(content,{...ctx,mode:view.slice(4).toLowerCase()});
   }else{
-   const {workReview}=await import('./work-review.js?v=proof47');
+   const {workReview}=await import('./work-review.js?v=evidence48');
    const kind=view.startsWith('control')?'control':'risk';
    if(host.isConnected)workReview(content,{...ctx,kind,mode:view.slice(kind.length).toLowerCase()});
   }

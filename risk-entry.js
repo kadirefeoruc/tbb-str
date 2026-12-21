@@ -1,4 +1,4 @@
-import {renderActions,actionCheck} from './control-entry.js?v=proof47';
+import {renderActions,actionCheck} from './control-entry.js?v=evidence48';
 import {exportTables} from './monthly-export.js?v=rap40';
 export const responses=['Kontrol etmek','Kabul etmek','Devretmek','Kaçınmak'];
 const levels=['A · Çok yüksek','B · Yüksek','C · Orta','D · Düşük','E · Çok düşük'];
