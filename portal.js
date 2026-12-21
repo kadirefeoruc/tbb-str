@@ -13,8 +13,8 @@ import {editTree,previewTree,validateChart} from './org-tree.js?v=org42';
 import {previewDoc,editDoc} from './unit-docs.js?v=org42';
 import {buildInstitution,reference,types,firstDay,checkDocument,restoredTree} from './institution.js?v=org42';
 import {revisionPanel} from './revision-panel.js?v=org42';
-import {workspaceViews,menuGroups,navigation,helpBar} from './navigation.js?v=har44';
-import {workspace} from './workspace.js?v=team43';
+import {workspaceViews,menuGroups,reviewAccess,navigation,helpBar} from './navigation.js?v=group46';
+import {workspace} from './workspace.js?v=group46';
 import {pageModel,identity,editCopy,isPageText} from './page-copy.js?v=str41';
 import {attainment,unitAttainment,unitMeasures,summarize,strategicMeasure,overview} from './budget-progress.js?v=denk31';
 import {publicGuide} from './public-guide.js?v=robot45';
@@ -173,7 +173,7 @@ export function createPortal(request){
  window.addEventListener('pagehide',()=>leaveRoute({panel:!!session,view,unitId,tab,year,space}));
  function resume(){
   if(!pending||pending.panel!==!!session)return;
-  const allowed=session?menuGroups(manager,enabled).flatMap(g=>g[2].map(([k])=>k)).concat('annual','guide',...(manager?['planning']:[])):['about','monitor','org','directory','catalog','performance','control','program','goals','risk','publicActions','bulletins','annual'];
+  const allowed=session?menuGroups(manager,enabled,workAccess).flatMap(g=>g[2].map(([k])=>k)).concat('annual','guide',...(manager?['planning']:[])):['about','monitor','org','directory','catalog','performance','control','program','goals','risk','publicActions','bulletins','annual'];
   const dest=restoreRoute(pending,allowed,manager,institution.active);
   pending=null;
   if(!dest)return;
@@ -199,7 +199,7 @@ export function createPortal(request){
   window.scrollTo(0,prev.y);
  },'plain pageBack');
  root.before(back);back.hidden=true;
- let space='training',transfer,role,enabled=false,initialState=null;
+ let space='training',transfer,role,enabled=false,initialState=null,workAccess=reviewAccess();
  const help=helpBar(root,()=>({session,manager,view,unitId,tab,track,bridge,enabled,role}),()=>go('guide'));
  help.line.prepend(back,stamp);
  notice.before(help.line);
@@ -221,6 +221,13 @@ export function createPortal(request){
   return workspace(host,{
    view,go,manager,role,people,allUnits:institution.units,goals,records,token:session,request,assignment,space,refreshState,
    code:track,id:filter,draft,enabled,initial,clearDraft:()=>{draft={}},
+   onState:state=>{
+    const access=reviewAccess(state);
+    if(manager||Object.keys(access).every(k=>access[k]===workAccess[k]))return;
+    workAccess=access;
+    pages=[...menuGroups(manager,enabled,workAccess).flatMap(group=>group[2]),['guide','Kullanım kılavuzu']];
+    nav.replaceChildren();navigation(nav,manager,view,visit,icon,enabled,workAccess);
+   },
    retry:()=>{if(canLeave())load(bridge)},
    mark:value=>{if(host.isConnected)dirty=value},
    monthly:(row,action,index)=>go('monthly',action.unit,row.kind,{transfer:{row,action,index}}),
@@ -255,13 +262,13 @@ export function createPortal(request){
   localBack=null;back.hidden=!trail.length&&!editing;
   pages=[['home','Genel bakış'],['org','Organizasyon'],['goals','Stratejik plan'],['performance','Performans programı'],['program','Program bütçe'],['catalog','Süreçler'],['control','İç kontrol'],['risk','Risk yönetimi'],['publicActions','Eylem planları']];
   pages.push(['guide','Kullanım kılavuzu']);
-  if(session)pages=[...menuGroups(manager,enabled).flatMap(group=>group[2]),['guide','Kullanım kılavuzu']];
+  if(session)pages=[...menuGroups(manager,enabled,workAccess).flatMap(group=>group[2]),['guide','Kullanım kılavuzu']];
   pick.value=space;
   pick.parentNode.hidden=!session||!enabled||!(workspaceViews.includes(view)||['home','control','risk'].includes(view));
   nav.classList.toggle('groupMenu',!!session);
   const route=view==='planning'?(tab==='budget'?'program':'performance'):view;
   nav.replaceChildren();setup();crumb.textContent=pages.find(([k])=>k===route)?.[1]||'Yıllık hedefler';
-  if(session)navigation(nav,manager,route,visit,icon,enabled);else for(const [key,title] of pages){
+  if(session)navigation(nav,manager,route,visit,icon,enabled,workAccess);else for(const [key,title] of pages){
    const b=button(nav,'',()=>{hide();go(key)});icon(b,key);el(b,'span',title);b.title=title;b.setAttribute('aria-label',title);
    if(key===view)b.setAttribute('aria-current','page');
   }
@@ -273,7 +280,7 @@ export function createPortal(request){
   const dates=relevant.map(r=>r.recorded_at||r.issued).filter(Boolean).map(v=>Date.parse(v)).filter(Number.isFinite);
   const orgDate=Date.parse(institution.chartVersion.recorded_at);
   if(view==='org'&&Number.isFinite(orgDate))dates.push(orgDate);
-  stamp.textContent='Sayfa güncelleme tarihi · '+date(new Date(Math.max(Date.parse(workspaceViews.includes(view)||['home','monitor','performance','goals','program','org','publicActions','hierarchy'].includes(view)||model.groups.some(g=>g.pages.includes(view))?'2026-12-21':'2026-12-20'),...dates,...model.dates(view).map(v=>Date.parse(v)).filter(Number.isFinite))));
+  stamp.textContent='Sayfa güncelleme tarihi · '+date(new Date(Math.max(Date.parse(workspaceViews.includes(view)||session&&view==='control'?'2026-12-22':['home','monitor','performance','goals','program','org','publicActions','hierarchy'].includes(view)||model.groups.some(g=>g.pages.includes(view))?'2026-12-21':'2026-12-20'),...dates,...model.dates(view).map(v=>Date.parse(v)).filter(Number.isFinite))));
 
   if(session&&['control','org','risk'].includes(view)){
    if(assignment){
@@ -307,7 +314,7 @@ export function createPortal(request){
   }
   if(view==='guide'){
    heading('TBB STR · ATÖLYE','Kullanım kılavuzu','Adımları ayrı sekmede açarak uygulama ile yan yana takip edebilirsiniz.');
-   const link=el(root,'a','Kılavuzu ayrı sekmede aç ↗');link.href='./kilavuz.html?v=robot45';link.target='_blank';link.rel='noopener';
+   const link=el(root,'a','Kılavuzu ayrı sekmede aç ↗');link.href='./kilavuz.html?v=group46';link.target='_blank';link.rel='noopener';
    const frame=el(root,'iframe');frame.src=link.href;frame.title='TBB STR kullanım kılavuzu';frame.style.cssText='display:block;width:100%;height:72vh;margin-top:14px;border:none;border-radius:16px;background:white';
    return;
   }
@@ -620,12 +627,12 @@ export function createPortal(request){
    if(published.length)el(boxTop,'small','Son yayımlanan dönem · '+published.map(r=>r.period).sort().at(-1));
   }
   if(view==='control'){
-   heading('KAMU İÇ KONTROL STANDARTLARI','İç kontrol','5 bileşen · 18 standart · 79 genel şart');
+   heading('KAMU İÇ KONTROL STANDARTLARI',session?'Şart kataloğu':'İç kontrol','5 bileşen · 18 standart · 79 genel şart');
    const cards=box(root,'gauges'),card=box(root),controls=box(card,'tabs'),rows=Object.entries(rules),names={KOS:'Kontrol ortamı',RDS:'Risk değerlendirme',KFS:'Kontrol faaliyetleri','BİS':'Bilgi ve iletişim','İS':'İzleme'};
    const group=picker(controls,'Bileşen',[['','Tümü'],...Object.entries(names)],assignment?.part||'',()=>paint());
    const search=el(controls,'input');search.type='search';search.placeholder='Şart kodu veya metni';search.oninput=()=>paint();
-   if(session){
-    if(enabled)button(controls,'Mevcut durum analizine geç →',()=>go('controlEntry'),'primary');
+   const localNotes=session&&!enabled;
+   if(localNotes){
      el(card,'small','Kişisel çalışma taslağı · 0–4 ölçüt ve A–D kanıt puanı. Sol üstteki yenileme simgesi notları korur. Oturumu kapatmak veya tarayıcıyı tamamen yenilemek notları siler. Önce taslağınızı indirin.');
     button(controls,'Taslağı indir',()=>{
      const a=el(card,'a');a.download='ic-kontrol-taslagi.json';a.href=URL.createObjectURL(new Blob([JSON.stringify(draft,null,2)],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);a.remove()
@@ -637,20 +644,22 @@ export function createPortal(request){
     cards.replaceChildren();
     Object.entries(names).forEach(([key,name],i)=>{
      const all=rows.filter(([k])=>k.startsWith(key+' ')),n=all.filter(([k])=>draft[k]?.score&&draft[k]?.proof&&draft[k]?.text?.trim()).length;
-     ringCard(cards,name,session?100*n/all.length:100*all.length/rows.length,session?n+' / '+all.length+' tamamlandı':all.length+' şart · pay',i,()=>{group.value=key;search.value='';paint()});
+     ringCard(cards,name,localNotes?100*n/all.length:100*all.length/rows.length,localNotes?n+' / '+all.length+' tamamlandı':all.length+' şart · pay',i,()=>{group.value=key;search.value='';paint()});
     });
    }
    function paint(){
     list.replaceChildren();const selected=rows.filter(([k,t])=>k.startsWith(group.value)&&(k+' '+t).toLocaleLowerCase('tr').includes(search.value.toLocaleLowerCase('tr')));
     if(!selected.length)el(list,'p','Eşleşen şart yok.');
-    else table(list,['Kod','Genel şart',...(session?['Mevcut durum','Ölçüt','Kanıt']:[])],selected.map(([k,t])=>{
+    else table(list,['Kod','Genel şart',...(localNotes?['Mevcut durum','Ölçüt','Kanıt']:[])],selected.map(([k,t])=>{
      if(!session)return [k,t];
+     if(enabled)return [k,c=>{c.append(t);if(manager||k.startsWith(assignment?.part+' '))button(c,'Değerlendir →',()=>go('controlEntry',null,undefined,{track:k}),'plain')}];
      const data=draft[k]??={};
-     return [k,c=>{c.append(t);if(enabled&&(manager||k.startsWith(assignment?.part+' ')))button(c,'Değerlendir →',()=>go('controlEntry',null,undefined,{track:k}),'plain')},c=>{const f=el(c,'textarea');f.setAttribute('aria-label',k+' mevcut durum');f.value=data.text||'';f.oninput=()=>{data.text=f.value;gauges()}},
+     return [k,t,c=>{const f=el(c,'textarea');f.setAttribute('aria-label',k+' mevcut durum');f.value=data.text||'';f.oninput=()=>{data.text=f.value;gauges()}},
      ...[['score','01234'],['proof','ABCD']].map(([field,values])=>c=>picker(c,'',[['','—'],...[...values].map(v=>[v,v])],data[field]||'',v=>{data[field]=v;gauges()}).setAttribute('aria-label',k+' '+field))];
     }));
    }
    gauges();paint();
+   if(session&&enabled)return;
    const actions=box(root);el(actions,'h2','Uyum eylemleri · Eğitim örneği');actionTable(actions,sample.filter(r=>r.area==='control'));
   }
  }
@@ -1266,6 +1275,7 @@ export function createPortal(request){
   if(manual&&enabled&&!available&&workspaceViews.includes(view))throw Error('Atölye verisi yenilenemedi.');
   return ()=>{
    if(!manual||available)enabled=available;
+   if(available)workAccess=reviewAccess(state);
    initialState=available&&(workspaceViews.includes(view)||view==='home')?state:null;
    registry=publication||{};summary=[...actions,...indicators];applyTexts(texts||[]);assignmentFailed=mine===false;assignment=mine||null;
    publications=institute||[];history=rows;results=pub;merge();bridge?.refreshTeams?.();
@@ -1316,7 +1326,7 @@ export function createPortal(request){
   }
  }
  function start(member,token){
-  refreshState={};refreshUI.clear();space='training';role=member?.role;transfer=initialState=null;enabled=false;help.modal.close();
+  refreshState={};refreshUI.clear();space='training';role=member?.role;transfer=initialState=null;enabled=false;workAccess=reviewAccess();help.modal.close();
   registry={};live=null;applyTexts([]);news=[];lastPublic='';assignment=null;assignmentFailed=false;trail.length=0;dialog.close();dialog.replaceChildren();draft={};summary=[];year=2026;filter='';hide();session=token;manager=member?.role==='manager';
   unitId=null;editing=dirty=false;view='home';track='';period='auto';
   records=examples();history=[];publications=[];merge();results=[];

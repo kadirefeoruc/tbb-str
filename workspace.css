@@ -30,14 +30,11 @@
 .spacePick{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:#453d91}
 .spacePick select{border:1px solid #cacbea;background:white;color:inherit;border-radius:7px;font:inherit;padding:7px}
 .workspace{min-width:0;overflow-wrap:anywhere}
-.workspace .block,.workTasks,.workTabs{margin-bottom:14px}
+.workspace .block,.workTasks{margin-bottom:14px}
 .workspace button,.workTasks button{line-height:1.4}
 .workspace label{max-width:100%;min-width:0}
 .workspace :is(select,textarea,input){max-width:100%}
 .workspace :is(input[type=checkbox],input[type=radio]){width:auto;margin:0 5px}
-.workspace .workTabs button[aria-current]{background:#5149b5;color:#fff}
-.workspace .workTabs button:not([aria-current]){color:#4b43a0;background:#e9e9fc}
-#portal .workspace .workTabs{margin-top:0}
 .taskGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:12px}
 .taskGrid button{text-align:left;border:1px solid #dedff5;background:white;color:#243350;display:grid;gap:6px;align-content:start;padding:15px;min-width:0}
 .taskGrid button:hover{border-color:#685bd2;box-shadow:0 3px 8px #5148bd15}
@@ -55,7 +52,6 @@
 .workspace .return{background:#a24c0f;color:white}
 .workspace .save{background:#53627c;color:white}
 @media(max-width:760px){.pageTools{gap:6px}.pageTools .pageStamp{order:5;width:100%;font-size:11px}.pageTools>button:last-child{margin-left:auto}.spacePick{flex-wrap:wrap}.spacePick select{max-width:135px}}
-@media print{.pageTools,.workTabs,#notice,.workTasks{display:none!important}}
 #navigation.groupMenu summary .glyph{flex:0 0 18px;width:18px;height:18px}
 #navigation.groupMenu summary span{flex:0 0 auto}
 #navigation.groupMenu summary:focus-visible{outline:2px solid white;outline-offset:-2px}
@@ -186,3 +182,14 @@ dialog.sideView:has(.orgEditor)>.closePanel{margin-left:10px}
 #navigation.groupMenu button[data-route=hierarchy]{white-space:normal;line-height:1.35;text-align:left;min-height:40px}
 @media(max-width:760px){.pageTools .pageRefresh{min-height:40px;width:40px}.pageTools .pageBack{padding-inline:10px}}
 @media print{.pageFeedback{display:none}}
+
+.workspace .phaseGrid,.workspace .workLeads{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:14px;margin:12px 0}
+.workspace .phasePanel{display:grid;align-content:start;gap:8px;padding:14px;background:#f6f7fd;border:1px solid #e4e6f5;border-radius:12px}
+.workspace .phasePanel b{font-size:14px;color:#454596}
+.workspace .phasePanel label{display:flex;align-items:center;gap:6px;cursor:pointer;font-size:14px}
+.workspace .workSettings input[type=checkbox]{accent-color:#5852bc;min-width:16px;height:16px}
+.workspace .workSettings select{display:block;width:100%;margin:5px 0}
+.workspace .workSettings .assignGrid label{overflow-wrap:anywhere}
+.workspace .workSettings .assignGrid small{display:block;color:#465370;font-size:12px}
+.workspace .workSettings [role=status]{color:#394366}
+.workspace .workSettings .taskLine{justify-content:flex-start}

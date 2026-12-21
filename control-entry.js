@@ -2,9 +2,8 @@ import {conditions} from './conditions.js';
 import {exportTables} from './monthly-export.js?v=rap40';
 const names={KOS:'Kontrol ortamı',RDS:'Risk değerlendirme',KFS:'Kontrol faaliyetleri',BİS:'Bilgi ve iletişim',İS:'İzleme'};
 const statuses={draft:'Taslak',returned:'İade edildi',submitted:'Grup değerlendirmesinde',included:'Grup çalışmasına alındı',merged:'Yönetici onayında',approved:'Onaylandı'};
-const headings=['Şartı incele','Mevcut durumu yaz','Puanla','Eylem öner','Onaya gönder'];
 const codes=Object.keys(conditions),has=v=>typeof v==='string'&&!!v.trim();
-const unitOK=v=>Number.isInteger(v)&&v>=0&&v<16;
+const unitOK=v=>Number.isInteger(v)&&v>=0&&v<=511;
 function el(parent,tag,text='',cls=''){
  const n=document.createElement(tag);n.textContent=text;n.className=cls;parent.append(n);return n;
 }
@@ -34,11 +33,10 @@ export function actionCheck(actions){
 export function controlCheck(d){
  if(!has(d?.text))return 'Mevcut durumu yazın.';
  if(!Number.isInteger(d.score)||d.score<0||d.score>4||!['A','B','C','D'].includes(d.proof))return '0–4 ölçüt ve A–D kanıt puanlarını seçin.';
- if(!d.actions?.length)return has(d.reason)?'':'Bir eylem ekleyin veya eylem gerekmemesinin gerekçesini yazın.';
- return actionCheck(d.actions);
+ return '';
 }
 export function renderActions(host,actions,{people,unit},changed){
- const options=people.map((p,i)=>[i,p.name]);
+ const options=people.flatMap((p,i)=>p&&p.active!==false&&unitOK(i)?[[i,p.name]]:[]);
  function draw(){
   host.replaceChildren();
   actions.forEach((a,i)=>{
@@ -63,36 +61,48 @@ export function renderActions(host,actions,{people,unit},changed){
    button(bar,'Kopyala',()=>{actions.splice(i+1,0,structuredClone(a));changed();draw()});
    button(bar,'Eylemi kaldır',()=>{if(!a.text||confirm('Bu eylemi taslaktan kaldırmak istiyor musunuz?')){actions.splice(i,1);changed();draw()}});
   });
-  button(host,'+ Eylem ekle',()=>{actions.push({text:'',unit:unitOK(unit)?unit:0,partners:[],output:'',indicator:'',due:''});changed();draw()});
+  button(host,'+ Eylem ekle',()=>{actions.push({text:'',unit:options.find(([i])=>i===unit)?.[0]??options[0]?.[0]??null,partners:[],output:'',indicator:'',due:''});changed();draw()});
  }
  draw();
 }
-const blank=()=>({text:'',evidence:'',gap:'',score:null,proof:'',actions:[],reason:'',step:0});
+const blank=()=>({text:'',evidence:'',gap:'',score:null,proof:'',actions:[],reason:''});
 function oldDraft(d){
  const values=blank();
  if(d){values.text=String(d.text||'');values.proof=d.proof||'';values.score=/^[0-4]$/.test(String(d.score))?+d.score:null}
  return values;
 }
 export function controlEntry(host,ctx){
- const {state,assignment,manager,people,rpc,go,mark,position={}}=ctx;
- const unitOptions=people.map((p,i)=>[i,p.name]);
- const requested=state.rows.find(r=>r.id===ctx.id&&r.author===state.me&&r.kind==='control');
- let unit=(manager?(unitOK(position.unit)?position.unit:requested?.unit):null)??assignment?.unit??0;
- const assigned=manager?codes:codes.filter(c=>c.split(' ')[0]===assignment?.part);
- if(!assigned.length||(!manager&&!unitOK(assignment?.unit))){
-  el(host,'p','Değerlendirme için önce yöneticinizin size bir müdürlük ve iç kontrol bileşeni ataması gerekir.');return;
+ const {state,assignment,manager,rpc,mark,position={}}=ctx;
+ const allowed=manager?codes:codes.filter(c=>c.startsWith(assignment?.part+' '));
+ const phased=!!state.phases,closed=state.phases?.controlEntry===false;
+ const origin=assignment?.unit??(manager?0:null);
+ if(!allowed.length||!Number.isInteger(origin)||origin<0||origin>(phased?511:15)){
+  el(host,'p','Bileşen atamanızı kontrol etmesi için yöneticinizle iletişime geçin.','warning');return;
  }
- const find=c=>state.rows.find(r=>r.kind==='control'&&r.code===c&&r.author===state.me&&r.unit===unit&&!r.sources?.length);
+ // The contributor's unit is attribution only. Each condition is assessed once
+ // for the municipality, including records from before the change of scope.
+ const own=state.rows.filter(r=>r.kind==='control'&&r.author===state.me&&!r.sources?.length);
+ const requested=own.find(r=>r.id===ctx.id);
+ const tasks=allowed.filter(c=>state.tasks?.[c]===state.me);
+ const priority=tasks.length&&!manager?tasks:allowed;
+ const find=c=>requested?.code===c?requested:own.find(r=>r.code===c);
  const pending=c=>['draft','returned'].includes(find(c)?.status);
- let code=[position.code,requested?.code,ctx.code,assigned.find(c=>find(c)?.status==='returned'),assigned.find(pending),assigned.find(c=>!find(c)),assigned[0]].find(c=>assigned.includes(c));
- const box=el(host,'div','','block'),status=el(box,'p');status.setAttribute('role','status');
- const form=el(box,'div');let row,data,step,locked,busy=false,timer,dirty=false,seq=0;
+ const shared=(c,stage)=>state.rows.find(r=>r.kind==='control'&&r.code===c&&r.status===stage);
+ const submitted=c=>!!find(c)&&!pending(c);
+ const done=c=>manager?!!shared(c,'approved'):submitted(c);
+ const groupName=c=>names[c.split(' ')[0]];
+ let code=[position.code,requested?.code,ctx.code,allowed.find(c=>find(c)?.status==='returned'),
+  priority.find(pending),priority.find(c=>!find(c)),priority[0]].find(c=>allowed.includes(c));
+ const box=el(host,'section','','block controlCard');
+ const form=el(box,'div','','ctlForm');
+ const status=el(box,'div','','ctlStatus');status.setAttribute('role','status');
+ let row,data,locked,timer,dirty=false,seq=0,writing=null,importing=false;
  function load(){
   row=find(code);
-  data=row?structuredClone(row.data):oldDraft(ctx.mode==='training'?ctx.draft?.[code]:null);
-  step=position.unit===unit&&position.code===code&&headings[position.step]?position.step:data.step||0;
-  locked=!!row&&!pending(code);
-  status.textContent=locked?statuses[row.status]:row?'Kayıtlı çalışma · Revizyon '+row.rev:has(data.text)?'Hızlı değerlendirme taslağınız aktarıldı. Kaydetmek için Taslak kaydet’i seçin.':'Yeni değerlendirme';
+  data=row?{...blank(),...structuredClone(row.data)}:oldDraft(ctx.mode==='training'?ctx.draft?.[code]:null);
+  locked=closed||submitted(code);
+  status.textContent=closed?'Veri girişi kapalı. Kaydedilmiş değerlendirmeleri inceleyebilirsiniz.':
+   row?statuses[row.status]+' · Revizyon '+row.rev:has(data.text)?'Şart kataloğundaki notunuz aktarıldı. Saklamak için taslağı kaydedin.':'';
   draw();
  }
  function change(){
@@ -102,114 +112,161 @@ export function controlEntry(host,ctx){
   timer=setTimeout(autoSave,1200);
  }
  function autoSave(){
-  if(host.isConnected&&!host.closest('#portal[inert]'))save('save');
+  if(dirty&&!writing&&host.isConnected&&!host.closest('#portal[inert]'))save('save');
  }
  async function persist(op,c,payload,original){
-  const saved=await rpc(op,{kind:'control',code:c,unit,data:structuredClone(payload),...(original?{id:original.id,rev:original.rev}:{})});
+  const value=structuredClone(payload);
+  if(!phased&&!value.actions.length&&!has(value.reason))value.reason='Eylem ihtiyacı plan aşamasında değerlendirilecek.';
+  const saved=await rpc(op,{kind:'control',code:c,unit:original?.unit??origin,data:value,...(original?{id:original.id,rev:original.rev}:{})});
   if(!saved?.id)throw Error('Kayıt doğrulanamadı.');
-  if(original)Object.assign(original,saved);else state.rows.push(saved);
+  if(original)Object.assign(original,saved);
+  else{state.rows.push(saved);own.push(saved)}
   return original||saved;
  }
  async function save(op){
-  if(busy||locked)return false;
+  if(locked||importing)return false;
+  while(writing){
+   const saved=await writing;
+   if(!saved||locked||!host.isConnected)return false;
+   if(!dirty&&op==='save')return true;
+  }
   if(op==='submit'){
    const error=controlCheck(data);
    if(error){status.textContent=error;return false}
   }
   clearTimeout(timer);
-  const version=seq;busy=true;status.textContent='Kaydediliyor…';
+  const version=seq;status.textContent='Kaydediliyor…';
   if(op==='submit')form.inert=true;
-  try{
-   row=await persist(op,code,{...data,step},row);
+  writing=persist(op,code,data,row).then(saved=>{
+   row=saved;
    if(!host.isConnected)return false;
-   if(seq!==version){clearTimeout(timer);timer=setTimeout(autoSave,500);return false}
-   dirty=false;mark(false);status.textContent='Taslak kaydedildi · Revizyon '+row.rev;
+   // This revision exists on the server. A queued submit must now use its ID
+   // and revision, even if the contributor typed more while waiting.
+   if(seq!==version){clearTimeout(timer);timer=setTimeout(autoSave,500);return true}
+   dirty=false;mark(false);
    if(op==='submit')load();
+   else{
+    status.textContent='Taslak kaydedildi · Revizyon '+row.rev;
+    form.querySelector('[aria-label="Genel şart"]').selectedOptions[0].textContent=optionName(code);
+   }
    return true;
-  }catch{status.textContent='Kaydedilemedi. Bağlantınızı ve kaydın başka bir sekmede değişip değişmediğini kontrol edin. Yazdıklarınız bu ekranda duruyor.';return false}
-  finally{form.inert=false;busy=false}
+  }).catch(()=>{
+   status.textContent='Kaydedilemedi. Bağlantıyı, aşamanın açık olduğunu ve kayıt sürümünü kontrol edin. Yazdıklarınız bu ekranda duruyor.';
+   return false;
+  }).finally(()=>{form.inert=false;writing=null});
+  return await writing&&!dirty;
  }
- async function move(fn){
-  if(busy||(dirty&&!await save('save'))){draw();return}
-  fn();
+ function optionName(c){
+  const r=find(c),group=shared(c,'merged')||shared(c,'approved');
+  return c+' · '+(r&&pending(c)?statuses[r.status]:statuses[group?.status]||statuses[r?.status]||'Başlanmadı');
+ }
+ function chooser(panel){
+  const label=el(panel,'label','Genel şart'),select=el(label,'select');
+  select.setAttribute('aria-label','Genel şart');
+  const group=(title,list)=>{
+   if(!list.length)return;
+   const options=el(select,'optgroup');options.label=title;
+   for(const c of list)options.append(new Option(optionName(c),c));
+  };
+  if(manager){
+   for(const [key,title] of Object.entries(names))group(title,allowed.filter(c=>c.startsWith(key+' ')));
+  }else{
+   group('Görevlerim',tasks);
+   group('Katkı verebileceğim şartlar',allowed.filter(c=>!tasks.includes(c)));
+  }
+  select.value=code;
+  select.onchange=async()=>{
+   const next=select.value;
+   select.value=code;select.disabled=true;
+   if((dirty||writing)&&!await save('save')){select.disabled=false;return}
+   if(host.isConnected&&allowed.includes(next)){code=next;load()}
+  };
+ }
+ function groupResult(panel,record){
+  if(!record)return;
+  const d=record.data;
+  const card=el(panel,'details','','ctlShared');
+  el(card,'summary','Ortak değerlendirme · '+statuses[record.status]);
+  el(card,'p',d.text);
+  if(d.gap)el(card,'p','Eksiklik · '+d.gap);
+  if(d.evidence)el(card,'p','Dayanak · '+d.evidence);
+  el(card,'b','Ölçüt '+d.score+' / 4 · Kanıt '+d.proof);
  }
  function draw(){
-  Object.assign(position,{code,unit,step});
+  position.code=code;
   form.replaceChildren();
-  const top=el(form,'div','','filters');
-  const switchTo=c=>move(()=>{code=c;load()});
-  if(manager)field(top,'Müdürlük',{unit},'unit',v=>move(()=>{unit=v;load()}),unitOptions);
-  field(top,'Genel şart',{code},'code',switchTo,assigned.map(c=>[c,c+' · '+(statuses[find(c)?.status]||'Başlanmadı')]));
-  const idx=assigned.indexOf(code);
-  button(top,'← Önceki şart',()=>switchTo(assigned[idx-1])).disabled=!idx;
-  button(top,'Sonraki şart →',()=>switchTo(assigned[idx+1])).disabled=idx===assigned.length-1;
-  el(form,'small',people[unit].name+' · '+names[code.split(' ')[0]]+' · '+assigned.filter(c=>find(c)&&!pending(c)).length+' / '+assigned.length+' gönderildi');
-  el(form,'h2',code+' · '+conditions[code]);
-  if(row?.note)el(form,'p','Değerlendirme notu · '+row.note);
-  const tabs=el(form,'div','','tabs');
-  function next(i){step=i;if(dirty||row&&!locked)change();draw()}
-  headings.forEach((title,i)=>button(tabs,(i+1)+'. '+title,()=>next(i)).setAttribute('aria-pressed',String(step===i)));
-  const panel=el(form,'div','','performance-form');panel.style.cssText='display:grid;gap:10px;margin:18px 0';
-  if(step===0){
-   const d=people[unit];
-   el(panel,'h3','Müdürlüğün görevi');el(panel,'p',d.mission||d.duty);
-   if(ctx.mode==='training'&&d.evidence){el(panel,'h3','Atölye incelemesi');el(panel,'p',d.evidence)}
-   button(panel,'Müdürlüğü incele',()=>move(()=>go('org',unit)));
-   if(!locked)imports(panel);
-  }else if(step===1){
-   field(panel,'Mevcut durum',data,'text',change).placeholder='Uygulama nasıl işliyor? Hangi belge veya kayıt bunu doğruluyor?';
-   field(panel,'Dayanak belge, tarih ve referans',data,'evidence',change,'text');
-   field(panel,'Tespit edilen eksiklik',data,'gap',change);
-   const previous=assigned.slice(0,idx).reverse().map(find).find(r=>r?.data?.text);
-   if(previous&&!locked)button(panel,previous.code+' tespitini kopyala',()=>{
-    if(!data.text||confirm('Mevcut durum metni değiştirilsin mi?')){data.text=previous.data.text;change();draw()}
-   });
-  }else if(step===2){
-   el(panel,'p',data.text||'Mevcut durum henüz yazılmadı.');
-   field(panel,'Ölçüt puanı',data,'score',change,[['','Seçin'],...[0,1,2,3,4].map(v=>[v,v])]);
-   field(panel,'Kanıt puanı',data,'proof',change,[['','Seçin'],...Array.from('ABCD',v=>[v,v])]);
-  }else if(step===3){
-   if(ctx.ai&&!locked)button(panel,'TBBStr ile öneri al',()=>ctx.ai((code+' · '+people[unit].name+' · '+conditions[code]+' Mevcut durum ve eksiklik için ölçülebilir eylem, çıktı ve gösterge öner. '+data.gap+' '+data.text+' '+data.evidence).slice(0,2300)));
-   const actions=el(panel,'div'),reason=field(panel,'Eylem gerekmiyorsa gerekçesi',data,'reason',change);
-   const update=()=>{reason.parentElement.hidden=!!data.actions.length};
-   renderActions(actions,data.actions,{people,unit},()=>{update();change()});update();
-  }else{
-   el(panel,'p',data.text);el(panel,'p',[data.evidence,data.gap].filter(Boolean).join(' · '));
-   el(panel,'strong','Ölçüt '+(data.score??'—')+' / 4 · Kanıt '+(data.proof||'—'));
-   data.actions.forEach((a,i)=>el(panel,'p',[i+1+'. '+a.text,people[a.unit]?.name,a.output,a.indicator,a.due].join(' · ')));
-   if(!data.actions.length)el(panel,'p',data.reason);
-   if(!locked)el(panel,'p',controlCheck(data)||'Gönderimden sonra ancak iade edilirse düzenleyebilirsiniz.');
+  const top=el(form,'div','','ctlTop'),headline=el(top,'div');
+  el(headline,'b','TBB STR Belediyesi · '+groupName(code));
+  const scope=manager?allowed:priority;
+  const count=scope.filter(done).length;
+  const line=el(headline,'div','','ctlProgress');
+  const progress=el(line,'progress');progress.max=scope.length;progress.value=count;
+  const text=manager?'İdare genelinde '+count+' / '+scope.length+' şart onaylandı':
+   (tasks.length?'Görevlerim':'Bileşenim')+' · '+count+' / '+scope.length+' şart gönderildi';
+  progress.setAttribute('aria-label',text);
+  el(line,'small',text);
+  chooser(top);
+  const heading=el(form,'div','','ctlStatement');
+  if(!manager&&tasks.length)el(heading,'small',tasks.includes(code)?'Size atanan şart':'Grup çalışmasına ek katkı');
+  el(heading,'h2',code+' · '+conditions[code]);
+  el(heading,'p','Belediye genelindeki uygulamayı açıklayın. Müdürlüklerden alınan belge ve kayıtları kanıt olarak kullanın.');
+  const example=el(heading,'details');
+  el(example,'summary','Örnek · KOS 1.1');
+  el(example,'p','Başkanlık, iç kontrol görevlerini bir genelgeyle tüm müdürlüklere duyurdu. İki müdürlükte personelin bilgilendirildiğini gösteren toplantı kaydı bulunamadı.');
+  el(example,'p','Örnek dayanak · 12.03.2026 tarihli 2026/4 sayılı genelge ve dağıtım listesi. Bu temsili örneği kendi kanıtlarınızla karşılaştırın.');
+  if(row?.note)el(form,'p','Değerlendirme notu · '+row.note,'warning');
+  groupResult(form,shared(code,'merged'));
+  groupResult(form,shared(code,'approved'));
+  const panel=el(form,'div','','performance-form ctlFields');
+  field(panel,'Mevcut durum',data,'text',change).placeholder='Şart belediye genelinde nasıl uygulanıyor?';
+  field(panel,'Tespit edilen eksiklik',data,'gap',change).placeholder='Hangi uygulama eksik veya hangi kayıt doğrulanamadı?';
+  const evidence=field(panel,'Dayanak belge, tarih ve referans',data,'evidence',change,'text');
+  evidence.placeholder='Belge adı, birim, tarih ve sayı';
+  field(panel,'Ölçüt puanı',data,'score',change,[
+   ['','0–4 seçin'],[0,'0 · Uygulama yok'],[1,'1 · %25’in altında'],[2,'2 · %25–59'],[3,'3 · %60–89'],[4,'4 · %90 ve üzeri']
+  ]);
+  field(panel,'Kanıt puanı',data,'proof',change,[
+   ['','A–D seçin'],['A','A · Güncel ve doğrudan'],['B','B · Doğrudan, kapsamı veya güncelliği sınırlı'],
+   ['C','C · Dolaylı veya tekil'],['D','D · Doğrulanabilir belge yok']
+  ]);
+  form.append(status);
+  if(locked){
+   panel.querySelectorAll('textarea,input,select').forEach(n=>n.disabled=true);
+   if(!closed)el(form,'small','Gönderilen katkı, grup yöneticisi iade ederse düzenlenebilir.');
+   return;
   }
-  if(locked)panel.querySelectorAll('textarea,input,select,button').forEach(n=>n.disabled=true);
-  const bar=el(form,'div','','tabs');
-  if(step)button(bar,'← Geri',()=>next(step-1));
-  if(!locked)button(bar,'Taslak kaydet',()=>save('save'));
-  if(step<4)button(bar,'Devam et →',()=>next(step+1));
-  else if(!locked)button(bar,'Grup yöneticisine gönder',()=>save('submit')).disabled=!!controlCheck(data);
+  const bar=el(form,'div','','ctlActions');
+  button(bar,'Taslak kaydet',()=>save('save')).className='plain';
+  button(bar,'Grup yöneticisine gönder',()=>save('submit')).className='primary';
+  const tools=el(form,'div','','ctlTools');
+  if(ctx.ai)button(tools,'TBBStr ile öneri al',()=>ctx.ai(
+   [code,'TBB STR Belediyesi',conditions[code],'Belediye düzeyinde mevcut durumu ve kanıtların yeterliliğini değerlendir. Eksikleri belirt.',data.text,data.gap,data.evidence].filter(Boolean).join(' · ').slice(0,2300)
+  )).className='plain';
+  imports(tools);
  }
  function imports(panel){
   const details=el(panel,'details');el(details,'summary','Excel ile toplu taslak girişi');
   el(details,'p','Şablonun ilk sayfasına her şart için bir satır yazın. Yalnız mevcut durumu girilmiş yeni kayıtlar taslak olur. Mevcut kayıtlar korunur.');
-  button(details,'Excel şablonu indir',()=>exportTables('İç-kontrol-girişi',[['Şartlar',[['Kod','Genel şart','Mevcut durum','Dayanak','Eksiklik','Ölçüt','Kanıt'],...assigned.map(c=>[c,conditions[c],'','','','',''])]]]));
+  button(details,'Excel şablonu indir',()=>exportTables('İç-kontrol-girişi',[['Şartlar',[['Kod','Genel şart','Mevcut durum','Dayanak','Eksiklik','Ölçüt','Kanıt'],...allowed.map(c=>[c,conditions[c],'','','','',''])]]]));
   const file=el(details,'input');file.type='file';file.accept='.xlsx';file.setAttribute('aria-label','Doldurulmuş Excel şablonu');
   file.onchange=async()=>{
-   if(!file.files[0]||busy)return;
+   if(!file.files[0]||writing||importing||closed)return;
    if(dirty&&!await save('save'))return;
-   busy=true;form.inert=true;let count=0;
+   importing=true;form.inert=true;let count=0;
    try{
     const rows=await readSheet(file.files[0]);
     const drafts=new Map();
     for(const [c,,text,evidence,gap,score,proof] of rows){
-     if(!assigned.includes(c)||find(c)||!has(text))continue;
+     if(!allowed.includes(c)||find(c)||!has(text))continue;
      if(drafts.has(c)||score&&!/^[0-4]$/.test(score)||proof&&!/^[A-D]$/.test(proof))throw Error();
      drafts.set(c,{...blank(),text,evidence,gap,score:score?Number(score):null,proof});
     }
     if(!drafts.size){status.textContent='Aktarılabilecek yeni kayıt bulunamadı.';return}
-    if(!confirm(drafts.size+' taslak bu müdürlüğe kaydedilsin mi?'))return;
+    if(!confirm(drafts.size+' taslak idare değerlendirmesine katkı olarak kaydedilsin mi?'))return;
     for(const [c,payload] of drafts){if(!host.isConnected)return;await persist('save',c,payload);count++}
     load();status.textContent=count+' taslak kaydedildi.';
    }catch{if(count)load();status.textContent=count+' taslak kaydedildi. Şablonu, puanları ve bağlantınızı kontrol edin.'}
-   finally{file.value='';busy=false;form.inert=false}
+   finally{file.value='';importing=false;form.inert=false}
   };
  }
  load();

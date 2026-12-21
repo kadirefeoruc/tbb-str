@@ -1,4 +1,4 @@
-import {pageInfo} from './page-info.js?v=har44';
+import {pageInfo} from './page-info.js?v=group46';
 export const workspaceViews=['tasks','controlEntry','controlReview','controlResults','controlPlan','riskEntry','riskReview','riskMatrix','riskPlan','riskReport','riskStrategy','workSettings'];
 const groups=[
  ['home','Yönetim paneli',[['home','Genel bakış'],['tasks','Görevlerim']]],
@@ -11,10 +11,17 @@ const groups=[
  ['report','Yönetim raporları',[['goalReport','Stratejik plan izleme'],['performanceReport','Performans programı izleme'],['budgetReport','Bütçe izleme'],['comparison','Performans ve bütçe karşılaştırması'],['report','Aylık izleme ve eylem raporları'],['publicActions','Yayımlanan eylem planları']]],
  ['settings','Sistem yönetimi',[['user-admin','Kullanıcılar'],['workSettings','Çalışma grupları'],['settings','Aylık izleme yetkileri'],['editorial','Kamuoyu yayınları']]]
 ];
-export const menuGroups=(manager,enabled=true)=>groups.filter(([key])=>manager||key!=='settings').map(([key,name,links])=>[key,name,links.filter(([id])=>enabled||id==='tasks'||!workspaceViews.includes(id))]);
-export function navigation(nav,manager,current,visit,icon,enabled=true){
+export function reviewAccess(state){
+ const allowed=new Set([state?.leaders,state?.deputies].flatMap(group=>Object.entries(group||{}).filter(([,id])=>id&&id===state.me).map(([scope])=>scope)));
+ return {controlReview:[...allowed].some(key=>!key.startsWith('H')),riskReview:[...allowed].some(key=>key.startsWith('H'))};
+}
+export const menuGroups=(manager,enabled=true,access)=>groups.filter(([key])=>manager||key!=='settings').map(([key,name,links])=>[key,name,links.filter(([id])=>{
+ if(!enabled&&id!=='tasks'&&workspaceViews.includes(id))return false;
+ return manager||access?.[id]!==false;
+})]);
+export function navigation(nav,manager,current,visit,icon,enabled=true,access){
  nav.classList.add('groupMenu');
- for(const [key,title,pages] of menuGroups(manager,enabled)){
+ for(const [key,title,pages] of menuGroups(manager,enabled,access)){
   const group=document.createElement('details'),head=document.createElement('summary');
   const active=pages.some(([id])=>id===current);
   head.title=title;head.setAttribute('aria-label',title);

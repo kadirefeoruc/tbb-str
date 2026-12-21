@@ -1,4 +1,4 @@
-import {renderActions,actionCheck} from './control-entry.js?v=rap40';
+import {renderActions,actionCheck} from './control-entry.js?v=group46';
 import {exportTables} from './monthly-export.js?v=rap40';
 export const responses=['Kontrol etmek','Kabul etmek','Devretmek','Kaçınmak'];
 const levels=['A · Çok yüksek','B · Yüksek','C · Orta','D · Düşük','E · Çok düşük'];
@@ -6,27 +6,21 @@ const tones=['#be0113','#fa2e00','#ffd625','#d0d920','#6dc723'];
 const band=n=>n>=20?0:n>=12?1:n>=6?2:n>=3?3:4;
 const odds=['Çok zayıf','Zayıf','Olası','Yüksek','Neredeyse kesin'];
 const effects=['Çok düşük','Düşük','Orta','Yüksek','Çok yüksek'];
-const states={draft:'Taslak',submitted:'Onay bekliyor',returned:'İade edildi',merged:'Birleştirildi',included:'Grup çalışmasına alındı',approved:'Onaylandı'};
-const titles=['Hedef ve faaliyet','Riskin tanımı','Doğal risk','Mevcut kontroller','Kalıntı risk','Risk cevabı ve eylemler','Son kontrol'];
+const states={draft:'Taslak',submitted:'Grup incelemesinde',returned:'İade edildi',merged:'Yönetici onayında',included:'Grup çalışmasına alındı',approved:'Onaylandı',rejected:'Gruba iade edildi'};
 const scores=d=>[d.prob*d.severity,d.residualProb*d.residualSeverity];
 const grade=n=>n?n+' · '+levels[band(n)]:'Puan bekliyor';
 const date=v=>new Date(v).toLocaleDateString('tr-TR',{timeZone:'Europe/Istanbul'});
 const number=n=>n.toLocaleString('tr-TR',{maximumFractionDigits:1});
 const scale=n=>Number.isInteger(n)&&n>=1&&n<=5;
-function stepError(d,i){
- if(!i&&(!d.goal||!d.process||!Number.isInteger(d.unit)||d.unit<0||!Number.isInteger(d.activity)))return 'Hedef, süreç, birim ve faaliyeti seçin.';
- if(i===1&&['risk','cause','impact'].some(k=>!d[k]?.trim()))return 'Risk olayını, nedenini ve sonucunu yazın.';
- if(i===2&&![d.prob,d.severity].every(scale))return 'Doğal risk için olasılık ve etkiyi seçin.';
- if(i===3&&!d.controls?.trim())return 'Mevcut kontrolleri yazın. Kontrol yoksa bunu belirtin.';
- if(i===4&&![d.residualProb,d.residualSeverity].every(scale))return 'Kalıntı risk için olasılık ve etkiyi seçin.';
- if(i===5){
-  if(!responses.includes(d.response))return 'Riske verilecek cevabı seçin.';
-  if(!d.actions?.length)return 'En az bir kontrol veya izleme eylemi ekleyin.';
-  return actionCheck(d.actions);
- }
- return '';
+export function riskError(d,requireActions=false){
+ if(!d.goal||!d.process||!Number.isInteger(d.unit)||d.unit<0||d.unit>511||!Number.isInteger(d.activity)||d.activity<0)return 'Hedef, süreç, birim ve faaliyeti seçin.';
+ if(['risk','cause','impact'].some(k=>!d[k]?.trim()))return 'Risk olayını, nedenini ve hedefe olası etkisini yazın.';
+ if(![d.prob,d.severity].every(scale))return 'Doğal risk için olasılık ve etkiyi seçin.';
+ if(!d.controls?.trim())return 'Mevcut kontrolleri yazın. Kontrol yoksa bunu belirtin.';
+ if(![d.residualProb,d.residualSeverity].every(scale))return 'Kalıntı risk için olasılık ve etkiyi seçin.';
+ if(!responses.includes(d.response))return 'Riske verilecek cevabı seçin.';
+ return requireActions?actionCheck(d.actions):'';
 }
-export function riskError(data){return titles.map((_,i)=>stepError(data,i)).find(Boolean)||''}
 function el(p,tag,t='',cls=''){
  const n=document.createElement(tag);n.textContent=t;n.className=cls;p.append(n);return n;
 }
@@ -54,19 +48,22 @@ function facts(p,d){
  el(p,'h3',d.risk||'İsimsiz taslak');
  el(p,'small',[d.goal,d.processName,d.unitName,d.activityName].filter(Boolean).join(' → '));
  const [before,after]=scores(d);
- for(const [label,v] of [['Neden',d.cause],['Sonuç',d.impact],['Doğal risk',grade(before)],['Mevcut kontroller',d.controls],['Kalıntı risk',grade(after)],['Risk cevabı',d.response]]){
+ for(const [label,v] of [['Neden',d.cause],['Hedefe etkisi',d.impact],['Doğal risk',grade(before)],['Mevcut kontroller',d.controls],['Kalıntı risk',grade(after)],['Risk cevabı',d.response]]){
   const line=el(p,'p');el(line,'b',label+' · ');line.append(v||'—');
  }
 }
 export function renderRisk(host,ctx){
- const {state,manager,people,goals,records,mode,space,position={}}=ctx;
+ const {state,manager,goals,records,mode,space,position={}}=ctx;
+ const people=state.phases&&ctx.allUnits||ctx.people;
+ const activeUnits=people.filter(d=>d.active!==false),writable=state.phases?.riskEntry!==false;
  const container=box(host,'monthly');
  const allowed=goals.filter(g=>manager||state.assignments?.[g.code]?.includes(state.me));
  const all=state.rows.filter(r=>r.kind==='risk');
+ const member=code=>allowed.some(g=>g.code===code);
+ const reviewing=code=>manager||state.leaders?.[code]===state.me||state.deputies?.[code]===state.me;
  const title=code=>goals.find(g=>g.code===code)?.title||code;
  const unit=i=>people[i]?.name||'—';
  const heading=space==='training'?'Eğitim · Oturum '+state.session:'Kurumsal çalışma';
- const process=id=>records.find(r=>r.process_id===id)?.data;
  function details(node,d){
   facts(node,d);
   for(const a of d.actions||[]){
@@ -80,13 +77,13 @@ export function renderRisk(host,ctx){
    return [td=>{el(td,'b',r.code+' · '+title(r.code));el(td,'small',[d.processName,unit(r.unit),d.activityName].filter(Boolean).join(' · '))},
     d.risk||'Taslak',grade(before),grade(after),states[r.status]||r.status,td=>{
      const bar=tools(td);
-     if(editable&&r.author===state.me&&allowed.some(g=>g.code===r.code)){
+     if(editable&&writable&&r.author===state.me&&member(r.code)){
       if(['returned','draft'].includes(r.status))btn(bar,'Devam et',()=>edit(r));
-      btn(bar,'Kopyala',()=>edit(r,true),'plain');
+      if(!['draft','returned'].includes(r.status))btn(bar,'Kopyala',()=>edit(r,true),'plain');
      }
      const section=el(td,'details');el(section,'summary','Ayrıntılar');details(section,d);
      if(r.note)el(section,'p',r.note,'m-note');
-     btn(section,'Sürüm geçmişi',async e=>{
+     if(r.author===state.me||reviewing(r.code))btn(section,'Sürüm geçmişi',async e=>{
       const b=e.currentTarget;b.disabled=true;
       try{
        const items=await ctx.rpc('history',{id:r.id});
@@ -97,130 +94,177 @@ export function renderRisk(host,ctx){
     }];
   }));
  }
+ function intro(parent){
+  el(parent,'p','Hedefe bağlı bir süreç seçin. Faaliyette neyin ters gidebileceğini ve bunun hedefe ulaşmayı nasıl etkileyeceğini yazın.');
+  const example=el(parent,'details');
+  el(example,'summary','Örnek · Kaldırım onarımı');
+  const sample=box(example,'m-info');
+  el(sample,'b','H1.1 · Kaldırımları zamanında onarmak → SÜ-002 · Kaldırım onarımı → Fen İşleri → Alt temeli sıkıştır ve taşları döşe');
+  el(sample,'p','Kilit taşı stoku tükenirse ekip onarımı gecikmeli tamamlayabilir. Bu durumda ilk bildirimden sonraki 48 saatte tamamlanan onarımların oranı %85 hedefinin altında kalabilir.');
+  el(sample,'p','Doğal risk 4 × 4 = 16. Depo sorumlusunun günlük stok kontrolü ve erken sipariş kaydı gecikme olasılığını azaltır. Kalıntı risk 2 × 4 = 8. Risk cevabı “Kontrol etmek”.');
+ }
  function start(message=''){
   position.riskId=null;
-  container.replaceChildren();const top=box(container);
-  el(top,'h2','Risk kayıtları');
-  el(top,'p','Atanmış hedefi seçin. Her risk için ayrı bir kayıt açın. İade edilen kayıtları düzelterek yeniden gönderebilirsiniz.');
+  container.replaceChildren();
+  const top=box(container),head=box(top,'m-header');
+  el(head,'h2','Risk kayıtlarım');
+  if(writable&&allowed.length)btn(head,'Yeni risk',()=>edit());
   if(message)el(top,'p',message,'m-good');
-  if(allowed.length)btn(top,'Yeni risk',()=>edit());
-  else el(top,'p','Yeni kayıt için yöneticinizin size hedef ataması gerekir.','m-sample');
-  list(all.filter(r=>r.author===state.me),top,true);
+  intro(top);
+  if(!writable)el(top,'p','Risk girişi kapalı. Mevcut kayıtları ve grup değerlendirmelerini inceleyebilirsiniz.','m-sample');
+  else if(!allowed.length)el(top,'p','Yeni kayıt için yöneticinizin size bir hedef ataması gerekir.','m-sample');
+  else el(top,'p','Her risk için ayrı kayıt açın. Aynı faaliyete birden fazla risk ekleyebilirsiniz.','muted');
+  const mine=all.filter(r=>r.author===state.me&&!r.sources?.length);
+  if(mine.length)list(mine,top,true);
+  const shared=all.filter(r=>['merged','approved'].includes(r.status)&&(member(r.code)||reviewing(r.code)));
+  if(shared.length){
+   const group=box(container);
+   el(group,'h2','Grup değerlendirmeleri');
+   list(shared,group);
+  }
  }
  function edit(row,copy=false){
+  if(!writable||!allowed.length)return start();
   const d=row?structuredClone(row.data):{goal:allowed.find(g=>g.code===ctx.code)?.code||(allowed.length===1?allowed[0].code:''),actions:[]};
-  let saved=copy?null:row,step=copy?0:Math.min(6,Math.max(0,Number(d.step)||0)),timer,busy=false,dirty=copy,version=0,active=true;
+  d.actions??=[];
+  if(copy&&state.phases){d.actions=[];d.reason=''}
+  let saved=copy?null:row,timer,busy=false,dirty=copy,version=0,active=true;
   position.riskId=saved?.id??'';
   if(copy)ctx.mark(true);
-  const valid=()=>allowed.some(g=>g.code===d.goal)&&process(d.process)?.targets.includes(d.goal)&&process(d.process)?.nodes.some(n=>n.k===1&&n.id===d.activity&&n.unit===people[d.unit]?.key);
-  const problem=i=>stepError(d,i)||(i===0&&!valid()?'Hedef, süreç ve faaliyet eşleştirmesini yenileyin.':'');
   container.replaceChildren();
-  const wizard=box(container),head=box(wizard,'between');
+  const form=box(container),head=box(form,'m-header');
   el(head,'h2',copy?'Kopyadan yeni risk':row?'Risk değerlendirmesi':'Yeni risk');
   const leave=btn(head,'Kayıtlara dön',()=>{
    if(busy||dirty&&!confirm('Kaydedilmeyen değişiklikler kapatılsın mı?'))return;
    active=false;clearTimeout(timer);ctx.mark(false);start();
   },'plain');
-  if(row?.note&&!copy)el(wizard,'p',row.note,'m-sample');
-  const progress=el(wizard,'progress');progress.max=titles.length;progress.style.width='100%';
-  const stage=box(wizard,''),note=el(wizard,'p','','m-note');note.setAttribute('role','alert');
-  const bar=tools(wizard),status=el(wizard,'small');status.setAttribute('role','status');
-  const firstInvalid=()=>titles.findIndex((_,i)=>problem(i));
+  intro(form);
+  if(row?.note&&!copy)el(form,'p',row.note,'m-sample');
+  let legacy,legacyActions;
+  const fields=box(form,'m-fields');
+  select(fields,'Stratejik hedef',allowed.map(g=>[g.code,g.code+' · '+g.title]),d.goal,v=>{
+   Object.assign(d,{goal:v,process:'',unit:null,activity:null});sync();changed();
+  });
+  const procedure=select(fields,'Süreç',[],d.process,v=>{
+   Object.assign(d,{process:v,unit:null,activity:null});sync();changed();
+  });
+  const dep=select(fields,'Birim',[],d.unit,v=>{
+   Object.assign(d,{unit:v===''?null:+v,activity:null});sync();changed();
+   if(legacyActions)renderActions(legacyActions,d.actions,{...ctx,unit:d.unit},()=>changed());
+  });
+  const activity=select(fields,'Faaliyet',[],d.activity,v=>{
+   d.activity=v===''?null:+v;sync();changed();
+  });
+  const kpi=el(fields,'small','','wide'),linkNote=el(fields,'div','','m-note wide');
+  function options(s,items,value){
+   s.replaceChildren(new Option('Seçin',''));
+   for(const [id,name] of items)s.add(new Option(name,id));
+   s.value=value??'';
+   if(s.selectedIndex<0)s.value='';
+   s.disabled=!items.length;
+  }
+  function sync(){
+   const goal=allowed.find(g=>g.code===d.goal);
+   kpi.textContent=goal?.kpi?'Hedef göstergesi · '+goal.kpi:'';
+   kpi.hidden=!kpi.textContent;
+   const processes=goal?records.filter(r=>r.data.targets.includes(goal.code)):[];
+   const p=processes.find(r=>r.process_id===d.process)?.data;
+   const units=p?activeUnits.filter(u=>p.units.includes(u.key)&&p.nodes.some(n=>n.k===1&&n.unit===u.key)):[];
+   const selected=units.find(u=>u.id===d.unit);
+   const nodes=selected?p.nodes.filter(n=>n.k===1&&n.unit===selected.key):[];
+   options(procedure,processes.map(r=>[r.process_id,r.data.ref+' · '+r.data.name]),d.process);
+   options(dep,units.map(u=>[u.id,u.name]),d.unit);
+   options(activity,nodes.map(n=>[n.id,n.label]),d.activity);
+   d.processName=p?.name||'';
+   d.unitName=selected?.name||'';
+   d.activityName=nodes.find(n=>n.id===d.activity)?.label||'';
+   linkNote.textContent=goal&&!processes.length?'Bu hedefe bağlı süreç bulunamadı.':
+    p&&!units.length?'Bu süreçte etkin bir birime atanmış faaliyet bulunamadı.':
+    (d.process&&!p||d.unit!=null&&!selected||d.activity!=null&&!activity.value)?'Süreç değişmiş. Birim ve faaliyet seçimini yenileyin.':'';
+  }
+  sync();
+  const valid=()=>member(d.goal)&&procedure.value!==''&&dep.value!==''&&activity.value!=='';
+  function text(key,title,hint){
+   const t=el(el(fields,'label',title),'textarea');t.setAttribute('aria-label',title);
+   t.value=d[key]||'';t.placeholder=hint;t.maxLength=2000;t.rows=2;
+   t.oninput=()=>{d[key]=t.value;changed()};
+  }
+  text('cause','Neden','Riski hangi koşul doğurabilir?');
+  text('risk','Risk olayı','Bu faaliyette ne ters gidebilir?');
+  text('impact','Hedefe olası etkisi','Hangi gösterge nasıl etkilenir?');
+  text('controls','Mevcut kontroller ve kanıtları','Kim, ne sıklıkta, hangi kayıtla kontrol ediyor? Kontrol yoksa belirtin.');
+  const rating=box(form,'m-fields');
+  for(const [i,label,hint] of [[0,'Doğal risk','Kontrollerin bulunmadığını varsayın.'],[1,'Kalıntı risk','Bugün işleyen kontrolleri dikkate alın.']]){
+   const part=box(rating,'');
+   const score=el(part,'b');score.setAttribute('aria-live','polite');
+   const update=()=>{score.textContent=label+' · '+grade(scores(d)[i])};
+   update();el(part,'div',hint,'muted');
+   const pair=box(part,'m-fields');
+   for(const [key,name,labels] of [[i?'residualProb':'prob','olasılığı',odds],[i?'residualSeverity':'severity','etkisi',effects]]){
+    select(pair,label+' '+name,labels.map((t,j)=>[j+1,(j+1)+' · '+t]),d[key],v=>{d[key]=v?+v:null;changed();update()});
+   }
+  }
+  const answers=tools(form);
+  select(answers,'Risk cevabı',responses.map(x=>[x,x]),d.response,v=>{d.response=v;changed()});
+  if(ctx.ai)btn(answers,'TBBStr ile kontrol öner',()=>ctx.ai([d.goal,title(d.goal),d.processName,d.unitName,d.activityName,d.risk,d.cause,d.impact,d.controls,'5018 kapsamında kontrol eylemi, çıktı ve gösterge öner.'].filter(Boolean).join(' · ').slice(0,2350)),'plain');
+  if(!state.phases){
+   legacy=el(form,'details');el(legacy,'summary','Kontrol veya izleme eylemleri');
+   el(legacy,'p','Göndermeden önce en az bir eylem ekleyin.');
+   legacyActions=box(legacy,'');
+   renderActions(legacyActions,d.actions,{...ctx,unit:d.unit},()=>changed());
+  }
+  const note=el(form,'p','','m-note');note.setAttribute('role','alert');
+  const bar=tools(form),status=el(form,'small');status.setAttribute('role','status');
+  btn(bar,'Taslak kaydet',()=>save(),'plain');
+  btn(bar,'Grup yöneticisine gönder',()=>save(true));
   function changed(){
    version++;dirty=true;ctx.mark(true);note.textContent='';clearTimeout(timer);
    status.textContent=valid()?'Taslak otomatik kaydedilecek.':'Otomatik kayıt, faaliyet seçildiğinde başlar.';
    if(valid())timer=setTimeout(autoSave,1200);
   }
   function autoSave(){
-   if(!wizard.closest('#portal[inert]'))save(false);
+   if(dirty&&!form.closest('#portal[inert]'))save(false,true);
   }
-  async function save(submit=false){
-   if(!active||!wizard.isConnected||busy)return;
+  async function save(submit=false,automatic=false){
+   if(!active||!form.isConnected||busy)return;
    clearTimeout(timer);
-   if(!valid()){step=0;paint();note.textContent=problem(0);return}
-   const bad=firstInvalid();
-   if(submit&&bad>=0){step=bad;paint();note.textContent=problem(bad);return}
+   if(!automatic)note.textContent='';
+   if(!valid()){note.textContent='Hedef, süreç, birim ve faaliyeti seçin.';return}
+   const error=submit&&riskError(d,!state.phases);
+   if(error){
+    if(legacy&&!riskError(d))legacy.open=true;
+    note.textContent=error;
+    if(dirty)timer=setTimeout(autoSave,1200);
+    return;
+   }
    const id=saved?.id,rev=saved?.rev,v=version;
-   const data=structuredClone({...d,step});
-   busy=leave.disabled=true;if(submit)wizard.inert=true;
+   const data=structuredClone(d);
+   busy=leave.disabled=true;if(submit)form.inert=true;
    for(const b of bar.querySelectorAll('button'))b.disabled=true;
    status.textContent='Kaydediliyor…';
    let failed=false;
    try{
     const result=await ctx.rpc(submit?'submit':'save',{kind:'risk',code:d.goal,unit:d.unit,data,...(id?{id,rev}:{})});
-    if(!active||!wizard.isConnected)return;
+    if(!active||!form.isConnected)return;
+    if(!result?.id||!result.rev)throw Error('Kayıt doğrulanamadı.');
     saved=result;position.riskId=saved.id;
-    const i=all.findIndex(r=>r.id===saved.id);
-    if(i<0)all.unshift(saved);else all[i]=saved;
-    if(v===version){dirty=false;ctx.mark(false)}
-    status.textContent='Kaydedildi · Rev. '+saved.rev;note.textContent='';
-    if(submit){active=false;start('Risk değerlendirmesi onaya gönderildi.');return}
-   }catch(e){failed=true;note.textContent=e.message||'Kaydedilemedi. Yeniden deneyin.';status.textContent='Kayıt bekliyor.'}
+    for(const rows of [all,state.rows]){
+     const i=rows.findIndex(r=>r.id===saved.id);
+     if(i<0)rows.unshift(saved);else rows[i]=saved;
+    }
+    if(v===version){dirty=false;ctx.mark(false);status.textContent='Taslak kaydedildi · Revizyon '+saved.rev}
+    if(submit){active=false;start('Risk değerlendirmesi grup yöneticisine gönderildi.');return}
+   }catch{
+    failed=true;status.textContent='Kayıt bekliyor.';
+    note.textContent='Kaydedilemedi. Bağlantınızı ve risk girişinin açık olduğunu kontrol edin. Yazdıklarınız bu ekranda duruyor.';
+   }
    finally{
-    busy=leave.disabled=wizard.inert=false;
+    busy=leave.disabled=form.inert=false;
     for(const b of bar.querySelectorAll('button'))b.disabled=false;
     if(!failed&&active&&version!==v&&valid()){clearTimeout(timer);timer=setTimeout(autoSave,900)}
    }
   }
-  function paint(){
-   stage.replaceChildren();bar.replaceChildren();note.textContent='';progress.value=step+1;
-   el(stage,'h3',(step+1)+' / '+titles.length+' · '+titles[step]);
-   if(step)el(stage,'p',[d.goal,d.processName,d.unitName,d.activityName].filter(Boolean).join(' → '),'m-info');
-   const fields=box(stage,'m-fields');
-   function text(key,title,hint){
-    const t=el(el(fields,'label',title,'wide'),'textarea');t.setAttribute("aria-label",title);t.value=d[key]||'';t.placeholder=hint;t.maxLength=2000;
-    t.oninput=()=>{d[key]=t.value;changed()};
-   }
-   if(step===0){
-    select(fields,'Stratejik hedef',allowed.map(g=>[g.code,g.code+' · '+g.title]),d.goal,v=>{
-     Object.assign(d,{goal:v,process:'',processName:'',unit:null,unitName:'',activity:null,activityName:''});changed();paint();
-    }).disabled=!!saved;
-    const processes=records.filter(r=>r.data.targets.includes(d.goal));
-    select(fields,'Süreç',processes.map(r=>[r.process_id,r.data.ref+' · '+r.data.name]),d.process,v=>{
-     Object.assign(d,{process:v,processName:process(v)?.name,unit:null,unitName:'',activity:null,activityName:''});changed();paint();
-    });
-    const p=process(d.process);
-    select(fields,'Birim',people.filter(o=>p?.units.includes(o.key)).map(o=>[o.id,o.name]),d.unit,v=>{
-     Object.assign(d,{unit:v===''?null:+v,unitName:v===''?'':unit(+v),activity:null,activityName:''});changed();paint();
-    });
-    const nodes=(p?.nodes||[]).filter(n=>n.k===1&&n.unit===people[d.unit]?.key);
-    select(fields,'Faaliyet',nodes.map(n=>[n.id,n.label]),d.activity,v=>{
-     d.activity=v===''?null:+v;d.activityName=nodes.find(n=>n.id===d.activity)?.label||'';changed();
-    });
-    if(d.goal)el(stage,'small',goals.find(g=>g.code===d.goal)?.kpi||'');
-    if(d.goal&&!processes.length)el(stage,'p','Bu hedefe bağlı süreç bulunamadı.','m-note');
-   }
-   if(step===1){
-    text('cause','Neden','Örneğin iş emri ve saha kaydının eşleştirilmemesi');
-    text('risk','Risk olayı','Örneğin tamamlanmamış onarımın kapanmış görünmesi');
-    text('impact','Hedefe olası etkisi','Örneğin tekrar iş maliyeti ve ulaşımda gecikme');
-   }
-   if(step===2||step===4){
-    const after=step===4;
-    el(fields,'small',after?'Yalnızca bugün işleyen kontrolleri dikkate alın.':'Kontrollerin bulunmadığını varsayın.','wide');
-    const line=el(stage,'p','','m-info');
-    const update=()=>{line.textContent='Olasılık × Etki · '+grade(scores(d)[after?1:0])};
-    for(const [key,name,labels] of [[after?'residualProb':'prob','Olasılık',odds],[after?'residualSeverity':'severity','Etki',effects]]){
-     select(fields,name,labels.map((t,i)=>[i+1,(i+1)+' · '+t]),d[key],v=>{d[key]=v?+v:null;changed();update()});
-    }
-    update();
-   }
-   if(step===3)text('controls','Mevcut kontroller ve kanıtları','Kim, hangi sıklıkta, hangi kayıt üzerinden kontrol ediyor? Kontrol yoksa belirtin.');
-   if(step===5){
-    select(fields,'Risk cevabı',responses.map(x=>[x,x]),d.response,v=>{d.response=v;changed()});
-    el(stage,'p','Kabul edilen riskler için de en az bir izleme eylemi tanımlayın.');
-    renderActions(box(stage,''),d.actions,{...ctx,unit:d.unit},()=>changed());
-    if(ctx.ai)btn(stage,'TBBStr ile kontrol öner',()=>ctx.ai([d.goal,d.processName,d.unitName,d.activityName,d.risk,d.cause,d.impact,d.controls,'5018 kapsamında kontrol eylemi, çıktı ve gösterge öner.'].join(' · ').slice(0,2350)),'plain');
-   }
-   if(step===6)details(stage,d);
-   if(step>0)btn(bar,'Önceki',()=>{step--;paint();changed()},'plain');
-   btn(bar,'Taslağı kaydet',()=>save());
-   if(step<6)btn(bar,'Sonraki',()=>{const error=problem(step);if(error){note.textContent=error;return}step++;paint();changed()});
-   else btn(bar,'Onaya gönder',()=>save(true));
-  }
-  paint();
  }
-
  function report(){
   const matrix=mode==='matrix',strategy=mode==='strategy';
   const base=all.filter(r=>r.status==='approved');
@@ -246,7 +290,7 @@ export function renderRisk(host,ctx){
    el(doc,'p',[heading,submitted?'Gönderilen öneriler':'Onaylı kayıtlar',goal||'Tüm hedefler',unitFilter?unit(+unitFilter):'Tüm birimler',date(Date.now())].join(' · '));
    const count=rows.filter(r=>scores(r.data)[1]>=12).length;
    const avg=i=>n?number(rows.reduce((s,r)=>s+scores(r.data)[i],0)/n):'—';
-   const total=rows.reduce((s,r)=>s+r.data.actions.length,0);
+   const total=rows.reduce((s,r)=>s+(r.data.actions||[]).length,0);
    const lines=[
     ['Kapsam',n+' risk, '+new Set(rows.map(r=>r.code)).size+' hedef ve '+new Set(rows.map(r=>r.unit)).size+' birim. '+total+' kontrol veya izleme eylemi tanımlandı.'],
     ['Risk düzeyi',n?'Ortalama doğal risk '+avg(0)+', ortalama kalıntı risk '+avg(1)+'. '+count+' risk (%'+number(count*100/n)+') yüksek veya çok yüksek düzeydedir.':'Bu kapsamda risk kaydı bulunamadı.']
@@ -294,7 +338,7 @@ export function renderRisk(host,ctx){
     ['Riskler',[['Hedef','Birim','Süreç','Faaliyet','Neden','Risk','Sonuç','Olasılık','Etki','Doğal puan','Kontroller','Kalıntı olasılık','Kalıntı etki','Kalıntı puan','Cevap','Revizyon','Tarih'],...filtered.map(r=>{
      const d=r.data;return [r.code,unit(r.unit),d.processName,d.activityName,d.cause,d.risk,d.impact,d.prob,d.severity,scores(d)[0],d.controls,d.residualProb,d.residualSeverity,scores(d)[1],d.response,r.rev,date(r.updated)];
     })]],
-    ['Eylemler',[['Hedef','Risk','Eylem','Sorumlu','İş birliği','Çıktı','Gösterge','Bitiş'],...filtered.flatMap(r=>r.data.actions.map(a=>[r.code,r.data.risk,a.text,unit(a.unit),(a.partners||[]).map(unit).join(', '),a.output,a.indicator,a.due]))]]
+    ['Eylemler',[['Hedef','Risk','Eylem','Sorumlu','İş birliği','Çıktı','Gösterge','Bitiş'],...filtered.flatMap(r=>(r.data.actions||[]).map(a=>[r.code,r.data.risk,a.text,unit(a.unit),(a.partners||[]).map(unit).join(', '),a.output,a.indicator,a.due]))]]
    ]));
    const reportDoc=doc.cloneNode(true);
    if(matrix){
@@ -315,8 +359,8 @@ export function renderRisk(host,ctx){
  if(mode==='entry'){
   const id=position.riskId===undefined?ctx.id:position.riskId;
   const target=all.find(r=>r.id===id&&r.author===state.me&&['draft','returned'].includes(r.status));
-  if(target&&allowed.some(g=>g.code===target.code))edit(target);
-  else if(position.riskId===''&&allowed.length||position.riskId===undefined&&allowed.some(g=>g.code===ctx.code))edit();
+  if(writable&&target&&member(target.code))edit(target);
+  else if(writable&&(position.riskId===''&&allowed.length||position.riskId===undefined&&member(ctx.code)))edit();
   else start();
  }else report();
 }
