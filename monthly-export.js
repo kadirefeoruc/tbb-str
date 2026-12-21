@@ -27,16 +27,37 @@ function pack(files){
 const ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const relationships=rows=>'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+rows.map(([key,path],i)=>'<Relationship Id="r'+i+'" Type="'+rel+'/'+key+'" Target="'+path+'"/>').join('')+'</Relationships>';
-export function workbook(tables){
+export function workbook(tables,layout){
  const sheets=tables.map(([name],i)=>'<sheet name="'+escapeXml(name)+'" sheetId="'+(i+1)+'" r:id="r'+i+'"/>').join('');
  const files=[['_rels/.rels',relationships([['officeDocument','xl/workbook.xml']])],
   ['xl/workbook.xml','<workbook xmlns="'+ns+'" xmlns:r="'+rel+'"><sheets>'+sheets+'</sheets></workbook>'],
-  ['xl/_rels/workbook.xml.rels',relationships(tables.map((_,i)=>['worksheet','worksheets/s'+i+'.xml']))]];
+  ['xl/_rels/workbook.xml.rels',relationships([...tables.map((_,i)=>['worksheet','worksheets/s'+i+'.xml']),...(layout?[['styles','styles.xml']]:[])])]];
  const override=(path,type)=>'<Override PartName="/xl/'+path+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.'+type+'+xml"/>';
  let types='<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'+override('workbook','sheet.main');
+ if(layout){
+  types+=override('styles','styles');
+  files.push(['xl/styles.xml',`<styleSheet xmlns="${ns}">
+   <fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/></font><font><b/><sz val="14"/><color rgb="FF332D72"/></font></fonts>
+   <fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF5146A6"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEEF0FC"/></patternFill></fill></fills>
+   <borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+   <cellXfs count="3">${[0,1,2].map(j=>`<xf numFmtId="0" fontId="${j}" fillId="${j?j+1:0}" borderId="0" xfId="0" applyFill="1" applyFont="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>`).join('')}</cellXfs>
+   <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`]);
+ }
  tables.forEach(([name,rows],i)=>{
   const path='worksheets/s'+i;
   types+=override(path,'worksheet');
+  if(layout){
+   const {widths,bands,breaks}=layout,merges=[];
+   const cols=widths.map((w,k)=>`<col min="${k+1}" max="${k+1}" width="${w}" customWidth="1"/>`).join('');
+   const body=rows.map((r,k)=>{
+    if(r.length<widths.length)merges.push(`<mergeCell ref="${r.length===1?'A':'B'}${k+1}:F${k+1}"/>`);
+    const lines=Math.max(...r.map((v,j)=>String(v).split('\n').reduce((n,t)=>n+Math.max(1,Math.ceil(t.length/((j===r.length-1?widths.slice(j).reduce((a,b)=>a+b):widths[j])*.7))),0)));
+    return `<row r="${k+1}" ht="${Math.min(405,12+lines*19)}" customHeight="1">${r.map(v=>`<c s="${bands[k]}" t="inlineStr"><is><t xml:space="preserve">${escapeXml(v)}</t></is></c>`).join('')}</row>`;
+   }).join('');
+   const split=breaks.length?`<rowBreaks count="${breaks.length}" manualBreakCount="${breaks.length}">${breaks.map(id=>`<brk id="${id}" max="16383" man="1"/>`).join('')}</rowBreaks>`:'';
+   files.push(['xl/'+path+'.xml',`<worksheet xmlns="${ns}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><cols>${cols}</cols><sheetData>${body}</sheetData><mergeCells count="${merges.length}">${merges.join('')}</mergeCells><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>${split}</worksheet>`]);
+   return;
+  }
   const headers=rows[0].length<rows[1]?.length?2:1;
   const cols=rows[headers-1].map((cell,j)=>{
    const width=Math.min(48,Math.max(14,...rows.slice(0,150).map(r=>String(r[j]??'').length+3)));

@@ -1,3 +1,4 @@
+import {sections,excel,pdf} from './flow-export.js?v=export35';
 import {lanes} from './lanes.js?v=fen24';
 import {categories,units,kinds,latest,measure,validate} from './flow-model.js?v=olcu33';
 import {draw,contains,decisionMinY} from './flow-drawing.js?v=ok34';
@@ -59,20 +60,40 @@ export async function openFlows(member,request,token,bridge={}){
   const search=el(root,'input');search.type='search';search.placeholder='Süreç adı veya referans numarası ara';search.setAttribute('aria-label','Süreç ara');
   el(root,'p',all.length+' süreç · '+targets.length+' hedef · '+units.length+' müdürlük');
   const bar=row(root);
-  for(const v of ['Hedef','Kategori','Birim'])button(bar,v,()=>{view=v;tree()}).className=v===view?'active':'';
+  for(const v of ['Hedef','Kategori','Birim','Süreç'])button(bar,v,()=>{view=v;tree()}).className=v===view?'active':'';
   if(manager)button(bar,'+ Yeni süreç',()=>edit({process_id:crypto.randomUUID(),revision:0,data:{name:'',category:categories[0],targets:[],units:[],nodes:[],edges:[],metrics:[]}}));
+  const downloads=row(root),status=el(downloads,'small');
+  status.setAttribute('role','status');
+  let grouped=[];
+  function download(format){
+   try{
+    const parts=sections(grouped,view,goals,display);
+    if(!parts.length)return;
+    const link=document.createElement('a');
+    link.href=URL.createObjectURL(format==='pdf'?pdf(parts):excel(parts));
+    link.download='TBB-STR-'+view+'-Hiyerarşisi.'+format;
+    document.body.append(link);link.click();link.remove();
+    setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+    status.textContent=format.toUpperCase()+' hazır · '+parts.length+' süreç kaydı';
+   }catch{status.textContent='Dosya oluşturulamadı. Lütfen yeniden deneyin.'}
+  }
+  const buttons=[button(downloads,'PDF indir',()=>download('pdf')),button(downloads,'Excel indir',()=>download('xlsx'))];
+  downloads.append(status);
   const results=el(root,'div');
   function list(){
   results.replaceChildren();
   const term=search.value.trim().toLocaleLowerCase('tr');
-  const groups=view==='Hedef'?goals:(view==='Kategori'?categories:units).map(x=>[x,display(x)]);
-  for(const [key,title] of groups){
-   const rows=all.filter(r=>(r.data.ref+' '+r.data.name).toLocaleLowerCase('tr').includes(term)).filter(({data:p})=>view==='Hedef'?p.targets.includes(key):view==='Kategori'?p.category===key:p.units.includes(key));
+  const found=all.filter(r=>(r.data.ref+' '+r.data.name).toLocaleLowerCase('tr').includes(term));
+  const groups=view==='Hedef'?goals:view==='Süreç'?found.map(r=>[r.process_id,r.data.ref+' · '+r.data.name]):(view==='Kategori'?categories:units).map(x=>[x,display(x)]);
+  grouped=groups.map(([key,title])=>[key,title,found.filter(({data:p,process_id})=>view==='Süreç'?process_id===key:view==='Hedef'?p.targets.includes(key):view==='Kategori'?p.category===key:p.units.includes(key))]);
+  buttons.forEach(b=>b.disabled=!grouped.some(g=>g[2].length));
+  status.textContent=(term?'Arama sonuçları':'Tüm süreçler')+' · '+view+' görünümündeki tüm dallar açık olarak indirilir.';
+  for(const [key,title,rows] of grouped){
    if(term&&!rows.length)continue;
    const group=branch(results,title+' ('+rows.length+')');
    if(term)group.parentElement.open=true;
    for(const r of rows){
-    const p=r.data,sub=branch(group,p.ref+' · '+p.name);
+    const p=r.data,sub=view==='Süreç'?group:branch(group,p.ref+' · '+p.name);
     button(sub,'Akışı ve göstergeleri aç',()=>edit(structuredClone(r)));
     for(const u of p.units.filter(u=>view!=='Birim'||u===key)){
      const list=branch(sub,display(u));
