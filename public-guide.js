@@ -1,3 +1,4 @@
+import {assistantWindow} from './assistant-window.js?v=robot45';
 import {standards} from './standards.js?v=rev26';
 // Bu ders demosu yalnızca ziyaretçinin görebildiği yayımlanmış verilerde arama yapar.
 import {contact,unitLabel,managerLabel} from './civic.js?v=org42';
@@ -69,27 +70,20 @@ export function lookupPublicQuestion({people,unitId,records=[],live},question){
  return answer(text,d.name+' · '+tab,'org',d.id,tab);
 }
 export function publicGuide(get,go){
- const root=document.createElement('div');
- root.id='citizenGuide';
- root.innerHTML=`<button type="button" aria-haspopup="dialog" aria-label="TBBStr kamuoyu asistanı">✦ TBBStr</button>
- <dialog aria-label="TBBStr kamuoyu asistanı"><header><strong>✦ TBBStr · Kamuoyu</strong><button type="button" aria-label="Kapat">×</button></header>
- <form><strong>Yapay zekâ asistanı · Ders demosu</strong>
- <small>Yayımlanan bilgileri bu sayfada arar. Yapay zekâ servisine bağlanmaz, token tüketmez. Eğitim verileri temsilidir.</small>
+ const ui=assistantWindow({id:'citizenGuide',label:'TBBStr kamuoyu asistanı',subtitle:'Kamuoyu · Ders demosu',content:`
+ <form><small>Yayımlanmış eğitim verilerinde arama yapar. Yapay zekâ servisine bağlanmaz, kota kullanmaz.</small>
  <label for="citizenQuestion">Hangi bilgiyi arıyorsunuz?</label>
  <input id="citizenQuestion" autocomplete="off" maxlength="220" placeholder="Birim adı ve sorunuzu yazın" required>
  <button type="submit">Bilgiyi bul</button>
- <div class="suggestions"></div><div role="status"></div></form></dialog>`;
- document.body.append(root);
- const modal=root.querySelector('dialog'),form=root.querySelector('form'),input=form.querySelector('input'),out=form.querySelector('[role=status]');
- root.firstElementChild.onclick=()=>{
+ <div role="status"></div><div class="suggestions"></div></form>`});
+ const {form,input}=ui,out=form.querySelector('[role=status]');
+ ui.launcher.onclick=()=>{
   const state=get(),people=state?.people||[],fen=people.find(d=>d.id===0),law=people.find(d=>d.id===15);
   const suggestions=form.querySelector('.suggestions');suggestions.replaceChildren();
   const items=[fen&&serviceRows(fen).some(r=>norm(r[0]).includes('izgara'))&&fen.name+' ızgara temizliği kaç gün sürer?',fen&&fen.name+' yöneticisi kim?',law&&law.name+' personel gideri','Yol bakım süreci','Stratejik plan'];
   for(const q of items.filter(Boolean))option(suggestions,q,()=>{input.value=q;form.requestSubmit()});
-  modal.showModal();input.focus();
+  ui.show();ui.focus();
  };
- modal.querySelector('header button').onclick=()=>modal.close();
- modal.onclose=()=>{input.value='';out.replaceChildren()};
  function option(host,label,fn){
   const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;host.append(b);
  }
@@ -98,7 +92,7 @@ export function publicGuide(get,go){
   const state=get();if(!state){out.textContent='Kamuoyu kayıtları henüz hazır değil.';return}
   const {text,label,view,id,tab}=lookupPublicQuestion(state,input.value);
   out.textContent=text;
-  option(out,label+' →',()=>{modal.close();go(view,id,tab)});
+  option(out,label+' →',()=>go(view,id,tab));
  };
- return ()=>{modal.close();root.remove()};
+ return ui.dispose;
 }

@@ -17,7 +17,7 @@ import {workspaceViews,menuGroups,navigation,helpBar} from './navigation.js?v=ha
 import {workspace} from './workspace.js?v=team43';
 import {pageModel,identity,editCopy,isPageText} from './page-copy.js?v=str41';
 import {attainment,unitAttainment,unitMeasures,summarize,strategicMeasure,overview} from './budget-progress.js?v=denk31';
-import {publicGuide} from './public-guide.js?v=org42';
+import {publicGuide} from './public-guide.js?v=robot45';
 import {breakdown} from './expenses.js?v=cost25';
 import {lanes} from './lanes.js?v=fen24';
 import {sequence} from './fen.js?v=role30';
@@ -224,13 +224,7 @@ export function createPortal(request){
    retry:()=>{if(canLeave())load(bridge)},
    mark:value=>{if(host.isConnected)dirty=value},
    monthly:(row,action,index)=>go('monthly',action.unit,row.kind,{transfer:{row,action,index}}),
-   ai:text=>{
-    const launcher=document.querySelector('#tbb-assist>button');
-    if(!launcher)return;
-    launcher.click();
-    const field=document.querySelector('#tbb-assist textarea[name=question]');
-    if(field){field.value=text;field.dispatchEvent(new Event('input',{bubbles:true}));field.focus()}
-   }
+   ai:text=>bridge.openAssistant?.(text)
   },brief);
  }
 
@@ -272,6 +266,7 @@ export function createPortal(request){
    if(key===view)b.setAttribute('aria-current','page');
   }
   for(const key of special)document.getElementById(key).hidden=key!==view;
+  if(session)queueMicrotask(()=>bridge?.refreshAssistant?.());
   root.replaceChildren();notice.replaceChildren();
   stamp.hidden=view==='org'&&unitId!==null;
   const relevant=['catalog','hierarchy'].includes(view)?records:['directory','org','program'].includes(view)?people:view==='bulletins'?news:['home','monitor'].includes(view)?[...people,...news,...records]:[];
@@ -312,7 +307,7 @@ export function createPortal(request){
   }
   if(view==='guide'){
    heading('TBB STR · ATÖLYE','Kullanım kılavuzu','Adımları ayrı sekmede açarak uygulama ile yan yana takip edebilirsiniz.');
-   const link=el(root,'a','Kılavuzu ayrı sekmede aç ↗');link.href='./kilavuz.html?v=har44';link.target='_blank';link.rel='noopener';
+   const link=el(root,'a','Kılavuzu ayrı sekmede aç ↗');link.href='./kilavuz.html?v=robot45';link.target='_blank';link.rel='noopener';
    const frame=el(root,'iframe');frame.src=link.href;frame.title='TBB STR kullanım kılavuzu';frame.style.cssText='display:block;width:100%;height:72vh;margin-top:14px;border:none;border-radius:16px;background:white';
    return;
   }
@@ -1241,12 +1236,12 @@ export function createPortal(request){
   lastPublic=JSON.stringify(data);
  }
  async function syncPublic(){
-  if(session||syncing||updating||!ready||document.hidden||document.querySelector('dialog[open]')||!['home','org','directory','monitor','bulletins','program','performance','goals','publicActions'].includes(view))return;
+  if(session||syncing||updating||!ready||document.hidden||document.querySelector('dialog[open]:not(.assistantWindow dialog)')||!['home','org','directory','monitor','bulletins','program','performance','goals','publicActions'].includes(view))return;
   const current=bridge;
   syncing=true;
   try{
    const id=loadId,data=await readPublic();
-   if(id!==loadId||current!==bridge||session||document.querySelector('dialog[open]')||(!failed&&lastPublic===JSON.stringify(data)))return;
+   if(id!==loadId||current!==bridge||session||document.querySelector('dialog[open]:not(.assistantWindow dialog)')||(!failed&&lastPublic===JSON.stringify(data)))return;
    const restore=preserveScreen(root,view);
    applyPublic(data);failed=false;await render();restore();
   }catch{if(current===bridge&&!session&&!updating&&!failed){failed=true;el(notice,'span','Güncelleme alınamadı. Son alınan veriler gösteriliyor.')}}

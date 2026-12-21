@@ -28,7 +28,6 @@
  #flows .row{row-gap:6px}
  #flows :is(button,select,input){font-size:.92rem}
  #flows summary,.plan summary{line-height:1.45}
- #tbb-assist>button,#citizenGuide>button{font-size:13px;padding:10px 15px;right:14px;bottom:14px}
  #portal .townIntro h1{font-size:clamp(25px,2.8vw,39px)}
  .townIntro p{font-size:15px}
  .shortcuts svg.glyph{width:27px;height:27px}

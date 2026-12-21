@@ -1,4 +1,5 @@
-import { createPortal } from "./portal.js?v=har44";
+import {assistantWindow} from './assistant-window.js?v=robot45';
+import { createPortal } from "./portal.js?v=robot45";
 import { openFlows } from "./flows.js?v=har44";
 import { mountUserAdmin, unmountUserAdmin } from "./user-admin.js?v=team43";
 
@@ -219,30 +220,38 @@ configure().then(()=>{
 
 import {goals as aiGoals} from './plan-data.js';
 function mountAssistant(bridge,token){
- const root=document.createElement('div');
- root.id='tbb-assist';
- root.innerHTML=`<button type="button" aria-haspopup="dialog" aria-label="TBBStr asistanı">✦ TBBStr</button>
- <dialog aria-label="TBBStr eğitim asistanı"><header><strong>✦ TBBStr · 5018</strong><button type="button" aria-label="Kapat">×</button></header>
- <form><b role="status"></b><small>5018 sayılı Kanun ve bağlı düzenlemelerden seçili özetler ile 79 genel şart kullanılır. Eğitim yanıtını resmî metinden kontrol edin.</small>
+ const ui=assistantWindow({id:'tbb-assist',label:'TBBStr eğitim asistanı',subtitle:'5018 · Eğitim asistanı',content:`
+ <form><b role="status"></b>
  <small data-context></small>
- <fieldset><label>Sorunuz<textarea name="question" rows="5" maxlength="2400" required placeholder="Örneğin, KOS 2.2 kapsamında görevler yazılı ama personele duyurulmamış. Hangi eylemi ve kanıtı önerirsiniz?"></textarea></label>
- <small>Sorunuz ve yukarıda belirtilen ekran bağlamı OpenAI’a gönderilir. Kişisel veya gizli bilgi yazmayın.</small>
+ <div hidden class="aiPending">
+  <small>Bu sayfadan yeni bir soru geldi. Mevcut sorunuz değiştirilsin mi?</small>
+  <button type="button">Yeni soruyu kullan</button><button type="button">Yazdığımı koru</button>
+ </div>
+ <fieldset><label>Sorunuz<textarea name="question" rows="3" autocomplete="off" maxlength="2400" required placeholder="Tespitinizi veya riskinizi yazıp bir eylem önerisi isteyin."></textarea></label>
+ <small>Soru ve ekran bağlamı OpenAI’a gönderilir. Kişisel veya gizli bilgi yazmayın.</small>
  <button type="submit">Sor · 1 sorgu</button></fieldset>
- <output aria-live="polite"></output><section hidden data-sources></section>
+ <output aria-live="polite"></output>
  <div hidden class="aiActions"><button type="button">Kopyala</button><button type="button">Eylem taslağı</button></div>
- <div hidden contenteditable="plaintext-only" aria-label="Düzenlenebilir eylem taslağı" style="white-space:pre-wrap;border:1px solid #aaa;padding:12px;border-radius:10px"></div>
- </form></dialog>`;
- document.body.append(root);
- const dialog=root.querySelector('dialog'),form=root.querySelector('form'),fields=form.querySelector('fieldset'),out=form.querySelector('output'),quota=form.querySelector('b');
+ <div hidden contenteditable="plaintext-only" aria-label="Düzenlenebilir eylem taslağı"></div>
+ <section hidden data-sources></section>
+ <details><summary>Kaynaklar ve kapsam</summary><small>5018 sayılı Kanun, bağlı düzenlemelerden seçili özetler ve 79 genel şart kullanılır. Eğitim yanıtını resmî metinden kontrol edin.</small></details>
+ </form>`});
+ const {root,dialog,form,launcher}=ui,fields=form.querySelector('fieldset'),out=form.querySelector('output'),quota=form.querySelector('b');
+ const submitQuestion=fields.querySelector('button'),pending=form.querySelector('.aiPending');
  const question=form.elements.question,refs=form.querySelector('[data-sources]'),info=form.querySelector('[data-context]');
  const actions=form.querySelector('.aiActions'),note=form.querySelector('[contenteditable]');
- let busy=false,epoch=0,context={},lastCode='',scope='';
+ let busy=false,epoch=0,context={},lastCode='',proposal='';
  const remember=e=>{
   const row=e.target.closest('.standards tbody tr');
-  if(row)lastCode=row.cells[0].textContent;
+  if(row){lastCode=row.cells[0].textContent;updateContext()}
  };
  document.addEventListener('focusin',remember);
- root.dispose=()=>document.removeEventListener('focusin',remember);
+ root.dispose=()=>{
+  ++epoch;
+  document.removeEventListener('focusin',remember);
+  delete bridge.openAssistant;delete bridge.refreshAssistant;
+  ui.dispose();
+ };
  actions.firstChild.onclick=async()=>{
   const links=Array.from(refs.querySelectorAll('a'),a=>a.textContent+' '+a.href);
   try{await navigator.clipboard.writeText([note.hidden?out.textContent:note.innerText,...links].join('\n'));actions.firstChild.textContent='Kopyalandı'}
@@ -253,32 +262,51 @@ function mountAssistant(bridge,token){
  const limit=q=>{
   const left=Math.max(0,q.cap-q.used);
   quota.textContent=left+' / '+q.cap+' sorgu kaldı';
-  fields.disabled=!left;
+  fields.disabled=submitQuestion.disabled=!left;
   if(!left)quota.textContent+=' · Yöneticinizle temasa geçin, sorgu kotanız doldu.';
  };
  const fetchLimit=async()=>{
-  const stamp=++epoch;fields.disabled=true;quota.textContent='Kota kontrol ediliyor…';
+  const stamp=++epoch;submitQuestion.disabled=true;quota.textContent='Kota kontrol ediliyor…';
   try{const q=await request('/rest/v1/rpc/str_ai',{method:'POST',token,body:{op:'mine'}});if(stamp===epoch)limit(q)}
   catch{if(stamp===epoch)quota.textContent='Kota alınamadı. Oturumu ve bağlantıyı kontrol edin.'}
  };
- root.querySelector('button').onclick=async()=>{
-  dialog.showModal();if(busy)return;
+ function updateContext(){
+  if(!dialog.open)return;
   const c=bridge.context(),p=c.records?.find(r=>r.process_id===c.flow)?.data;
   const unit=c.people?.[c.unitId]||c.people?.find(d=>d.key===p?.owner)||c.people?.[c.assignment?.unit];
-  const goal=aiGoals.find(x=>x.code===c.track);
+  const goal=(bridge.goals?.()||aiGoals).find(x=>x.code===c.track);
   const rows=c.view==='control'?[...document.querySelectorAll('.standards tbody tr')]:[];
   const code=rows.length===1?rows[0].cells[0].textContent:rows.find(r=>r.cells[0].textContent===lastCode)?.cells[0].textContent;
   const mod=document.querySelector('#navigation [aria-current="page"]')?.textContent.trim();
   const label=[mod,unit?.name,goal?.code,p?.name,code].filter(Boolean).join(' · ');
-  if(scope!==label){clear();form.reset();scope=label}
   context={modul:mod,birim:unit&&[unit.name,unit.mission,unit.duty],hedef:goal&&[goal.code,goal.title,goal.kpi],surec:p&&[p.ref,p.name,p.targets],sart:code};
-  info.textContent='Bağlam · '+label+(unit?' · Birimin görev özeti':'')+'. Tespit ve riskinizi sorunuza ekleyin.';
-  await fetchLimit();if(dialog.open&&!fields.disabled)question.focus();
- };
- dialog.querySelector('button').onclick=()=>dialog.close();
- question.oninput=clear;
+  info.textContent='Bağlam · '+(label||'TBB STR Belediyesi')+(unit?' · Birimin görev özeti':'');
+ }
+ function useProposal(){
+  if(busy)return;
+  question.value=proposal;proposal='';pending.hidden=true;
+  ui.focus();updateContext();
+ }
+ pending.querySelector('button').onclick=useProposal;
+ pending.lastElementChild.onclick=()=>{proposal='';pending.hidden=true;ui.focus()};
+ function open(text=''){
+  const wasOpen=dialog.open;
+  ui.show();updateContext();
+  if(text&&text!==question.value){
+   proposal=text;
+   if(!question.value.trim()&&!busy)useProposal();
+   else pending.hidden=false;
+  }
+  if(!wasOpen&&!busy)fetchLimit();
+  ui.focus();
+ }
+ bridge.openAssistant=open;
+ bridge.refreshAssistant=updateContext;
+ launcher.onclick=()=>open();
  form.onsubmit=async e=>{
-  e.preventDefault();if(busy||fields.disabled||!question.value.trim())return;
+  e.preventDefault();if(busy||fields.disabled||submitQuestion.disabled||!question.value.trim())return;
+  updateContext();
+  pending.hidden=true;proposal='';pending.querySelector('button').disabled=true;
   clear();fields.disabled=busy=true;out.textContent='Dayanaklar inceleniyor…';
   try{
    const r=await request('/functions/v1/tbbstr',{token,method:'POST',body:{question:question.value.trim(),context}});
@@ -288,11 +316,16 @@ function mountAssistant(bridge,token){
    for(const s of r.sources){
     const url=new URL(s.url);
     if(url.protocol!=='https:'||!['www.mevzuat.gov.tr','ms.hmb.gov.tr'].includes(url.hostname))continue;
-    const a=document.createElement('a');a.href=url.href;a.target='_blank';a.rel='noopener noreferrer';a.textContent=s.title+' ↗';a.style.display='block';a.style.margin='10px 0';
+    const a=document.createElement('a');a.href=url.href;a.target='_blank';a.rel='noopener noreferrer';a.textContent=s.title+' ↗';
     const detail=document.createElement('details'),summary=document.createElement('summary');
     summary.textContent='Dayanak özeti';detail.append(summary,document.createTextNode(s.summary));refs.append(a,detail);
    }
   }catch{out.textContent='Yanıt alınamadı. Bağlantınızı ve oturumunuzu kontrol edin.'}
-  finally{if(root.isConnected)await fetchLimit();busy=false;if(dialog.open)out.scrollIntoView({block:'nearest'})}
+  finally{
+   if(root.isConnected)await fetchLimit();
+   busy=false;pending.querySelector('button').disabled=false;
+   // Keep the main page and its focused field still while a response arrives.
+   if(dialog.open&&pending.hidden)form.scrollTop+=out.getBoundingClientRect().top-form.getBoundingClientRect().top-10;
+  }
  };
 }
