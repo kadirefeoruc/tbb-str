@@ -1,6 +1,6 @@
 import {units,categories} from './flow-model.js?v=olcu33';
 import {sequence} from './fen.js?v=role30';
-import {hierarchyFile} from './hierarchy-export.js?v=rap40';
+import {hierarchyFile} from './hierarchy-export.js?v=har44';
 
 const views=['Hedef','Birim','Kategori','Süreç'];
 const names=['Stratejik hedef','Müdürlük','Süreç kategorisi','Süreç'];
@@ -63,6 +63,13 @@ export function hierarchyModel({records,published,display:label=x=>x,roleFor=()=
    break;
  }
  return {view,approved,unit,search:search.trim(),detailed:detail==='detailed',display,goals,objectives,groups,rows,stats};
+}
+
+export function downloadHierarchy(format,model,filename){
+ const link=document.createElement('a'),url=URL.createObjectURL(hierarchyFile(format,model));
+ link.href=url;link.download=filename+'.'+format;
+ document.body.append(link);
+ try{link.click()}finally{link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
 }
 
 function el(host,tag,text='',cls=''){
@@ -154,7 +161,7 @@ export function hierarchy(root,options){
   scope.value=state.unit;
  }
  scopeOptions();
- const detail=select('Rapor türü','detail',[['detailed','Ayrıntılı'],['summary','Özet']]);
+ const detail=select('Rapor türü','detail',[['detailed','Ayrıntılı · Harita ve akışlar'],['summary','Özet · Yalnız harita']]);
  const search=el(el(filters,'label','Süreç ara'),'input');search.type='search';search.name='search';
  search.placeholder='Süreç adı veya referans no';search.value=state.search;
  search.oninput=()=>{state.search=search.value;render()};
@@ -197,9 +204,9 @@ export function hierarchy(root,options){
    const cell=el(stats,'div');el(cell,'strong',counts[key].toLocaleString('tr-TR'));el(cell,'span',name);
   }
   heading.textContent=(unit?model.display(unit):'Tüm kurum')+' · '+(detailed?'Ayrıntılı':'Özet')+' rapor';
-  hint.textContent=(view==='Birim'?'Her müdürlüğün kendi faaliyetleri listelenir. ':view==='Hedef'?'Ortak süreçler ilgili her hedefin altında yer alır. ':'')+
+  hint.textContent=(view==='Birim'?'Listede her müdürlüğün kendi faaliyetleri görünür. ':view==='Hedef'?'Harita amaç → hedef → süreç kodu ve adı sırasındadır. Ortak süreçler ilgili her hedefin altında yer alır. ':'')+
    (unit?'Sayılar seçili müdürlüğün katıldığı süreçleri ve tüm ortaklarını kapsar. ':'')+
-   'Dosyaya tüm kırılımlar açık aktarılır.';
+   (detailed?'PDF’nin ilk sayfalarında ve Excel’in ilk sayfasında tüm dallar açık gösterilir. Ardından aynı sırada süreç çizimleri gelir. Her birim ayrı bir sütunda yer alır.':'Özet dosyasında yalnızca tüm dalları açık hiyerarşi haritası yer alır.');
   tree.replaceChildren();
   if(!rows.length){
    el(tree,'p',approved&&unavailable?'Onay bilgisi yüklenemedi.':approved&&!unit&&!model.search?'Henüz onaylanmış süreç yok.':'Bu filtrelerle eşleşen süreç yok.','hierEmpty');
@@ -210,10 +217,7 @@ export function hierarchy(root,options){
  function download(format){
   if(!model.rows.length)return;
   try{
-   const file=hierarchyFile(format,model);
-   const link=el(main,'a');link.href=URL.createObjectURL(file);
-   link.download=['TBB-STR',model.view,model.detailed?'Ayrıntılı':'Özet',model.approved?'Onaylı':'Tümü'].join('-')+'.'+format;
-   const url=link.href;link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+   downloadHierarchy(format,model,['TBB-STR',model.view,model.detailed?'Ayrıntılı':'Özet',model.approved?'Onaylı':'Tümü'].join('-'));
    status.textContent=(format==='pdf'?'PDF':'Excel')+' hazır · '+model.stats.processes+' farklı süreç';
   }catch{status.textContent='Dosya oluşturulamadı. Sayfayı yenileyip yeniden deneyin.'}
  }

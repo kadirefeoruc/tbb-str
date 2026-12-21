@@ -1,5 +1,5 @@
 import {assistant} from './flow-ai.js?v=ai36';
-import {sections,excel,pdf} from './flow-export.js?v=rap40';
+import {hierarchyModel,downloadHierarchy} from './hierarchy.js?v=har44';
 import {lanes} from './lanes.js?v=fen24';
 import {categories,units as initialUnits,kinds,latest,measure,validate} from './flow-model.js?v=olcu33';
 import {draw,contains,decisionMinY} from './flow-drawing.js?v=ok34';
@@ -37,10 +37,11 @@ export async function openFlows(member,request,token,bridge={}){
  const api='/rest/v1/process_versions';
  let targets=[],versions=[],releases=[],view='Hedef',goals=[],epoch=0,active=null;
  const blank=()=>({process_id:crypto.randomUUID(),revision:0,data:{name:'',category:categories[0],targets:[],units:[],nodes:[],edges:[],metrics:[]}});
- function goalLabels(){
+ function currentGoals(){
   const names=new Map((bridge.goals?.()||[]).map(t=>[t.code,t.title]));
-  return targets.map(t=>[t.code,t.code+' · '+(names.get(t.code)||t.title)]);
+  return targets.map(t=>({...t,title:names.get(t.code)||t.title}));
  }
+ function goalLabels(){return currentGoals().map(t=>[t.code,t.code+' · '+t.title])}
  // Invalidate pending reads when the user starts editing or changes the active flow.
  root.addEventListener('input',()=>{epoch++},true);
  root.addEventListener('click',e=>{if(e.target.closest('button'))epoch++},true);
@@ -63,7 +64,8 @@ export async function openFlows(member,request,token,bridge={}){
    [nextTargets,nextVersions,nextReleases]=await Promise.all([
     request('/rest/v1/strategic_targets?select=code,title&order=code',{token}),
     pages(api+'?select=process_id,revision,recorded_at,data&order=revision.asc,process_id.asc',id),
-    manager?pages('/rest/v1/process_publications?select=process_id,revision&order=revision.asc,process_id.asc',id):[]
+    manager?pages('/rest/v1/process_publications?select=process_id,revision&order=revision.asc,process_id.asc',id):
+     pages('/rest/v1/rpc/published_flows?select=process_id,revision&order=process_id',id).catch(()=>null)
    ]);
   }catch(error){
    if(!root.isConnected||id!==epoch)return;
@@ -114,7 +116,7 @@ export async function openFlows(member,request,token,bridge={}){
   search.value=searchValue;
   el(root,'p',all.length+' süreç · '+targets.length+' hedef · '+units.length+' birim');
   const bar=row(root);
-  for(const v of ['Hedef','Kategori','Birim','Süreç'])button(bar,v,()=>{view=v;tree()}).className=v===view?'active':'';
+  for(const v of ['Hedef','Kategori','Birim','Süreç'])button(bar,v,()=>{view=v;tree(search.value)}).className=v===view?'active':'';
   if(manager)button(bar,'+ Yeni süreç',()=>edit(blank()));
   button(bar,'Süreç hiyerarşisi ve raporlama',()=>bridge.openHierarchy?.());
   assistant(root,{display,goals,request,token,apply:manager?data=>{
@@ -122,17 +124,12 @@ export async function openFlows(member,request,token,bridge={}){
   }:null});
   const downloads=row(root),status=el(downloads,'small');
   status.setAttribute('role','status');
-  let grouped=[];
+  let model;
   function download(format){
+   if(!model?.rows.length)return;
    try{
-    const parts=sections(grouped,view,goals,display);
-    if(!parts.length)return;
-    const link=document.createElement('a');
-    link.href=URL.createObjectURL(format==='pdf'?pdf(parts):excel(parts));
-    link.download='TBB-STR-'+view+'-Hiyerarşisi.'+format;
-    document.body.append(link);link.click();link.remove();
-    setTimeout(()=>URL.revokeObjectURL(link.href),60000);
-    status.textContent=format.toUpperCase()+' hazır · '+parts.length+' süreç kaydı';
+    downloadHierarchy(format,model,'TBB-STR-'+view+'-Hiyerarşisi');
+    status.textContent=(format==='pdf'?'PDF':'Excel')+' hazır · '+model.stats.processes+' farklı süreç';
    }catch{status.textContent='Dosya oluşturulamadı. Lütfen yeniden deneyin.'}
   }
   const buttons=[button(downloads,'PDF indir',()=>download('pdf')),button(downloads,'Excel indir',()=>download('xlsx'))];
@@ -140,19 +137,18 @@ export async function openFlows(member,request,token,bridge={}){
   const results=el(root,'div');
   function list(){
   results.replaceChildren();
-  const term=search.value.trim().toLocaleLowerCase('tr');
-  const found=all.filter(r=>(r.data.ref+' '+r.data.name).toLocaleLowerCase('tr').includes(term));
-  const groups=view==='Hedef'?goals:view==='Süreç'?found.map(r=>[r.process_id,r.data.ref+' · '+r.data.name]):(view==='Kategori'?categories:units).map(x=>[x,display(x)]);
-  grouped=groups.map(([key,title])=>[key,title,found.filter(({data:p,process_id})=>view==='Süreç'?process_id===key:view==='Hedef'?p.targets.includes(key):view==='Kategori'?p.category===key:p.units.includes(key))]);
-  buttons.forEach(b=>b.disabled=!grouped.some(g=>g[2].length));
-  status.textContent=(term?'Arama sonuçları':'Tüm süreçler')+' · '+view+' görünümündeki tüm dallar açık olarak indirilir.';
-  for(const [key,title,rows] of grouped){
-   if(term&&!rows.length)continue;
+  const people=bridge.context?.()?.people||[];
+  model=hierarchyModel({records:all,published:releases,display,
+   roleFor:key=>people.find(d=>d.key===key)?.role,goals:currentGoals(),
+   objectives:bridge.objectives?.()||[],state:{view,search:search.value}});
+  buttons.forEach(b=>b.disabled=!model.rows.length);
+  status.textContent=(model.search?'Arama sonuçları':'Tüm süreçler')+' · Önce hiyerarşi haritası, ardından aynı sırada birim sütunlu süreç çizimleri.';
+  for(const {key,title,rows} of model.groups){
    const group=branch(results,title+' ('+rows.length+')',[key]);
-   if(term)group.parentElement.open=true;
+   if(model.search)group.parentElement.open=true;
    for(const r of rows){
     const p=r.data,sub=view==='Süreç'?group:branch(group,p.ref+' · '+p.name,[key,r.process_id]);
-    button(sub,'Akışı ve göstergeleri aç',()=>edit(structuredClone(r)));
+    button(sub,'Akışı ve göstergeleri aç',()=>bridge.show(r.process_id));
     for(const u of p.units.filter(u=>view!=='Birim'||u===key)){
      const list=branch(sub,display(u),[key,r.process_id,u]);
      for(const n of p.nodes.filter(n=>n.k===1&&n.unit===u))el(list,'p',n.label);

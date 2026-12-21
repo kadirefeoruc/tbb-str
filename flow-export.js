@@ -1,6 +1,6 @@
 import {sequence} from './fen.js?v=role30';
 import {kinds} from './flow-model.js?v=olcu33';
-import {workbook} from './monthly-export.js?v=rap40';
+import {workbook} from './monthly-export.js?v=har44';
 
 export function sections(groups,view,goals,display){
  const names=new Map(goals);
@@ -67,7 +67,17 @@ export function pdfDocument(draw){
  const objects=['','<< /Type /Catalog /Pages 2 0 R >>','',font('Helvetica'),font('Helvetica-Bold'),
   stream('/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def /CMapName /STR def /CMapType 2 def 1 begincodespacerange <00> <FF> endcodespacerange 2 beginbfrange <20> <7E> <0020> <A0> <FF> <00A0> endbfrange 14 beginbfchar\n'+map+'\nendbfchar endcmap CMapName currentdict /CMap defineresource pop end end')];
  const pages=[];
- let ops='';
+ let ops='',links=[];
+ const annotations=[];
+ const num=v=>Number(v.toFixed(3));
+ function trace(path,fill,stroke,weight=1){
+  ops+='q '+num(weight)+' w 1 j 1 J '+(stroke?stroke+' RG ':'')+(fill?fill+' rg ':'');
+  for(const [cmd,...args] of path)ops+=args.map((v,j)=>num(j%2?842-v:v)).join(' ')+' '+cmd+' ';
+  ops+=(stroke?(fill?'B':'S'):'f')+' Q\n';
+ }
+ function link(x,y,w,h,target){
+  links.push({rect:[x,842-y-h,x+w,842-y].map(num),target});
+ }
  function rectAt(x,top,w,h,color){ops+=color+' rg '+x+' '+(842-top-h)+' '+w+' '+h+' re f\n'}
  function print(s,x,top,size,bold=false,color='.13 .18 .27'){
   ops+='BT '+color+' rg /F'+(bold?2:1)+' '+size+' Tf '+x+' '+(842-top)+' Td <'+encode(s)+'> Tj ET\n';
@@ -75,9 +85,19 @@ export function pdfDocument(draw){
  function page(){
   const id=objects.length;pages.push(id+' 0 R');
   objects.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents '+(id+1)+' 0 R >>',stream(ops));
-  ops='';
+  if(links.length)annotations.push({id,links});
+  ops='';links=[];
  }
- draw({print,rectAt,page,pages});
+ draw({print,rectAt,page,pages,trace,link});
+ for(const {id,links} of annotations){
+  const refs=links.map(({rect,target})=>{
+   if(!pages[target])throw Error('Geçersiz rapor sayfası');
+   const ref=objects.length+' 0 R';
+   objects.push('<< /Type /Annot /Subtype /Link /Border [0 0 0] /Rect ['+rect.join(' ')+'] /Dest ['+pages[target]+' /Fit] >>');
+   return ref;
+  });
+  objects[id]=objects[id].slice(0,-2)+'/Annots ['+refs.join(' ')+'] >>';
+ }
  objects[2]='<< /Type /Pages /Count '+pages.length+' /Kids ['+pages.join(' ')+'] >>';
  let file='%PDF-1.4\n',xref='xref\n0 '+objects.length+'\n0000000000 65535 f \n';
  for(let i=1;i<objects.length;i++){

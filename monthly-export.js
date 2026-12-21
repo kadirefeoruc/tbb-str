@@ -1,6 +1,6 @@
 // Local Open XML export. Cells containing user text are always literal strings.
 const encoder=new TextEncoder();
-const escapeXml=s=>String(s).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+export const escapeXml=s=>String(s).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const bytes=(n,w=4)=>Array.from({length:w},(_,i)=>n>>>(8*i)&255);
 const short=n=>bytes(n,2);
 function checksum(data){
@@ -29,23 +29,39 @@ const rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const relationships=rows=>'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+rows.map(([key,path],i)=>'<Relationship Id="r'+i+'" Type="'+rel+'/'+key+'" Target="'+path+'"/>').join('')+'</Relationships>';
 export function workbook(tables,layout){
  const sheets=tables.map(([name],i)=>'<sheet name="'+escapeXml(name)+'" sheetId="'+(i+1)+'" r:id="r'+i+'"/>').join('');
+ const names=tables.flatMap(([name],i)=>{
+  const sheet=layout?.sheets?.[i];
+  return [['Print_Titles',sheet?.printTitles],['Print_Area',sheet?.printArea]].filter(([,range])=>range)
+   .map(([key,range])=>`<definedName name="_xlnm.${key}" localSheetId="${i}">'${escapeXml(name.replaceAll("'","''"))}'!${range}</definedName>`);
+ });
  const files=[['_rels/.rels',relationships([['officeDocument','xl/workbook.xml']])],
-  ['xl/workbook.xml','<workbook xmlns="'+ns+'" xmlns:r="'+rel+'"><sheets>'+sheets+'</sheets></workbook>'],
+  ['xl/workbook.xml','<workbook xmlns="'+ns+'" xmlns:r="'+rel+'"><sheets>'+sheets+'</sheets>'+(names.length?'<definedNames>'+names.join('')+'</definedNames>':'')+'</workbook>'],
   ['xl/_rels/workbook.xml.rels',relationships([...tables.map((_,i)=>['worksheet','worksheets/s'+i+'.xml']),...(layout?[['styles','styles.xml']]:[])])]];
  const override=(path,type)=>'<Override PartName="/xl/'+path+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.'+type+'+xml"/>';
  let types='<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'+override('workbook','sheet.main');
  if(layout){
   types+=override('styles','styles');
+  const {fonts=[],fills=[],xfs=[]}=layout.extraStyles||{};
   files.push(['xl/styles.xml',`<styleSheet xmlns="${ns}">
-   <fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/></font><font><b/><sz val="14"/><color rgb="FF332D72"/></font></fonts>
-   <fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF5146A6"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEEF0FC"/></patternFill></fill></fills>
+   <fonts count="${3+fonts.length}"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/></font><font><b/><sz val="14"/><color rgb="FF332D72"/></font>${fonts.join('')}</fonts>
+   <fills count="${4+fills.length}"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF5146A6"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEEF0FC"/></patternFill></fill>${fills.join('')}</fills>
    <borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-   <cellXfs count="3">${[0,1,2].map(j=>`<xf numFmtId="0" fontId="${j}" fillId="${j?j+1:0}" borderId="0" xfId="0" applyFill="1" applyFont="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>`).join('')}</cellXfs>
+   <cellXfs count="${3+xfs.length}">${[0,1,2].map(j=>`<xf numFmtId="0" fontId="${j}" fillId="${j?j+1:0}" borderId="0" xfId="0" applyFill="1" applyFont="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>`).join('')}${xfs.join('')}</cellXfs>
    <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`]);
  }
  tables.forEach(([name,rows],i)=>{
   const path='worksheets/s'+i;
   types+=override(path,'worksheet');
+  const custom=layout?.sheets?.[i];
+  if(custom?.xml){
+   files.push(['xl/'+path+'.xml',custom.xml]);
+   if(custom.drawing){
+    const file='drawing'+(i+1)+'.xml';
+    types+='<Override PartName="/xl/drawings/'+file+'" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>';
+    files.push(['xl/drawings/'+file,custom.drawing],['xl/worksheets/_rels/s'+i+'.xml.rels',relationships([['drawing','../drawings/'+file]])]);
+   }
+   return;
+  }
   if(layout){
    const {widths,bands,breaks=[],freeze=0,filter=false,portrait=false}=layout.sheets?.[i]||layout,merges=[];
    const letter=j=>String.fromCharCode(65+j),last=letter(widths.length-1);
