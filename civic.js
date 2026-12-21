@@ -21,21 +21,35 @@ const div=(p,c)=>el(p,'div','',c);
 const btn=(p,label,fn,cls='')=>{const b=el(p,'button',label,cls);b.type='button';b.onclick=fn;return b};
 const directors=['Selin Yalın','Emre Aksoy','Derya Ergin','Onur Tekin','Gül Aydın','Ekin Çetin','Murat Kılıç','Pelin Duru','Deniz Kaya','Elif Önder','Kerem Güneş','Ayça Tunç','Bora Deniz','Nihan Özen','Arda Şen','İpek Yüce'];
 const mails='fen destek park temizlik mali insankaynaklari yazi bilgi basin sosyal imar emlak kultur ruhsat zabita hukuk'.split(' ');
+export function unitLabel(d){
+ const name=d.docs?.general?.name||d.name;
+ return d.kind==='office'||name.endsWith(' Müdürlüğü')?name:name+' Müdürlüğü';
+}
+export function managerLabel(d){
+ return d.docs?.general?.title||d.title||(d.kind==='office'?'Birim yöneticisi':unitLabel(d).replace(/ Müdürlüğü$/,' Müdürü'));
+}
 export function contact(d){
- const i=d.id;
- return {director:d.director||directors[i],mail:d.mail||mails[i]+'@tbbstr.example.org',phone:d.phone||'Dahili '+(1101+i*10),phone2:d.phone2||'Dahili '+(1102+i*10)};
+ // Only the original 16 training units have sample contact information.
+ const i=d.id,example=!d.docs?.general&&Boolean(directors[i]);
+ const source=d.docs?.general||d;
+ return {
+  director:source.director??(example?directors[i]:''),
+  mail:source.mail??(example?mails[i]+'@tbbstr.example.org':''),
+  phone:source.phone??(example?'Dahili '+(1101+i*10):''),
+  phone2:source.phone2??(example?'Dahili '+(1102+i*10):'')
+ };
 }
 export function contactCard(root,d){
  const data=contact(d),c=div(root,'block civicContact');
- el(c,'h2','Müdürlük iletişim bilgileri');
+ el(c,'h2',d.kind==='office'?'Birim iletişim bilgileri':'Müdürlük iletişim bilgileri');
  const strip=div(c,'contactStrip');
- for(const [k,label] of [['director','Müdür'],['mail','Kurumsal e-posta'],['phone','Telefon'],['phone2','İkinci telefon']]){
+ for(const [k,label] of [['director',managerLabel(d)],['mail','Kurumsal e-posta'],['phone','Telefon'],['phone2','İkinci telefon']]){
   const n=div(strip,'');el(n,'small',label);const v=data[k];
   const mail=k==='mail'&&!v.endsWith('.example.org')&&/^[^@\s?]+@[^@\s?]+$/.test(v),tel=k.startsWith('phone')&&/^\+?[\d ()-]{10,24}$/.test(v);
-  const b=el(n,mail||tel?'a':'strong',v);
+  const b=el(n,mail||tel?'a':'strong',v||'Henüz yayımlanmadı');
   if(mail)b.href='mailto:'+v;if(tel)b.href='tel:'+v.replace(/[^+\d]/g,'');
  }
- if(data.mail.endsWith('.example.org')||data.director===directors[d.id]||data.phone.startsWith('Dahili '))el(c,'small','Eğitim örneği · Temsili isim ve iletişim bilgileri');
+ if(d.id===16&&data.director==='Deniz Ersoy'||data.mail.endsWith('.example.org')||data.director===directors[d.id]||data.phone.startsWith('Dahili '))el(c,'small','Eğitim örneği · Temsili isim ve iletişim bilgileri');
 }
 const shortcuts=[['org','Organizasyon','org'],['directory','Müdürlükler','user-admin'],['goals','Stratejik plan','goals'],['performance','Performans programı','program'],['program','Program bütçe','budget'],['catalog','Süreçler','catalog'],['control','İç kontrol','control'],['risk','Risk yönetimi','risk'],['publicActions','Eylem planları','publicActions']];
 export function civicNav(go,view,people){
@@ -55,8 +69,10 @@ export function civicNav(go,view,people){
  btn(nav,'Stratejik yönetim',()=>go('monitor'),view==='monitor'?'current':'');
  btn(nav,'Haberler ve duyurular',()=>go('bulletins'),view==='bulletins'?'current':'');
 }
-document.addEventListener('click',e=>{if(!e.target.closest('#civicNav details'))for(const d of document.querySelectorAll('#civicNav details'))d.open=false});
-document.addEventListener('keydown',e=>{if(e.key==='Escape')for(const d of document.querySelectorAll('#civicNav details'))d.open=false});
+if(typeof document!=='undefined'){
+ document.addEventListener('click',e=>{if(!e.target.closest('#civicNav details'))for(const d of document.querySelectorAll('#civicNav details'))d.open=false});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')for(const d of document.querySelectorAll('#civicNav details'))d.open=false});
+}
 export function publicPage({view,root,go,icon,people,goals,results,summary,news,records,report,panel,modal,tab,sample}){
  const title=(label,heading)=>{el(root,'div',label,'kicker');el(root,'h1',heading)};
  const all=list(news);
@@ -125,20 +141,21 @@ export function publicPage({view,root,go,icon,people,goals,results,summary,news,
  }
  if(view==='directory'){
   title('KURUMSAL','Müdürlükler');
-  const search=el(root,'input');search.placeholder='Müdürlük veya müdür adı ara';search.setAttribute('aria-label',search.placeholder);
+  const search=el(root,'input');search.placeholder='Birim veya yönetici adı ara';search.setAttribute('aria-label',search.placeholder);
   const grid=div(root,'publicMetrics');
   search.oninput=()=>{
    grid.replaceChildren();
-   for(const d of people.filter(d=>(d.name+' '+contact(d).director).toLocaleLowerCase('tr').includes(search.value.toLocaleLowerCase('tr').trim()))){
-    const c=btn(grid,'',()=>go('org',d.id),'deptBtn');el(c,'small',d.ref+' · Revizyon No. '+String(1+Number(d.revision||0)).padStart(2,'0')+' · '+new Date(d.recorded_at||'2026-12-20').toLocaleDateString('tr-TR',{timeZone:'Europe/Istanbul'})+' ↗');el(c,'h3',d.name+' Müdürlüğü');el(c,'span',contact(d).director);
+   const query=search.value.trim().toLocaleLowerCase('tr');
+   for(const d of people.filter(d=>[d.ref,unitLabel(d),managerLabel(d),contact(d).director].join(' ').toLocaleLowerCase('tr').includes(query))){
+    const c=btn(grid,'',()=>go('org',d.id),'deptBtn');el(c,'small',d.ref+' · Revizyon No. '+String(1+Number(d.revision||0)).padStart(2,'0')+' · '+new Date(d.versions?.general.recorded_at||d.recorded_at||'2026-12-20').toLocaleDateString('tr-TR',{timeZone:'Europe/Istanbul'})+' ↗');el(c,'h3',unitLabel(d));el(c,'span',contact(d).director||'Yönetici bilgisi henüz yayımlanmadı.');
    }
-   if(!grid.childElementCount)el(grid,'p','Eşleşen müdürlük bulunamadı.');
+   if(!grid.childElementCount)el(grid,'p','Eşleşen birim bulunamadı.');
   };search.oninput();
  }
  if(view==='about'){
   title('KURUMSAL','Belediyemiz');
   const c=div(root,'block');el(c,'h2','Kent hizmetleri ve görev paylaşımı');
-  el(c,'p','TBB STR Belediyesi, kamu iç kontrol eğitimlerinde kullanılan kurgusal bir belediyedir. Yol bakımından sosyal yardıma, ruhsat işlemlerinden çevre temizliğine kadar kent hizmetlerini '+people.length+' müdürlük yürütür.');
+  el(c,'p','TBB STR Belediyesi, kamu iç kontrol eğitimlerinde kullanılan kurgusal bir belediyedir. Yol bakımından sosyal yardıma, ruhsat işlemlerinden çevre temizliğine kadar kent hizmetleri ve kurumsal çalışmalar '+people.length+' birim tarafından yürütülür.');
   el(c,'p','2025–2029 Stratejik Planı, belediyenin hizmet önceliklerini '+goals.length+' hedefle tanımlar. Bir hedef seçerek ilgili süreci, sorumlu birimleri ve yürütülen faaliyetleri izleyebilirsiniz.');
   for(const [k,l] of [['org','Organizasyon şeması'],['directory','Müdürlük rehberi'],['monitor','Stratejik yönetim']])btn(c,l+' →',()=>go(k),'plain');
  }

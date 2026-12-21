@@ -149,7 +149,7 @@ export function hierarchy(root,options){
  const view=select('Rapor kırılımı','view',views.map((v,i)=>[v,names[i]]));
  const scope=select('Müdürlük','unit',[]);
  function scopeOptions(){
-  const choices=units.map(u=>[u,display(u,state.approved)]).sort((a,b)=>compare(a[1],b[1]));
+  const choices=[...new Set([...(options.unitKeys||units),...options.records.flatMap(r=>r.data.units)])].map(u=>[u,display(u,state.approved)]).sort((a,b)=>compare(a[1],b[1]));
   scope.replaceChildren(new Option('Tüm kurum',''),...choices.map(([u,title])=>new Option(title,u)));
   scope.value=state.unit;
  }

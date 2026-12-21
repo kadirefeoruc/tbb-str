@@ -14,11 +14,14 @@ export function leaveRoute({panel,view,unitId,tab,year,space}){
   sessionStorage.setItem(storageKey,JSON.stringify({panel,view,unitId,tab,year,space}));
  }catch{}
 }
-export function restoreRoute(saved,allowed,manager,count){
+export function restoreRoute(saved,allowed,manager,units){
  if(!saved||!allowed.includes(saved.view))return null;
  const view=saved.view;
- const unitId=Number.isInteger(saved.unitId)&&saved.unitId>=0&&saved.unitId<count?saved.unitId:null;
- const tabs=view==='org'?['Genel bakış','Alt organizasyon','Görevler','Yönetmelik','Hizmet standartları','Hedefler','Süreçler','Bütçe','Belgeler',...(saved.panel?['Birim planları']:[]),...(manager?['Yönetim']:[])]:['queue','control','risk','plan','process','budget'];
+ const id=saved.unitId;
+ // Published unit numbers remain permanent when an older unit is inactive.
+ const exists=Array.isArray(units)?units.some(d=>d?.id===id&&d.active!==false):id<units;
+ const unitId=Number.isInteger(id)&&id>=0&&id<512&&exists?id:null;
+ const tabs=view==='org'?['Genel bakış','Alt organizasyon','Personel','Görevler','Yönetmelik','Hizmet standartları','Hedefler','Süreçler','Bütçe','Belgeler',...(saved.panel?['Birim planları']:[]),...(manager&&saved.panel?['Revizyon arşivi','Yönetim']:[])]:['queue','control','risk','plan','process','budget'];
  const tab=tabs.includes(saved.tab)?saved.tab:'Genel bakış';
  const year=[2025,2026,2027,2028,2029].includes(saved.year)?saved.year:2026;
  return {view,unitId,tab,year,space:saved.panel&&saved.space==='corporate'?'corporate':'training'};

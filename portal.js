@@ -6,20 +6,22 @@ const reports={annualReport:'annual',goalReport:'goals',performanceReport:'perfo
 const inputAreas={monthly:'plan',controlMonth:'control',riskMonth:'risk',budgetEntry:'budget',processMonth:'process'};
 const monthlyPages={planning:'planning',queue:'queue',extraTime:'time',report:'report',settings:'roles'};
 const isMonth=v=>Object.hasOwn(inputAreas,v)||Object.hasOwn(monthlyPages,v);
-import {takeRoute,leaveRoute,restoreRoute,refreshControls,preserveScreen} from './page-refresh.js?v=str41';
-import {hierarchy} from './hierarchy.js?v=rap40';
-import {orgSlug,initialChart,chartError,superior,groups as orgGroups,editChart} from './organization.js?v=org39';
-import {workspaceViews,menuGroups,navigation,helpBar} from './navigation.js?v=str41';
+import {takeRoute,leaveRoute,restoreRoute,refreshControls,preserveScreen} from './page-refresh.js?v=org42';
+import {hierarchy} from './hierarchy.js?v=org42';
+import {orgSlug,superior,groups as orgGroups} from './organization.js?v=org39';
+import {editTree,previewTree,validateChart} from './org-tree.js?v=org42';
+import {previewDoc,editDoc} from './unit-docs.js?v=org42';
+import {buildInstitution,reference,types,firstDay,checkDocument,restoredTree} from './institution.js?v=org42';
+import {revisionPanel} from './revision-panel.js?v=org42';
+import {workspaceViews,menuGroups,navigation,helpBar} from './navigation.js?v=org42';
 import {workspace} from './workspace.js?v=str41';
 import {pageModel,identity,editCopy,isPageText} from './page-copy.js?v=str41';
-import {staffFor} from './fen-staff.js?v=role30';
 import {attainment,unitAttainment,unitMeasures,summarize,strategicMeasure,overview} from './budget-progress.js?v=denk31';
-import {standards} from './standards.js?v=rev26';
-import {publicGuide} from './public-guide.js?v=role30';
+import {publicGuide} from './public-guide.js?v=org42';
 import {breakdown} from './expenses.js?v=cost25';
 import {lanes} from './lanes.js?v=fen24';
-import {managerDuty,structure,articles as fenArticles,sequence} from './fen.js?v=role30';
-import {contact,contactCard,civicNav,publicPage,editorial} from './civic.js?v=str41';
+import {sequence} from './fen.js?v=role30';
+import {unitLabel,managerLabel,contact,contactCard,civicNav,publicPage,editorial} from './civic.js?v=org42';
 import {components,assignmentText,tasks} from './workshop.js?v=rap40';
 import {conditions as rules} from './conditions.js';
 import {directory,deputies,allocation} from './directorates.js?v=olcu33';
@@ -159,7 +161,8 @@ export function createPortal(request){
  const special=['flows','user-admin'];
  let assignment,assignmentFailed,news=[],lastPublic="",syncing=false;
  let session,view,records,history,people,results,bridge,manager,ready,failed,editing,dirty,unitId,tab,period,track;
- const unitName=key=>people?.find(d=>d.key===key)?.name||key;
+ let publications=[],institution;
+ const unitName=key=>institution?.units.find(d=>d.key===key)?.name||key;
  const sum=key=>people.reduce((total,d)=>total+Number(d[key]),0);
  function canLeave(){
   return !(dirty||bridge?.dirty)||confirm('Kaydedilmemiş değişikliklerden vazgeçilsin mi?');
@@ -171,7 +174,7 @@ export function createPortal(request){
  function resume(){
   if(!pending||pending.panel!==!!session)return;
   const allowed=session?menuGroups(manager,enabled).flatMap(g=>g[2].map(([k])=>k)).concat('annual','guide',...(manager?['planning']:[])):['about','monitor','org','directory','catalog','performance','control','program','goals','risk','publicActions','bulletins','annual'];
-  const dest=restoreRoute(pending,allowed,manager,people.length);
+  const dest=restoreRoute(pending,allowed,manager,institution.active);
   pending=null;
   if(!dest)return;
   ({view,unitId,tab,year,space}=dest);
@@ -210,6 +213,7 @@ export function createPortal(request){
  function visit(key){
   hide();
   go(key);
+  if(key==='flows'&&!bridge.dirty&&!bridge.flow)bridge.reset?.();
  }
  function mountWork(brief=false){
   const host=box(root,brief?'workTasks':'workspace');
@@ -251,7 +255,8 @@ export function createPortal(request){
  function render(){
   document.body.classList.toggle('publicSite',!session);
   document.title=session?'TBB STR Belediyesi · Yönetim paneli':'TBB STR Belediyesi · Kurumsal bilgi portalı';
-  if(!session)civicNav(go,view,people);
+  if(view==='org'&&unitId!==null&&!institution.units[unitId]?.active)unitId=null;
+  if(!session)civicNav(go,view,institution.active);
   else document.querySelector('#civicNav').replaceChildren();
   localBack=null;back.hidden=!trail.length&&!editing;
   pages=[['home','Genel bakış'],['org','Organizasyon'],['goals','Stratejik plan'],['performance','Performans programı'],['program','Program bütçe'],['catalog','Süreçler'],['control','İç kontrol'],['risk','Risk yönetimi'],['publicActions','Eylem planları']];
@@ -271,7 +276,7 @@ export function createPortal(request){
   stamp.hidden=view==='org'&&unitId!==null;
   const relevant=['catalog','hierarchy'].includes(view)?records:['directory','org','program'].includes(view)?people:view==='bulletins'?news:['home','monitor'].includes(view)?[...people,...news,...records]:[];
   const dates=relevant.map(r=>r.recorded_at||r.issued).filter(Boolean).map(v=>Date.parse(v)).filter(Number.isFinite);
-  const orgDate=Date.parse(model.published.get(orgSlug)?.issued);
+  const orgDate=Date.parse(institution.chartVersion.recorded_at);
   if(view==='org'&&Number.isFinite(orgDate))dates.push(orgDate);
   stamp.textContent='Sayfa güncelleme tarihi · '+date(new Date(Math.max(Date.parse(workspaceViews.includes(view)||['home','monitor','performance','goals','program','org','publicActions','hierarchy'].includes(view)||model.groups.some(g=>g.pages.includes(view))?'2026-12-21':'2026-12-20'),...dates,...model.dates(view).map(v=>Date.parse(v)).filter(Number.isFinite))));
 
@@ -299,15 +304,15 @@ export function createPortal(request){
   if(session&&view==='units'){
    heading('KURUMSAL YAPI','Müdürlükler','Görev, iletişim ve izleme bilgilerine ulaşmak için müdürlüğü seçin.');
    const list=box(root,'taskGrid');
-   for(const p of [...people].sort((a,b)=>a.name.localeCompare(b.name,'tr'))){
+   for(const p of [...institution.active].sort((a,b)=>a.name.localeCompare(b.name,'tr'))){
     const b=button(list,'',()=>go('org',p.id),'taskCard');
-    el(b,'b',p.name+' Müdürlüğü');el(b,'small',p.director||'Müdürlüğü aç →');
+    el(b,'b',unitLabel(p));el(b,'small',p.director||'Birimi aç →');el(b,'small',p.ref+' · '+superior(currentChart(),p.id).name);
    }
    return;
   }
   if(view==='guide'){
    heading('TBB STR · ATÖLYE','Kullanım kılavuzu','Adımları ayrı sekmede açarak uygulama ile yan yana takip edebilirsiniz.');
-   const link=el(root,'a','Kılavuzu ayrı sekmede aç ↗');link.href='./kilavuz.html?v=str41';link.target='_blank';link.rel='noopener';
+   const link=el(root,'a','Kılavuzu ayrı sekmede aç ↗');link.href='./kilavuz.html?v=org42';link.target='_blank';link.rel='noopener';
    const frame=el(root,'iframe');frame.src=link.href;frame.title='TBB STR kullanım kılavuzu';frame.style.cssText='display:block;width:100%;height:72vh;margin-top:14px;border:none;border-radius:16px;background:white';
    return;
   }
@@ -316,7 +321,7 @@ export function createPortal(request){
    return editorial(root,request,session,v=>{if(bridge===current&&view==='editorial')dirty=v});
   }
   if(!session&&['home','about','monitor','bulletins','directory'].includes(view)){
-   publicPage({view,root,go,icon,people,goals,results,summary,news,records,report:report(),panel,modal:dialog,tab,sample});return;
+   publicPage({view,root,go,icon,people:institution.active,goals,results,summary,news,records,report:report(),panel,modal:dialog,tab,sample});return;
   }
   if(session&&Object.hasOwn(reports,view)){
    const host=box(root,'strategyReportHost');
@@ -326,7 +331,7 @@ export function createPortal(request){
    });
   }
   extra();if(view==='home')home();
-  if(view==='org')unitId===null?org():profile(people[unitId]);
+  if(view==='org')unitId===null?org():profile(institution.units[unitId]);
   if(view==='goals')strategy();
   if(view==='program')program();
   if(view==='catalog')catalog();
@@ -361,7 +366,10 @@ export function createPortal(request){
   el(top,'h1',read(view+'Title'));
   if(manager&&view==='org'){
    const actions=box(top,'orgActions');
-   button(actions,'Şemayı düzenle',()=>openChart(),'primary').setAttribute('aria-haspopup','dialog');
+   if(!failed){
+    button(actions,'Şemayı düzenle',()=>openChart(),'primary').setAttribute('aria-haspopup','dialog');
+    button(actions,'Şema arşivi',()=>openChart(null,true)).setAttribute('aria-haspopup','dialog');
+   }
    button(actions,'Metni düzenle',()=>openText(),'plain editPageText');
   }else if(manager)button(top,'Metni düzenle',()=>openText(),'primary editPageText');
   el(root,'p',read(view+'Intro'),'muted pageIntro');
@@ -430,7 +438,7 @@ export function createPortal(request){
   quick('search','Genel arama',()=>{
    panel('Platformda ara');const input=el(dialog,'input');input.placeholder='Modül, müdürlük, hedef veya süreç';input.type='search';
    const list=box(dialog,'finder');
-   const entries=[...pages.map(([k,t])=>[t,()=>visit(k)]),...people.map(d=>[d.name+' Müdürlüğü',()=>go('org',d.id)]),...goals.map(g=>[g.code+' · '+g.title,()=>{go('catalog',null,undefined,{track:g.code})}]),...records.map(r=>[r.data.ref+' · '+r.data.name,()=>{go('catalog');const f=root.querySelector('input[type=search]');if(f){f.value=r.data.ref;f.dispatchEvent(new Event('input'))}}])];
+   const entries=[...pages.map(([k,t])=>[t,()=>visit(k)]),...institution.active.map(d=>[unitLabel(d),()=>go('org',d.id)]),...goals.map(g=>[g.code+' · '+g.title,()=>{go('catalog',null,undefined,{track:g.code})}]),...records.map(r=>[r.data.ref+' · '+r.data.name,()=>{go('catalog');const f=root.querySelector('input[type=search]');if(f){f.value=r.data.ref;f.dispatchEvent(new Event('input'))}}])];
    input.oninput=()=>{list.replaceChildren();for(const [label,fn] of entries)if(label.toLocaleLowerCase('tr').includes(input.value.trim().toLocaleLowerCase('tr')))button(list,label,()=>{dialog.close();fn()});if(!list.children.length)el(list,'p','Eşleşme bulunamadı.')};
    input.oninput();input.focus();
   }).append('Ara');
@@ -651,45 +659,87 @@ export function createPortal(request){
    const actions=box(root);el(actions,'h2','Uyum eylemleri · Eğitim örneği');actionTable(actions,sample.filter(r=>r.area==='control'));
   }
  }
- function currentChart(){
-  const data=model.published.get(orgSlug)?.values;
-  return data&&!chartError(data,directory.length)?data:initialChart(directory,deputies,history);
- }
- function openChart(focusUnit=null){
-  if(!session||!manager||view!=='org'||editing)return;
-  const current=bridge;
-  panel('Şemayı düzenle');dialog.scrollTop=0;
-  editChart({dialog,units:people,initial:initialChart(directory,deputies,history),focusUnit,
-   request,token:session,mark:value=>{if(current===bridge)dirty=value},
-   commit:row=>{
-    if(current!==bridge)return;
-    if(row.approved)applyTexts([...model.published.values(),row]);
-    render();
-    el(notice,'p',row.approved?'Organizasyon şeması yayımlandı.':'Şema taslağı kaydedildi. Düzenlemeye devam etmek için “Şemayı düzenle”yi açın.','block').setAttribute('role','status');
-   }});
- }
+ function currentChart(){return institution.chart}
  function chartStamp(host){
-  const saved=model.published.get(orgSlug);
-  el(host,'small','OŞ-STR · '+revisionInfo({revision:saved?.revision,recorded_at:saved?.issued||'2026-12-21'}),'recordStamp');
+  const v=institution.chartVersion;
+  el(host,'small','OŞ-STR · '+versionText(v),'recordStamp');
+ }
+ function versionText(v){
+  return 'Revizyon No. '+String(v.revision).padStart(2,'0')+' · Son güncelleme '+date(v.recorded_at)+(v.first_published?' · İlk yayın '+date(v.first_published):'');
+ }
+ function accepted(row,current){
+  if(bridge!==current)return;
+  if(row.approved){
+   publications=[...publications.filter(r=>r.unit_no!==row.unit_no||r.kind!==row.kind),row];
+   merge();
+  }
+  dirty=false;render();
+  const msg=row.approved?'Yayımlandı. Önceki sürüm revizyon arşivinde saklanıyor.':'Taslak kaydedildi. Kamuya açık sürüm değişmedi.';
+  el(notice,'p',msg,'block').setAttribute('role','status');
+ }
+ async function openChart(focusUnit=null,archive=false){
+  if(!manager||!session||editing||failed)return;
+  const current=bridge,version=institution.chartVersion;
+  panel(archive?'Şema revizyon arşivi':'Şemayı düzenle');
+  const load=el(dialog,'p','Şema kayıtları yükleniyor…');
+  let old=[];
+  try{
+   old=await request('/rest/v1/str_bulletins?select=*&slug=eq.'+orgSlug+'&order=revision.desc',{token:session});
+  }catch{
+   if(load.isConnected)load.textContent='Eski şema sürümleri alınamadı. Sayfayı yenileyip tekrar deneyin.';
+   return;
+  }
+  if(current!==bridge||!load.isConnected||!dialog.open)return;
+  load.remove();
+  const legacy=institution.legacyCharts(old.filter(r=>r.slug===orgSlug));
+  const c=currentChart();
+  revisionPanel({dialog,request,token:session,unit:-1,kind:'chart',title:'Organizasyon şeması',ref:'OŞ-STR',archive,
+   baseline:version.data,baseRevision:version.revision,baseDate:version.first_published||firstDay,baseRecorded:version.recorded_at,legacy,
+   edit:(host,data,change)=>editTree(host,data,change,focusUnit,c.units.length),
+   preview:previewTree,validate:validateChart,prepare:(data,last)=>restoredTree(data,last,c),
+   mark:v=>{if(current===bridge)dirty=v},commit:r=>accepted(r,current)});
+ }
+ function openRecord(d,kind,archive=false){
+  if(!manager||!session||editing||failed)return;
+  const current=bridge,v=d.versions[kind],title=types[kind][1];
+  panel(archive?title+' · Revizyon arşivi':types[kind][2]);
+  revisionPanel({dialog,request,token:session,unit:d.id,kind,title:unitLabel(d)+' · '+title,
+   ref:reference(d,kind),baseline:v.data,baseRevision:v.revision,baseDate:v.first_published||firstDay,baseRecorded:v.recorded_at,
+   archive,legacy:institution.legacyDocs(d,kind),teams:d.docs.structure.teams,
+   edit:(host,data,change)=>editDoc(host,data,change,kind,d),preview:(host,data)=>previewDoc(host,data,kind,d),
+   validate:data=>checkDocument(data,kind,d,institution.units),
+   mark:v=>{if(current===bridge)dirty=v},commit:r=>accepted(r,current)});
  }
  function org(){
   heading('KURUMSAL YAPI','Organizasyon şeması','Görevleri, hizmetleri ve göstergeleri incelemek için bir müdürlük seçin.');
   chartStamp(root);
-  const chart=currentChart(),groups=orgGroups(chart);
+  const chart=currentChart(),groups=orgGroups(chart).filter(g=>g.id!==-1);
   const head=box(root,'chief');el(head,'b',chart.mayor);
   if(chart.mayorName)el(head,'span',chart.mayorName);
-  if(chart.direct)el(head,'span','Doğrudan bağlı · '+chart.direct,'orgDirect');
   const columns=box(root,'treegrid orgGrid'+(groups.length>3?' orgMany':''));
-  columns.style.setProperty('--org-columns',Math.min(3,groups.length));
+  columns.style.setProperty('--org-columns',Math.max(1,Math.min(3,groups.length)));
+  if(!groups.length)columns.hidden=true;
+  function link(col,id){
+   const d=institution.units[id],b=button(col,d.name,()=>go('org',id),'unitLink');
+   b.dataset.unit=id;
+   el(b,'small',d.ref+'  ↗');
+   if(d.director)el(b,'span',d.director,'officerName');
+   el(b,'small',versionText(d.versions.general));
+  }
   for(const g of groups){
    const col=box(columns);
    el(col,'small',g.title,'kicker');el(col,'h3',g.name);
    if(g.person)el(col,'p',g.person,'orgPerson');
-   if(!g.units.length)el(col,'p','Bağlı müdürlük yok.','muted');
-   for(const id of g.units){
-    const d=people[id],b=button(col,d.name,()=>go('org',d.id),'unitLink');
-    el(b,'small',d.ref+'  ↗');el(b,'small',revisionInfo(d));
-   }
+   const active=g.units.filter(i=>chart.units[i].active);
+   if(!active.length)el(col,'p','Bağlı müdürlük yok.','muted');
+   active.forEach(id=>link(col,id));
+  }
+  const direct=chart.order.filter(i=>chart.parents[i]===-1&&chart.units[i].active);
+  if(direct.length){
+   const card=box(root,'block directOffices');
+   el(card,'h2','Doğrudan başkanlığa bağlı birimler');
+   const grid=box(card,'directLinks');
+   direct.forEach(id=>link(grid,id));
   }
  }
  function budget(parent,d){
@@ -720,19 +770,19 @@ export function createPortal(request){
  }
  function serviceStandards(d){
   const card=box(root,'block serviceStandards');
-  el(card,'div','TBB STR Belediye Başkanlığı · '+d.name+' Müdürlüğü','kicker');
+  el(card,'div','TBB STR Belediye Başkanlığı · '+unitLabel(d),'kicker');
   el(card,'h2','Hizmet Standartları Tablosu');documentRef(card,d,'HST');
   el(card,'p','Eğitim örneği · Süreler TBB STR için belirlenen temsili hizmet taahhütleridir. Başvuru ve iletişim bilgileri ders amaçlıdır.');
   if(d.id!==0)el(card,'small','Bu örnek tablo seçili hizmetleri kapsar.');
-  table(card,['Sıra no','Hizmetin adı','Başvuruda istenen belgeler','Hizmetin tamamlanma süresi (en geç)'],standards[d.id].map((row,i)=>[i+1,...row]));
-  el(card,'p','Bildirimler iletişim merkezine, e-posta ile veya yazılı olarak yapılabilir. Eksiklerin başvuru sahibi tarafından tamamlanması için geçen süre hesaba katılmaz. Gün olarak ifade edilen süreler takvim günüdür.');
-  if(!d.id)el(card,'p','4, 5, 7 ve 8 numaralı hizmetler gerekçeli yanıtın iletilmesiyle tamamlanır. 12–14 numaralı yapım süreleri, onay ve izinler tamamlandıktan sonra yer teslimiyle başlar. Başvurunun yanıtlanması, yapımın tamamlandığı anlamına gelmez.');
+  if(d.docs.services.rows.length)table(card,['Sıra no','Hizmetin adı','Başvuruda istenen belgeler','Hizmetin tamamlanma süresi (en geç)'],d.docs.services.rows.map((row,i)=>[i+1,...row]));
+  else el(card,'p','Bu birime ait hizmet standardı henüz yayımlanmadı.');
+  if(d.docs.services.note)el(card,'p',d.docs.services.note,'docText');
   el(card,'p','Listede bulunmayan bir belge istenirse, eksiksiz başvuruya rağmen hizmet süresinde tamamlanmazsa veya bir hizmetin tabloda yer almadığını tespit ederseniz aşağıdaki ilk ya da ikinci müracaat yerine başvurabilirsiniz. Olumsuz sonuçların gerekçesi ve varsa itiraz mercii ile süresi bildirilir.');
   const c=contact(d),pair=box(card,'two');
   const parent=superior(currentChart(),d.id),direct=parent.id===-1;
   const parentRole=direct?parent.name:'Belediye Başkan Yardımcısı · '+parent.name;
   for(const [title,name,role,address,phone,fax,mail] of [
-   ['İlk müracaat yeri',c.director,d.name+' Müdürü','B Blok, Kat 2',c.phone,2100+d.id,c.mail],
+   ['İlk müracaat yeri',c.director||'İsim belirtilmedi',managerLabel(d),'B Blok, Kat 2',c.phone,2100+d.id,c.mail],
    ['İkinci müracaat yeri',parent.person||'İsim belirtilmedi',parentRole,'A Blok, Kat 1','Dahili '+(1001+parent.id),2001+parent.id,(direct?'baskan':'baskan.yardimcisi'+(parent.id+1))+'@tbbstr.example.org']
   ]){
    const col=box(pair);el(col,'h3',title);el(col,'strong',name);
@@ -744,20 +794,20 @@ export function createPortal(request){
  }
  function rosterPanel(d,team,staff,focus=-1){
   panel(team+' Şefliği');
-  el(dialog,'small',d.name+' Müdürlüğü · '+staff.length+' kişi · Kurgu personel ve temsili iş iletişim bilgileri','recordStamp');
+  el(dialog,'small',unitLabel(d)+' · '+staff.length+' kişi · Kurgu personel ve temsili iş iletişim bilgileri','recordStamp');
   if(!staff.length){el(dialog,'p','Bu şeflik için henüz personel kaydı yayımlanmadı.');return}
   el(dialog,'p','Görev tanımını incelemek için personelin adına tıklayın.');
   const group=box(dialog,'teamRoster');
   for(const [j,p] of staff.entries()){
    const detail=el(group,'details'),head=el(detail,'summary');
    el(head,'strong',p.person);
-   el(head,'span',p.position+' · '+p.profession);
-   el(head,'small',p.unit);
+   el(head,'span',[p.role,p.profession].filter(Boolean).join(' · '));
+   el(head,'small',p.role==='Şef'?team+' Şefliği':p.unit);
    el(head,'span','İş telefonu · '+p.phone);
    el(head,'span',p.mail);
    const duty=box(detail,'jobDescription');
    el(duty,'strong','Görev tanımı');
-   el(duty,'small',p.ref+' · Revizyon No. '+(p.unit.endsWith(' Sorumluluğu')?'02':'01')+' · 21.12.2026','recordStamp');
+   el(duty,'small',p.ref+' · '+versionText(d.versions.staff),'recordStamp');
    el(duty,'p',p.task);
    for(const [k,v] of [['Kontrol sorumluluğu',p.control],['Hazırladığı kayıtlar',p.record],['Bağlı olduğu yönetici',p.supervisor]]){
     el(duty,'b',k);el(duty,'p',v);
@@ -768,111 +818,142 @@ export function createPortal(request){
   if(focus>=0)group.children[focus].scrollIntoView({block:'nearest'});
  }
  function profile(d){
-  button(root,'← Tüm müdürlükler',()=>go('org'));
-  const parent=superior(currentChart(),d.id);
-  heading(d.ref+'   /   '+parent.name+(parent.person?' · '+parent.person:''),d.name+' Müdürlüğü','İlk yayın 30.11.2026 · '+(d.revision?'Sürüm '+d.revision+' · '+date(d.recorded_at)+(d.approved?' · Yayımlandı':' · Taslak'):'Eğitim modeli'));
+  const sourcePage=trail.findLast(r=>r.view!=='org'||r.unitId==null)?.view;
+  button(root,'← Tüm müdürlükler',()=>go(sourcePage==='org'?'org':session?'units':'directory'));
+  const parent=superior(currentChart(),d.id),isBase=d.id<directory.length;
+  const {general,regulation,duties,structure,staff}=d.docs;
+  heading(d.ref+'   /   '+parent.name+(parent.person?' · '+parent.person:''),unitLabel(d),'');
   documentRef(root,d,'MD');
-  if(editing)return editor(d);
+  if(editing&&manager&&isBase)return editor(d);
   const linked=records.filter(r=>r.data.units.includes(d.key));
   const goalList=goals.filter(g=>g.owner===d.id||g.partners?.includes(d.id)||linked.some(r=>r.data.targets.includes(g.code)));
-  if(live){
+  if(!isBase){
+   stats(root,[['Bağlı olduğu makam',parent.name,d.ref],['Alt birim',structure.teams.length+' şeflik',staff.members.length+' personel kaydı'],['Süreçler',linked.length+' süreç',goalList.length+' stratejik hedef']]);
+  }else if(live){
    const data=live.totals(d.id);
    stats(root,[['Dönem planı',tlValue(data.budget),live.label],['Bütçe kullanımı',rateLabel(data.cash),tlValue(data.spent)],['İş ilerlemesi',rateLabel(data.program.average),live.period+' · '+coverage(data.program)],['Stratejik plan',goalList.length+' hedef',linked.length+' bağlı süreç']]);
   }else stats(root,[['Ödenek',money(d.budget),'2026 · Temsili'],['Bütçe kullanımı',rateLabel(attainment(d.spent,d.budget)),money(d.spent)],['İş ilerlemesi',rateLabel(unitAttainment(d,records,measure)),'Kasım 2026 · '+coverage(scores(d))],['Stratejik plan',goalList.length+' hedef',linked.length+' bağlı süreç']]);
   const tabs=box(root,'tabs');
-  for(const label of ['Genel bakış','Alt organizasyon','Görevler','Yönetmelik','Hizmet standartları','Hedefler','Süreçler','Bütçe','Belgeler',...(session?['Birim planları']:[]),...(manager?['Yönetim']:[])]){
+  for(const label of ['Genel bakış','Alt organizasyon','Personel','Görevler','Yönetmelik','Hizmet standartları','Hedefler','Süreçler','Bütçe','Belgeler',...(session?['Birim planları']:[]),...(manager?['Revizyon arşivi','Yönetim']:[])]){
    button(tabs,label,()=>go('org',d.id,label),label===tab?'chosen':'plain');
+  }
+  const selected=Object.keys(types).find(k=>types[k][3]===tab);
+  if(manager&&selected&&!failed){
+   const bar=box(root,'orgActions docActions');
+   button(bar,types[selected][2],()=>openRecord(d,selected),'primary').setAttribute('aria-haspopup','dialog');
+   button(bar,'Sürümleri karşılaştır',()=>openRecord(d,selected,true)).setAttribute('aria-haspopup','dialog');
+   if(selected==='duties')button(bar,'Şeflik görevlerini düzenle',()=>openRecord(d,'structure'));
   }
   if(tab==='Genel bakış'){
    contactCard(root,d);documentRef(root.lastElementChild,d,'İLT');
-   if(d.id===0&&contact(d).director==='Selin Yalın'){
+   if(general.bio){
     const bio=box(root);
-    el(bio,'h2','Kurgu özgeçmiş · Selin Yalın');documentRef(bio,d,'ÖZ');
-    el(bio,'p','Bu özgeçmiş eğitim amacıyla oluşturulmuştur. Selin Yalın, 2005 yılında inşaat mühendisliği bölümünden mezun oldu. Mesleğe yol ve altyapı projelerinde saha mühendisi olarak başladı. 2010 yılında belediyede yapım kontrol mühendisi olarak göreve başladı. Kaldırım yenileme, yağmur suyu hatları ve kamu binalarının onarımında çalıştı.');
-    el(bio,'p','2016 yılında Yol Bakım, Altyapı ve Ulaşım Şefliğini üstlendi. Aynı noktaya gelen başvuruların tek iş emrinde birleştirilmesi ve tamamlanan işlerin sahada doğrulanması çalışmalarını yönetti. 2022 yılından bu yana TBB STR Belediyesi Fen İşleri Müdürü olarak görev yapıyor.');
+    el(bio,'h2',(d.id===0&&d.director==='Selin Yalın'?'Kurgu özgeçmiş':'Özgeçmiş')+(d.director?' · '+d.director:''));documentRef(bio,d,'ÖZ');
+    el(bio,'p',general.bio,'docText');
    }
-   const card=box(root);el(card,'h2','Görev alanı');documentRef(card,d,'GA');el(card,'p',d.mission);
-   if(live)monthlyBudget(card,d.id);else{budget(card,d);expenses(card,d);}
-   if(session){el(card,'h3','Atölye incelemesi');el(card,'p',d.evidence)}
-   unitPerformance(card,d);
+   const card=box(root);el(card,'h2','Görev alanı');documentRef(card,d,'GA');
+   el(card,'p',general.mission||'Görev alanı henüz yayımlanmadı.','docText');
+   if(isBase){
+    if(live)monthlyBudget(card,d.id);else{budget(card,d);expenses(card,d)}
+    if(session){el(card,'h3','Atölye incelemesi');el(card,'p',d.evidence)}
+    unitPerformance(card,d);
+   }
   }
   if(tab==='Alt organizasyon'){
-   const card=box(root);el(card,'h2','Müdürlük organizasyon şeması');
+   const card=box(root);el(card,'h2',d.kind==='office'?'Birim organizasyon şeması':'Müdürlük organizasyon şeması');
    documentRef(card,d,'OŞ');
-   el(card,'h3',d.name+' Müdürü','fenBoss');
-   const branches=d.id===0?structure(d):d.teams.split('/').map(t=>[t.trim(),'',[]]);
-   el(card,'p',d.id===0?'Şeflik başlığından ekip listesine, alt birim adından görev tanımına ulaşabilirsiniz. İsimler ve iletişim bilgileri kurgudur.':'Personel bilgileri için şeflik başlığını seçin.','muted');
+   el(card,'h3',managerLabel(d),'fenBoss');
+   const branches=structure.teams;
+   el(card,'p',branches.length?'Şeflik adını seçerek ekibe, alt birim adını seçerek görev ayrıntısına ulaşabilirsiniz.':'Henüz bir alt birim yayımlanmadı.','muted');
    const tree=box(card,'fenTree');
-   tree.style.gridTemplateColumns='repeat('+Math.min(4,branches.length)+',minmax(0,1fr))';
-   for(const [team,,roles] of branches){
-    const staff=d.id===0?staffFor(team):[];
+   tree.style.gridTemplateColumns='repeat('+Math.max(1,Math.min(4,branches.length))+',minmax(0,1fr))';
+   for(const team of branches){
+    const members=staff.members.filter(p=>p.team===team.id);
     const branch=el(tree,'article');
-    const open=button(branch,team+' Şefliği',()=>rosterPanel(d,team,staff),'staffTeam');
+    const open=button(branch,team.name+' Şefliği',()=>rosterPanel(d,team.name,members),'staffTeam');
     open.setAttribute('aria-haspopup','dialog');
-    el(open,'small',staff.length?staff.length+' kişi · Ekibi gör →':'Personel listesi →');
-    for(const [i,[unit,role]] of roles.entries()){
+    el(open,'small',members.length?members.length+' kişi · Ekibi gör →':'Personel listesi →');
+    for(const [unit,role,description,record] of team.roles){
+     const idx=members.findIndex(p=>p.unit===unit);
      const item=el(branch,'section');
-     const link=button(item,unit,()=>rosterPanel(d,team,staff,i+1),'staffUnit');
-     link.setAttribute('aria-haspopup','dialog');
-     el(link,'small',role);
-     if(staff[i+1])el(link,'span',staff[i+1].person+' ↗');
+     const link=button(item,unit,()=>{
+      if(idx>=0)return rosterPanel(d,team.name,members,idx);
+      panel(unit);el(dialog,'h3',role);el(dialog,'p',description);el(dialog,'p',record,'muted');
+      button(dialog,'Şeflik personeli',()=>{dialog.close();rosterPanel(d,team.name,members)});
+     },'staffUnit');
+     link.setAttribute('aria-haspopup','dialog');el(link,'small',role);
+     if(idx>=0)el(link,'span',members[idx].person+' ↗');
     }
    }
    button(card,'Görev ve sorumlulukları incele',()=>go('org',d.id,'Görevler'));
   }
+  if(tab==='Personel'){
+   const card=box(root);el(card,'h2','Personel ve görev kartları');documentRef(card,d,'PRS');
+   if(!staff.members.length)el(card,'p','Henüz personel kaydı yayımlanmadı.');
+   for(const team of structure.teams){
+    const members=staff.members.filter(p=>p.team===team.id);
+    if(!members.length)continue;
+    el(card,'h3',team.name+' Şefliği');
+    table(card,['Personel ve görev tanımı','Görev','Meslek','İş telefonu','İş e-postası'],members.map((p,i)=>[
+     c=>button(c,p.person,()=>rosterPanel(d,team.name,members,i)),p.role,p.profession||'—',p.phone||'—',p.mail||'—']));
+   }
+  }
   if(tab==='Görevler'){
-   const card=box(root);el(card,'h2',d.name+' Müdürü');documentRef(card,d,'GT');
-   if(d.id===0){
-    el(card,'p',managerDuty);
-    for(const [i,[team,description,roles]] of structure(d).entries()){
-     el(card,'h3',(i+1)+' · '+team+' Şefliği');el(card,'p',description);
-     if(roles.length)table(card,['Alt birim','Pozisyon','Görev ve kontrol','Dayanak kayıt'],roles);
-    }
-   }else{
-   el(card,'p','İş programını onaylar, görev dağılımını yapar ve hedef sapmalarını bağlı olduğu makama raporlar.');
-   const teams=box(card,'two');
-   for(const team of d.teams.split('/')){
-    const item=box(teams);el(item,'h3',team.trim()+' Şefliği');
-    el(item,'p','Şef iş emirlerini dağıtır, teslimleri kontrol eder ve istisnaları müdüre iletir.');
+   const card=box(root);el(card,'h2',managerLabel(d));documentRef(card,d,'GT');
+   el(card,'p',duties.manager||'Yönetici görev tanımı henüz yayımlanmadı.','docText');
+   if(duties.role){el(card,'h3',duties.role);el(card,'p',duties.duty,'docText')}
+   if(structure.teams.length)documentRef(card,d,'OŞ');
+   for(const [i,t] of structure.teams.entries()){
+    el(card,'h3',(i+1)+' · '+t.name+' Şefliği');el(card,'p',t.description,'docText');
+    if(t.roles.length)table(card,['Alt birim','Pozisyon','Görev ve kontrol','Dayanak kayıt'],t.roles);
    }
-   }
-   if(d.id!==0){el(card,'h3',d.role);el(card,'p',d.duty)}
-   if(session){el(card,'h3','Hassas görev önlemi');el(card,'p',d.sensitive)}
-   table(card,['Süreç','Müdürlüğün faaliyetleri'],linked.map(({data:p})=>[p.name,sequence(p).filter(n=>n.k===1&&n.unit===d.key).map(n=>n.label).join(' → ')]));
+   if(session&&d.sensitive){el(card,'h3','Hassas görev önlemi');el(card,'p',d.sensitive)}
+   if(linked.length)table(card,['Süreç','Birimin faaliyetleri'],linked.map(({data:p})=>[p.name,sequence(p).filter(n=>n.k===1&&n.unit===d.key).map(n=>n.label).join(' → ')]));
   }
   if(tab==='Yönetmelik'){
-   const card=box(root);el(card,'h2','Görev ve çalışma yönetmeliği taslağı');documentRef(card,d,'YÖN');
-   if(d.id===0){
-    el(card,'p','TBB STR eğitim taslağı · Şeflikler, birim sorumlulukları ve kontrol düzeni atölye için uyarlanmıştır.');
+   const card=box(root);el(card,'h2',d.id===16?'İç denetim yönergesi':'Görev ve çalışma yönetmeliği');documentRef(card,d,'YÖN');
+   if(!regulation.articles.length)el(card,'p','Henüz bir metin yayımlanmadı.');
+   else el(card,'p','TBB STR Belediyesi · Eğitim örneği','muted');
+   for(const [i,[name,text]] of regulation.articles.entries()){
+    el(card,'h3','Madde '+(i+1)+' · '+name);el(card,'p',text,'docText');
    }
-   const articles=d.id===0?fenArticles(d):[['Amaç ve kapsam',d.mission],['Dayanak','5393 sayılı Belediye Kanunu ve 5018 sayılı Kamu Mali Yönetimi ve Kontrol Kanunu.'],['Teşkilat',d.teams.split('/').join(' ve ')+' servisleri müdüre bağlıdır.'],['Görevler',d.role+' · '+d.duty],['İşleyiş','İş emirleri sorumlu personele iletilir. Şef sonucu dayanak belgeleriyle inceler. Müdür aylık performans ve harcama sonuçlarını değerlendirir.'],['Yürürlük ve yürütme','Yetkili organ kararı ve ilan sonrasında yürürlüğe girer. Hükümleri Belediye Başkanı yürütür.']];
-   for(const [i,[name,text]] of articles.entries()){el(card,'h3','Madde '+(i+1)+' · '+name);el(card,'p',text)}
-
   }
   if(tab==='Hizmet standartları')serviceStandards(d);
   if(tab==='Hedefler'){
-   const summary=box(root);unitPerformance(summary,d);
-   if(session)button(summary,'Aylık göstergeleri aç',()=>go('monthly',d.id,'plan'));
-   goalTable(box(root),goalList);
+   const summary=box(root);
+   if(isBase)unitPerformance(summary,d);
+   if(session&&isBase)button(summary,'Aylık göstergeleri aç',()=>go('monthly',d.id,'plan'));
+   if(goalList.length)goalTable(box(root),goalList);else el(summary,'p','Henüz bu birime bağlı stratejik hedef yok.');
   }
-  if(tab==='Süreçler'){documentRef(root,d,'SÜL');for(const r of linked)service(root,r,d.key)}
+  if(tab==='Süreçler'){
+   documentRef(root,d,'SÜL');
+   if(!linked.length)el(root,'p','Bu birimle ilişkilendirilmiş bir süreç bulunmuyor.','block');
+   for(const r of linked)service(root,r,d.key);
+  }
   if(tab==='Bütçe'){
    const card=box(root);
-   if(live){periodPicker(box(card,'planTools'));monthlyBudget(card,d.id)}
+   if(!isBase)el(card,'p','Bu birime ait yayımlanmış ödenek veya harcama kaydı bulunmuyor.');
+   else if(live){periodPicker(box(card,'planTools'));monthlyBudget(card,d.id)}
    else{budget(card,d);expenses(card,d);programRows(card,[d]);goalBudget(box(root),[d])}
-   if(session)button(card,'Bütçe gerçekleşmelerine git',()=>go('budgetEntry',d.id));
+   if(session&&isBase)button(card,'Bütçe gerçekleşmelerine git',()=>go('budgetEntry',d.id));
   }
-  if(tab==='Belgeler'){
-   const card=box(root);el(card,'h2','Belge ve revizyon kaydı');
-   documentRef(card,d,'BL');
-   el(card,'p','Bilgi ve belgeler müdürlük kaydının revizyonunu paylaşır. İş akışları kendi sürümleriyle izlenir. İlk yayında revizyon 01 olarak başlar.');
-   for(const [k,l,dest=l] of [['İLT','İletişim','Genel bakış'],['GA','Görev alanı','Genel bakış'],['OŞ','Alt organizasyon'],...(!d.id&&contact(d).director==='Selin Yalın'?[['ÖZ','Müdür özgeçmişi','Genel bakış']]:[]),['YÖN','Yönetmelik'],['GT','Görevler'],['HST','Hizmet standartları'],['HG','Hedefler'],['BÜT','Bütçe'],['SÜL','Süreçler'],...(session?[['İK','İç kontrol uyum planı','Birim planları'],['RK','Risk kontrol planı','Birim planları']]:[])]){
-    const line=box(card,'recordIndex');button(line,l,()=>go('org',d.id,dest));documentRef(line,d,k)
+  if(tab==='Belgeler'||(manager&&tab==='Revizyon arşivi')){
+   const arch=tab==='Revizyon arşivi';
+   const card=box(root);el(card,'h2',arch?'Revizyon arşivi':'Belge ve revizyon kaydı');
+   el(card,'p',arch?'Yayımlanmış sürüm aşağıda gösterilir. Taslakları ve eski metinleri incelemek, karşılaştırmak veya geri almak için bir kayıt seçin.':'Her belge bağımsız numaralandırılır. Aşağıdaki bağlantılar yayındaki sürümü açar.');
+   for(const [kind,[,label,,dest]] of Object.entries(types)){
+    const v=d.versions[kind],line=box(card,'recordIndex');
+    button(line,label,()=>arch?openRecord(d,kind,true):go('org',d.id,dest));
+    el(line,'small',reference(d,kind)+' · '+versionText(v),'recordStamp');
    }
-   for(const r of linked)el(card,'small',r.data.ref+' · '+r.data.name+' · '+revisionInfo(r),'recordStamp');
-   for(const r of history.filter(r=>r.unit_no===d.id))el(card,'p','Sürüm '+r.revision+' · '+revisionInfo(r)+(r.approved!==false?' · Yayımlandı':' · Taslak'));
+   if(arch){
+    const line=box(card,'recordIndex');button(line,'Organizasyon şeması',()=>openChart(d.id,true));chartStamp(line);
+   }else{
+    for(const r of linked)el(card,'small',r.data.ref+' · '+r.data.name+' · '+revisionInfo(r),'recordStamp');
+   }
   }
-  if(tab==='Birim planları'){
+  if(tab==='Birim planları'&&session){
+   if(!isBase){el(root,'p','Bu birime ait yayımlanmış eylem planı yok.','block');return}
    for(const [title,code,action] of [['Birim iç kontrol uyum planı','İK',d.control],['Birim risk kontrol planı','RK',d.risk]]){
     const card=box(root);
     el(card,'h2',title);el(card,'small','Eğitim için örnek birim kaydı · İdare planına aktarılmadı.');
@@ -881,16 +962,22 @@ export function createPortal(request){
     button(card,'Aylık ilerlemeyi aç',()=>go('monthly',d.id,code==='İK'?'control':'risk'));
    }
   }
-  if(tab==='Yönetim'){
-   const card=box(root);el(card,'h2','Sürüm yönetimi');
+  if(tab==='Yönetim'&&manager&&!failed){
+   const card=box(root);el(card,'h2','Birim yönetimi');
    el(card,'p','Bağlı olduğu makam · '+parent.name+(parent.person?' · '+parent.person:''));
    chartStamp(card);
-   const actions=box(card,'orgActions');
-   button(actions,'Müdürlüğü düzenle',()=>{editing=true;render()},'primary');
+   const actions=box(card,'orgActions docActions');
+   button(actions,d.kind==='office'?'Birimi düzenle':'Müdürlüğü düzenle',()=>openRecord(d,'general'),'primary');
    button(actions,'Şemayı düzenle',()=>openChart(d.id)).setAttribute('aria-haspopup','dialog');
+   button(actions,'Revizyon arşivi',()=>go('org',d.id,'Revizyon arşivi'));
+   if(isBase)button(actions,'Eğitim kayıtlarını düzenle',()=>{editing=true;render()});
+   for(const [kind,[,label,edit]] of Object.entries(types)){
+    const line=box(card,'recordIndex');
+    button(line,edit,()=>openRecord(d,kind));el(line,'small',label+' · '+versionText(d.versions[kind]),'recordStamp');
+   }
    for(const row of [...history].reverse().filter(r=>r.unit_no===d.id)){
-    const details=disclosure(card,'Sürüm '+row.revision+' · '+revisionInfo(row)+(row.approved?' · Yayında / yayın geçmişi':' · Taslak'));
-    for(const [key,label] of fields)el(details,'p',label+' · '+(key==='branch'?(row.data.branchLabel||deputies[row.data.branch]):row.data[key]??'—'));
+    const details=disclosure(card,'Eğitim kaydı '+row.revision+' · '+date(row.recorded_at)+(row.approved?' · Onaylı':' · Taslak'));
+    for(const [key,label] of fields)el(details,'p',label+' · '+(row.data[key]??'—'));
    }
   }
  }
@@ -898,7 +985,12 @@ export function createPortal(request){
   return 'Revizyon No. '+String(1+Number(r.revision||0)).padStart(2,'0')+' · Son güncelleme '+date(r.recorded_at||'2026-12-20')+(r.approved===false?' · Taslak':'');
  }
  function documentRef(card,d,type){
-  const info=type==='OŞ'||(d.id===0&&['GT','YÖN'].includes(type))?{...d,revision:(d.revision||0)+(d.id===0?(type==='OŞ'||type==='GT'?2:1):0),recorded_at:Math.max(Date.parse(d.recorded_at||'2026-12-21'),Date.parse('2026-12-21'))}:d;
+  const kind=({MD:'general',İLT:'general',ÖZ:'general',GA:'general',OŞ:'structure',PRS:'staff',GT:'duties',YÖN:'regulation',HST:'services'})[type];
+  if(kind&&d.versions){
+   const label=type==='MD'?d.ref:type+'-'+d.ref;
+   el(card,'small',label+' · '+versionText(d.versions[kind]),'recordStamp');return;
+  }
+  const info=d.trainingVersion||d;
   if(type==='HG'){el(card,'small','HG-'+d.ref+' · '+revisionInfo({...d,revision:(d.revision||0)+1,recorded_at:Math.max(Date.parse(d.recorded_at||'2026-12-21'),Date.parse('2026-12-21'))}),'recordStamp');return}
   el(card,'small',(type==='MD'?d.ref:type+'-'+d.ref)+' · '+revisionInfo(info),'recordStamp');
 
@@ -916,21 +1008,16 @@ export function createPortal(request){
     pct(score),score==null?'Veri yok':score===100?'Ulaşıldı':'İzlenmeli'];
   }));
  }
- const fields=[['name','Müdürlük adı'],['director','Müdür adı ve soyadı'],['mail','Kurumsal e-posta'],['phone','Telefon'],['phone2','İkinci telefon'],['branch','Kayıt tarihindeki üst makam'],['teams','Şeflikler (/ ile ayırın)'],['role','Pozisyon'],['mission','Görev alanı'],['duty','Görev tanımı'],['budget','Eğitim örneği ödeneği (TL)'],['spent','Eğitim örneği harcaması (TL)'],['sensitive','Hassas görev'],['control','Birim uyum eylemi'],['risk','Birim risk eylemi']];
+ const fields=[['budget','Eğitim örneği ödeneği (TL)'],['spent','Eğitim örneği harcaması (TL)'],['sensitive','Hassas görev'],['control','Birim uyum eylemi'],['risk','Birim risk eylemi']];
  function editor(d){
   const form=el(root,'form','','block editor');
-  el(form,'h2','Müdürlük bilgileri');
+  el(form,'h2','Eğitim kayıtları');
+  const last=history.findLast(r=>r.unit_no===d.id),source=institution.oldUnits[d.id];
   for(const [key,label] of fields){
-   if(key==='branch'){
-    const group=box(form,'orgHint');
-    el(group,'strong','Üst makam · '+superior(currentChart(),d.id).name);
-    el(group,'p','Bağlılığı değiştirmek için Yönetim sekmesinde “Şemayı düzenle”yi seçin.');
-    continue;
-   }
    const l=el(form,'label',label);
    const input=el(l,['role','name','budget','spent','director','mail','phone','phone2'].includes(key)?'input':'textarea');
    if(['budget','spent'].includes(key)){input.type='number';input.min='0';input.max='99999999999';input.step='0.01'}
-   input.name=key;input.value=d[key]??contact(d)[key]??'';input.required=true;
+   input.name=key;input.value=last?.data[key]??d[key]??'';input.required=true;
    if(key==='mail'){input.type='email';input.maxLength=150}
    if(key==='phone'||key==='phone2'){input.type='tel';input.maxLength=40;input.pattern='.*[0-9].*'}
    if(input.type==='text'||input.type==='textarea')input.maxLength=input.type==='text'?100:1500;
@@ -949,8 +1036,10 @@ export function createPortal(request){
     data[k]=data[k].trim();
     if(!data[k]){msg.textContent='Boş alan bırakmayın.';return}
    }
-   if(data.teams.split('/').some(t=>!t.trim())){msg.textContent='Şeflik adlarını kontrol edin.';return}
-   if(people.some(u=>u.id!==d.id&&u.name.toLocaleLowerCase('tr')===data.name.toLocaleLowerCase('tr'))){msg.textContent='Bu müdürlük adı kullanımda.';return}
+   for(const k of ['name','director','mail','phone','phone2','teams','role','mission','duty'])data[k]=source[k]||'';
+   data.trainingOnly=true;
+   data.profileRevision=source.revision||0;
+   data.profileDate=source.recorded_at||'2026-12-20';
    for(const key of ['budget','spent'])data[key]=+data[key];
    // Retain the legacy 0..2 code for old clients. The chart revision owns all affiliations.
    const parent=superior(currentChart(),d.id);
@@ -958,8 +1047,8 @@ export function createPortal(request){
    data.branchLabel=parent.name;
    if(data.spent+(d.id===0?9400000:0)>data.budget){msg.textContent='Harcama ve taahhüt toplamı ödeneği aşamaz.';return}
    const approved=e.submitter?.value==='publish';
-   if(approved&&!confirm('Müdür adı, kurumsal iletişim bilgileri, şeflikler, görev tanımı, pozisyon ve bütçe kamuya açılsın mı?'))return;
-   const body={unit_no:d.id,revision:(d.revision||0)+1,approved,data};
+   if(approved&&!confirm('Eğitim ödeneği ve harcama tutarı kamuya açılsın mı? Hassas görev ve eylem notları kurum içinde kalır.'))return;
+   const body={unit_no:d.id,revision:(last?.revision||0)+1,approved,data};
    const current=bridge;
    form.inert=true;
    try{
@@ -1070,7 +1159,7 @@ export function createPortal(request){
    el(details,'p','Süreç sahibi · '+unitName(p.owner)+'   /   '+p.targets.join(', ')+'   /   Sürüm '+r.revision+' · '+revisionInfo(r));
    el(details,'small','Eğitim modeli · Sahada uygulandığına ilişkin kanıt oluşturmaz.');
    const tags=box(details,'tabs');
-   for(const u of p.units)button(tags,unitName(u),()=>go('org',people.find(x=>x.key===u).id,'Süreçler'));
+   for(const u of p.units)button(tags,unitName(u),()=>go('org',institution.units.find(x=>x.key===u)?.id??null,'Süreçler'));
    if(session&&bridge.show)button(tags,'Akış panosunda aç ↗',()=>{if(go('flows'))bridge.show(r.process_id)},'primary');
    const multi=p.owner===directory[0].key||p.nodes.some(n=>n.record);
    if(multi){
@@ -1083,8 +1172,8 @@ export function createPortal(request){
    const steps=disclosure(details,'Faaliyet ve sorumluluk listesi');
    if(multi){
     steps.open=true;
-    table(steps,['Adım','Müdürlük','Görevli','Üretilen kayıt'],sequence(p).filter(n=>![0,4].includes(n.k)).map((n,i)=>[(i+1)+' · '+n.label,unitName(n.unit),n.position||people.find(d=>d.key===n.unit)?.role,n.record||'—']));
-   }else table(steps,['Adım','Müdürlük','Görevli'],p.nodes.filter(n=>![0,4].includes(n.k)).map(n=>[n.label,unitName(n.unit),n.k===2?'Şef':people.find(d=>d.key===n.unit)?.role]));
+    table(steps,['Adım','Müdürlük','Görevli','Üretilen kayıt'],sequence(p).filter(n=>![0,4].includes(n.k)).map((n,i)=>[(i+1)+' · '+n.label,unitName(n.unit),n.position||institution.units.find(d=>d.key===n.unit)?.role,n.record||'—']));
+   }else table(steps,['Adım','Müdürlük','Görevli'],p.nodes.filter(n=>![0,4].includes(n.k)).map(n=>[n.label,unitName(n.unit),n.k===2?'Şef':institution.units.find(d=>d.key===n.unit)?.role]));
    el(details,'small','Çıktı dönem toplamıdır. Birim süre, toplam işlem süresinin iş miktarına bölümüdür. Temsili sonuç ve kalite oranları 100 gözlem üzerinden gösterilir.');
    if(key&&key!==p.owner)el(details,'small','Gösterilen değerler ortak sürecin tamamına aittir.');
    el(details,'h3','Süreç ölçümleri');
@@ -1100,7 +1189,7 @@ export function createPortal(request){
   const controls=box(root,'filters');
   let unit='',category='';
   picker(controls,'Hedef',[['','Tümü'],...goals.map(g=>[g.code,g.code+' · '+g.title])],track,x=>{track=x;list()});
-  picker(controls,'Birim',[['','Tümü'],...people.map(d=>[d.key,d.name])],unit,x=>{unit=x;list()});
+  picker(controls,'Birim',[['','Tümü'],...institution.active.map(d=>[d.key,d.name])],unit,x=>{unit=x;list()});
   picker(controls,'Kategori',[['','Tümü'],...categories.map(c=>[c,c])],category,x=>{category=x;list()});
   const search=el(controls,'input');search.placeholder='Süreç ara';search.type='search';search.setAttribute('aria-label','Süreç ara');search.oninput=list;
   const content=box(root);
@@ -1130,26 +1219,24 @@ export function createPortal(request){
    el(host,'p','Güncel süreç envanteri alınamadı. Sol üstteki yenileme simgesini kullanın.','warning');
    return;
   }
-  const released=directory.map(d=>({...d,...history.findLast(v=>v.approved&&v.unit_no===d.id)?.data,key:d.key}));
-  const unit=(key,approved)=>(approved?released:people).find(p=>p.key===key);
-  hierarchy(host,{records,published,goals,objectives,state:refreshState,
+  const unit=key=>institution.units.find(p=>p.key===key);
+  hierarchy(host,{records,published,goals,objectives,state:refreshState,unitKeys:institution.active.map(d=>d.key),
    display:(u,a)=>unit(u,a)?.name||u,roleFor:(u,a)=>unit(u,a)?.role||'',
    openFlow:id=>{if(go('flows'))current.show(id)}
   });
   return published!==null;
  }
  function merge(){
-  people=directory.map(d=>{
-   const r=history.filter(h=>h.unit_no===d.id).at(-1);
-   return r?{...d,...r.data,id:d.id,key:d.key,ref:d.ref,revision:r.revision,approved:r.approved??true,recorded_at:r.recorded_at}:d;
-  });
+  institution=buildInstitution({history,oldChart:model.published.get(orgSlug),rows:publications,contact});
+  // Programme data has a fixed 16-unit financial scope. Keep structural additions out of its denominators.
+  people=institution.units.slice(0,directory.length);
  }
  async function readPublic(){
-  return Promise.all(['published_units','published_results','published_flows','str_monthly_public','str_public_bulletins','str_indicator_public','str_strategy_public'].map(k=>request('/rest/v1/rpc/'+k)));
+  return Promise.all(['published_units','published_results','published_flows','str_monthly_public','str_public_bulletins','str_indicator_public','str_strategy_public','str_institution_public'].map(k=>request('/rest/v1/rpc/'+k)));
  }
  function applyPublic(data){
   const [rows,pub,published,monthly,articles]=data;registry=data[6]||{};
-  history=rows;results=pub;records=latest(published);summary=[...(monthly||[]),...(data[5]||[])];applyTexts(articles||[]);news=(articles||[]).filter(n=>!isPageText(n));merge();
+  publications=data[7]||[];history=rows;results=pub;records=latest(published);summary=[...(monthly||[]),...(data[5]||[])];applyTexts(articles||[]);news=(articles||[]).filter(n=>!isPageText(n));merge();
   lastPublic=JSON.stringify(data);
  }
  async function syncPublic(){
@@ -1168,7 +1255,7 @@ export function createPortal(request){
  document.addEventListener('visibilitychange',syncPublic);
  async function readPanel(manual){
   const optional=(promise,otherwise)=>manual?promise:promise.catch(()=>otherwise);
-  const [rows,pub,mine,texts,actions,indicators,publication,state]=await Promise.all([
+  const [rows,pub,mine,texts,actions,indicators,publication,institute,state]=await Promise.all([
    request('/rest/v1/unit_versions?select=unit_no,revision,recorded_at,data,approved&order=revision.asc,unit_no.asc',{token:session}),
    request('/rest/v1/rpc/published_results'),
    tasks(request,session,{op:'mine'}).catch(()=>false),
@@ -1176,6 +1263,7 @@ export function createPortal(request){
    optional(request('/rest/v1/rpc/str_monthly_public'),[]),
    optional(request('/rest/v1/rpc/str_indicator_public'),[]),
    optional(request('/rest/v1/rpc/str_strategy_public'),{}),
+   manager?request('/rest/v1/rpc/str_institution',{method:'POST',token:session,body:{op:'current',p:{}}}):request('/rest/v1/rpc/str_institution_public'),
    request('/rest/v1/rpc/str_workspace',{method:'POST',token:session,body:{op:'list',p:{mode:space}}}).catch(()=>null)
   ]);
   const available=!!state?.me&&Array.isArray(state.rows)&&!!state.session;
@@ -1184,7 +1272,7 @@ export function createPortal(request){
    if(!manual||available)enabled=available;
    initialState=available&&(workspaceViews.includes(view)||view==='home')?state:null;
    registry=publication||{};summary=[...actions,...indicators];applyTexts(texts||[]);assignmentFailed=mine===false;assignment=mine||null;
-   history=rows;results=pub;merge();
+   publications=institute||[];history=rows;results=pub;merge();
   };
  }
  async function load(current){
@@ -1235,9 +1323,9 @@ export function createPortal(request){
   refreshState={};refreshUI.clear();space='training';role=member?.role;transfer=initialState=null;enabled=false;help.modal.close();
   registry={};live=null;applyTexts([]);news=[];lastPublic='';assignment=null;assignmentFailed=false;trail.length=0;dialog.close();dialog.replaceChildren();draft={};summary=[];year=2026;filter='';hide();session=token;manager=member?.role==='manager';
   unitId=null;editing=dirty=false;view='home';track='';period='auto';
-  records=examples();history=[];people=directory;results=[];
-  const current={context:()=>({people,records,view,unitId,track,assignment,flow:view==="flows"?current.flow:null}),name:unitName,goals:()=>goals,openHierarchy:()=>go('hierarchy'),refresh(rows){if(current===bridge){records=rows;if(!updating&&ready&&!dirty&&!editing&&!workspaceViews.includes(view)&&!isMonth(view)&&!Object.hasOwn(reports,view)&&!special.includes(view))render()}}};
-  removeGuide?.();removeGuide=session?null:publicGuide(()=>!session&&bridge===current&&ready?{people,records,unitId:view==='org'?unitId:null}:null,go);
+  records=examples();history=[];publications=[];merge();results=[];
+  const current={unitKeys:()=>institution.active.map(d=>d.key),context:()=>({people:institution.units,records,view,unitId,track,assignment,flow:view==="flows"?current.flow:null}),name:unitName,goals:()=>goals,openHierarchy:()=>go('hierarchy'),refresh(rows){if(current===bridge){records=rows;if(!updating&&ready&&!dirty&&!editing&&!workspaceViews.includes(view)&&!isMonth(view)&&!Object.hasOwn(reports,view)&&!special.includes(view))render()}}};
+  removeGuide?.();removeGuide=session?null:publicGuide(()=>!session&&bridge===current&&ready?{people:institution.active,live:!!live,records,unitId:view==='org'?unitId:null}:null,go);
   bridge=current;load(current);if(!session&&new URLSearchParams(location.search).get('birim')==='fen-isleri')go('org',0);return current;
  }
  document.querySelector('#home').onclick=()=>go('home');

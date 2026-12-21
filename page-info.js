@@ -1,6 +1,7 @@
 const info=(title,...bullets)=>({title,bullets:bullets.filter(Boolean)});
 const unitHelp={
- 'Genel bakış':['Müdürlüğün iletişim bilgilerini ve görev alanını inceleyin.','Üst kartlarda işin ne kadarının yapıldığını ve ödeneğin ne kadarının kullanıldığını karşılaştırın.'],
+ 'Genel bakış':['Birim yöneticisini, iletişim bilgilerini ve görev alanını inceleyin.','Varsa iş ilerlemesini ve ödenek kullanımını üst kartlarda karşılaştırın.'],
+ 'Personel':['Ekibi ve personelin görevlerini inceleyin.','Görev tanımında pozisyonu, sorumlulukları ve hazırlanacak kayıtları karşılaştırın.'],
  'Alt organizasyon':['Her sütun bir şefliği gösterir. Personel listesini açmak için şefliğin adına tıklayın.','Fen İşlerinde alt birim adına tıklayarak ilgili kişinin görev tanımına ulaşabilirsiniz.'],
  'Görevler':['İşin kim tarafından yürütüldüğünü ve hangi kayıtla doğrulandığını inceleyin.','Görev paylaşımını Yönetmelik ve Süreçler sekmeleriyle karşılaştırın.'],
  'Yönetmelik':['Müdürlüğün görev ve yetkilerini açıklayan eğitim taslağını okuyun.','İncelediğiniz görevin uygulamadaki karşılığını Süreçler sekmesinde arayın.'],
@@ -10,7 +11,16 @@ const unitHelp={
  'Bütçe':['Ödenek, harcama ve bakiyeyi inceleyin. Gider kalemlerinin paylarını karşılaştırın.','Aynı dönem için iş ilerlemesi ile bütçe kullanımını yan yana okuyun.'],
  'Belgeler':['Belge adına tıklayarak ilgili sekmeye geçin.','Güncelliği kontrol etmek için belge kodunu, revizyon numarasını ve tarihi birlikte okuyun. İş akışlarının sürümleri ayrıdır.'],
  'Birim planları':['Örnek eylemlerin sorumlusunu, çıktısını ve izleme zamanını inceleyin.','Örnekler idare planına otomatik aktarılmaz. Birimin kayıtlarına gitmek için “Aylık ilerlemeyi aç”ı seçin.'],
- 'Yönetim':['Üst makamı değiştirmek için “Şemayı düzenle”yi seçin. Açılan listede müdürlüğün bağlı olduğu makamı seçin.','Müdürlük bilgilerini güncellemek için “Müdürlüğü düzenle”yi seçin.','Bilgileri girip “Taslağı kaydet” ile saklayın. Kamuya açmak için “Onayla ve yayımla”yı seçin.','Önceki kayıtları görmek için sürüm başlıklarını açın.']
+ 'Revizyon arşivi':['İlgili belgeyi ve incelemek istediğiniz sürümü seçin. Yayın durumunu, tarihleri ve değişiklik gerekçesini kontrol edin.','İki farklı sürüm seçip “Karşılaştır” düğmesine basın.','Önceki sürümü kullanmak için “Yeni revizyona aktar”ı seçin. Düzenleyip yeni bir sürüm olarak kaydedin.'],
+ 'Yönetim':['Üst makamı değiştirmek için “Şemayı düzenle”yi seçin.','Birim bilgilerini ve belgeleri ilgili düzenleme düğmesinden açın.','“Önizle” ile kontrol edin. “Taslağı kaydet” ile ara verin veya gerekçeyi yazarak “Onayla ve yayımla”yı seçin.','Önceki kayıtlar için “Revizyon arşivi”ni açın.']
+};
+const unitEditors={
+ 'Genel bakış':'“Genel bilgileri düzenle” ile birim adını, yöneticiyi, iletişimi, özgeçmişi ve görev alanını güncelleyin.',
+ 'Alt organizasyon':'“Alt organizasyonu düzenle” ile şeflikleri ve alt birimleri güncelleyin. Bir şefliği kaldırmadan önce personelini başka bir şefliğe taşıyın.',
+ 'Personel':'“Personeli düzenle” ile kişinin şefliğini, görevlerini ve iş iletişim bilgilerini güncelleyin.',
+ 'Görevler':'“Görev tanımlarını düzenle” ile birim yöneticisinin ve pozisyonun görevlerini yazın. Şeflik görevleri için “Alt organizasyon”u açın.',
+ 'Yönetmelik':'“Yönetmeliği düzenle” ile maddeleri değiştirin. “+ Madde ekle” ile yeni başlık ve madde metnini yazın.',
+ 'Hizmet standartları':'“Hizmet standartlarını düzenle” ile hizmet adını, başvuru belgelerini ve en geç tamamlanma süresini güncelleyin.'
 };
 const entryHelp={
  plan:['Performans gerçekleşmeleri','“Veri gir” ile gerçekleşen miktarı yazın. Oranlarda pay ve paydayı ayrı girin. Aynı ölçümü çeyrek sonunda tekrarlamayın.'],
@@ -47,10 +57,12 @@ export function pageInfo(view,{session,manager,unitId,tab,bridge,enabled=true}={
  if(view==='login')return info('Personel girişi','Eğitim kullanıcı adınızı veya e-posta adresinizi ve şifrenizi yazın. “Giriş yap”ı seçin.','Telefondan açmak için QR kodu kameranızla okutun. Kendi hesabınızla giriş yapın.','Şifreniz kabul edilmezse kullanıcı adını kontrol edin. Gerekirse yöneticinizden şifre sıfırlama isteyin.');
  if(view==='password')return info('İlk girişte parola değişikliği','Yeni parolayı iki alana da aynı şekilde yazın. En az 12 karakter kullanın.','“Parolayı değiştir”i seçin ve yeni parolanızla tekrar giriş yapın.');
  if(view==='tasks'&&!enabled)return info('Görevlerim','Atanmış müdürlük ve bileşeninizi inceleyin. “Şartları incele” ile kendi bileşeninizden başlayın.','Notlarınızı “Taslağı indir” ile saklayın. Aylık ölçümler için “Veri girişi ve izleme”yi açın.','Aylık yetkiniz varsa bekleyen işlem sayısına tıklayarak kayıtları açın.');
- if(view==='units')return info('Müdürlükler','İncelemek istediğiniz müdürlüğü seçin.','Üst sekmelerden ekip, görev, hizmet standardı ve harcama bilgilerine ulaşın.');
+ if(view==='units')return info('Müdürlükler','İç Denetim Birimi dâhil incelemek istediğiniz birimi seçin.','Üst sekmelerden ekip, görev ve hizmet bilgilerini açın.',manager&&'İlgili sekmede düzenleme düğmesini kullanın. Önceki sürümler için “Revizyon arşivi”ni açın.');
  if(view==='org'&&unitId!=null){
-  const part=unitHelp[tab]?tab:'Genel bakış';
-  return info('Müdürlük · '+part,...unitHelp[part],
+  const part=Object.hasOwn(unitHelp,tab)&&(!['Yönetim','Revizyon arşivi'].includes(tab)||manager)?tab:'Genel bakış';
+  const edit=manager&&unitEditors[part];
+  return info('Müdürlük · '+part,...unitHelp[part],edit,
+   edit&&'“Taslağı kaydet” ile çalışmanızı saklayın. Yayımlamak için “Önizle” ile inceleyin, değişiklik gerekçesini yazıp “Onayla ve yayımla”yı seçin.',
    session&&part==='Genel bakış'&&'Atölye incelemesini okuyup uygulamayı Belgeler ve Görevler sekmeleriyle karşılaştırın.',
    session&&part==='Hedefler'&&'Veri girişi için “Aylık göstergeleri aç”ı seçin.');
  }
@@ -86,8 +98,12 @@ export function pageInfo(view,{session,manager,unitId,tab,bridge,enabled=true}={
   about:info('Belediyemiz','Belediyenin hizmet alanlarını ve stratejik planın yapısını tanıyın.','Alttaki bağlantılardan organizasyon şemasını, müdürlük rehberini veya stratejik yönetim ekranını açın.'),
   monitor:info('Stratejik yönetim','Her grafiğin dönemini ve yüzde açıklamasını okuyun. Temsili değerler eğitim örneğidir.','İlgili başlığı seçerek göstergelerin veya yayımlanan eylemlerin ayrıntılarına geçin.'),
   bulletins:info('Haberler ve duyurular','Yayınları türüne göre süzün. Tüm kayıtlar için “Tümü”nü seçin.','Başlığa tıklayarak yayın tarihini, revizyonu ve metni okuyun. Varsa bağlantıdan ilgili sayfaya geçin.'),
-  directory:info('Müdürlük rehberi','Arama alanına müdürlüğün ya da müdürün adını yazın.','İlgili kartı açıp iletişim, görev ve hizmet bilgilerini inceleyin.'),
-  org:info('Organizasyon şeması','Her sütun bir üst makamı ve ona bağlı müdürlükleri gösterir.','Müdürlük adına tıklayın. Görevleri, personeli, bütçeyi ve belgeleri üst sekmelerden inceleyin.',manager&&'“Şemayı düzenle” ile başkan yardımcılarını ve görev alanlarını değiştirin. Her müdürlük için üst makamı seçin. Oklarla sıralayın.',manager&&'“Şemayı önizle” ile sonucu inceleyin. “Taslağı kaydet” çalışmayı saklar. “Onayla ve yayımla” şemayı kamuya açar.',manager&&'Müdürlük adı ve şeflikler için müdürlüğün Yönetim sekmesini açın. Başlık ve açıklama için “Metni düzenle”yi kullanın.'),
+  directory:info('Müdürlük rehberi','Arama alanına birimin kodunu, adını ya da yöneticisinin adını yazın.','İlgili kartı açıp iletişim, görev ve hizmet bilgilerini inceleyin.'),
+  org:info('Organizasyon şeması','Her sütun bir üst makamı ve ona bağlı birimleri gösterir.','Birimin adını seçip görevlerini, personelini ve belgelerini inceleyin.',
+   manager&&'“Şemayı düzenle” ile başkan yardımcısı veya “+ Birim ekle” ile yeni birim tanımlayın. Üst makam için “Başkanlık · Doğrudan” ya da bir başkan yardımcılığı seçin.',
+   manager&&'“Pasife al” birimi yayımlanan şemadan kaldırır. “Etkinleştir” ile geri alabilirsiniz.',
+   manager&&'“Önizle” ile sonucu inceleyin. “Taslağı kaydet” çalışmayı saklar. Değişiklik gerekçesini yazıp “Onayla ve yayımla” ile şemayı güncelleyin.',
+   manager&&'Eski şemaları “Revizyon arşivi”nde karşılaştırabilirsiniz. Birim adını ve yöneticisini değiştirmek için birimin “Genel bakış” sekmesini açın.'),
   annual:info('Yıllık hedefler','Seçilen yıl için planlanan gösterge değerlerini ve ölçü birimlerini okuyun.','Başka bir yıl için üstteki yıl seçimini değiştirin. Hedef adına tıklayıp süreçlere geçin.'),
   goals:info('Stratejik plan','Amaç, hedef, gösterge ve yıllık hedef değerlerini inceleyin. İlgili süreçler için hedefin adına tıklayın.',
    manager?'“Planı düzenle” alanında amacı veya hedefi seçip “Düzenle”yi açın. Yeni kayıt için “Yeni amaç” veya “Yeni hedef”i seçin.':'Göstergeyi ölçü birimiyle birlikte okuyun. Eksik sonuç, sıfır gerçekleşme anlamına gelmez.',

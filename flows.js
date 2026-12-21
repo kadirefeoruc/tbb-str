@@ -1,7 +1,7 @@
 import {assistant} from './flow-ai.js?v=ai36';
 import {sections,excel,pdf} from './flow-export.js?v=rap40';
 import {lanes} from './lanes.js?v=fen24';
-import {categories,units,kinds,latest,measure,validate} from './flow-model.js?v=olcu33';
+import {categories,units as initialUnits,kinds,latest,measure,validate} from './flow-model.js?v=olcu33';
 import {draw,contains,decisionMinY} from './flow-drawing.js?v=ok34';
 
 function el(parent,tag,text='',cls=''){
@@ -100,6 +100,7 @@ export async function openFlows(member,request,token,bridge={}){
  }
  bridge.reloadFlows=reload;
  function tree(searchValue='',all=latest(versions)){
+  const units=[...new Set([...(bridge.unitKeys?.()||initialUnits),...all.flatMap(r=>r.data.units)])];
   epoch++;active=null;goals=goalLabels();
   root.oninput=null;root.onkeydown=null;bridge.dirty=false;
   bridge.reset=tree;bridge.show=id=>{
@@ -111,7 +112,7 @@ export async function openFlows(member,request,token,bridge={}){
   bridge.refresh?.(all);
   const search=el(root,'input');search.type='search';search.placeholder='Süreç adı veya referans numarası ara';search.setAttribute('aria-label','Süreç ara');
   search.value=searchValue;
-  el(root,'p',all.length+' süreç · '+targets.length+' hedef · '+units.length+' müdürlük');
+  el(root,'p',all.length+' süreç · '+targets.length+' hedef · '+units.length+' birim');
   const bar=row(root);
   for(const v of ['Hedef','Kategori','Birim','Süreç'])button(bar,v,()=>{view=v;tree()}).className=v===view?'active':'';
   if(manager)button(bar,'+ Yeni süreç',()=>edit(blank()));
@@ -166,6 +167,7 @@ export async function openFlows(member,request,token,bridge={}){
   epoch++;goals=goalLabels();
   bridge.flow=record.process_id;
   const {data:p,revision,process_id}=record,write=manager&&!archive;
+  const units=[...new Set([...(bridge.unitKeys?.()||initialUnits),...p.units])];
   active={process_id,revision,archive,isNew:!revision&&!p.ref};
   root.replaceChildren();
   root.oninput=e=>{if(write&&e.target.getAttribute('aria-label')!=='Adım seç')bridge.dirty=true};
@@ -326,7 +328,7 @@ export async function openFlows(member,request,token,bridge={}){
    const bar=row(props);
    const name=field(bar,'Adım',n,'label',null,paint);name.maxLength=100;
    name.onchange=()=>{metrics();const choice=stepBar.querySelector('select')?.selectedOptions[0];if(choice&&selected===n)choice.textContent=n.id+' · '+n.label};
-   if(![0,4].includes(n.k)&&(p.owner===units[0]||n.record||n.position)){
+   if(![0,4].includes(n.k)&&(p.owner===initialUnits[0]||n.record||n.position)){
     for(const [key,title] of [['position','Görevli'],['record','Üretilen kayıt']]){
      n[key]??='';field(bar,title,n,key).maxLength=100;
     }

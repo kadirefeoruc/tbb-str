@@ -1,0 +1,14 @@
+#portal .directOffices{border-top:3px solid #756cd4;margin-top:22px}
+#portal .directOffices h2{font-size:1.04rem;margin-bottom:14px}
+#portal .directLinks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:8px 20px}
+#portal .directLinks .unitLink{margin:0;align-content:start;line-height:1.45;padding:12px 8px;border-radius:9px;background:#f8f8ff;border:1px solid #e8e6fa;min-width:0;overflow-wrap:anywhere}
+#portal .directLinks .unitLink:hover{background:#efedff}
+#portal .unitLink .officerName{flex-basis:100%;font-size:13px;font-weight:500;color:#394865}
+#portal .docActions{margin:12px 0 16px}
+#portal .docActions .primary{padding:10px 14px}
+#portal .docText{white-space:pre-wrap;line-height:1.7;overflow-wrap:anywhere}
+#portal .recordStamp,#portal .taskCard small{overflow-wrap:anywhere}
+#portal .taskGrid>.taskCard{min-width:0;overflow-wrap:anywhere}
+#portal .orgGrid[hidden]{display:none}
+.sideView:has(.revPanel){width:min(840px,100vw);box-sizing:border-box}
+@media(max-width:600px){.sideView:has(.revPanel){padding:13px 12px;border-radius:0}#portal .docActions button{min-height:40px}}
