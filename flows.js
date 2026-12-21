@@ -1,3 +1,4 @@
+import {assistant} from './flow-ai.js?v=ai36';
 import {sections,excel,pdf} from './flow-export.js?v=export35';
 import {lanes} from './lanes.js?v=fen24';
 import {categories,units,kinds,latest,measure,validate} from './flow-model.js?v=olcu33';
@@ -62,6 +63,9 @@ export async function openFlows(member,request,token,bridge={}){
   const bar=row(root);
   for(const v of ['Hedef','Kategori','Birim','Süreç'])button(bar,v,()=>{view=v;tree()}).className=v===view?'active':'';
   if(manager)button(bar,'+ Yeni süreç',()=>edit({process_id:crypto.randomUUID(),revision:0,data:{name:'',category:categories[0],targets:[],units:[],nodes:[],edges:[],metrics:[]}}));
+  assistant(root,{display,goals,request,token,apply:manager?data=>{
+   bridge.dirty=true;edit({process_id:crypto.randomUUID(),revision:0,data},false,true);
+  }:null});
   const downloads=row(root),status=el(downloads,'small');
   status.setAttribute('role','status');
   let grouped=[];
@@ -105,7 +109,7 @@ export async function openFlows(member,request,token,bridge={}){
   }
   search.oninput=list;list();
  }
- function edit(record,archive=false){
+ function edit(record,archive=false,draft=false){
   bridge.flow=record.process_id;
   const {data:p,revision,process_id}=record,write=manager&&!archive;
   root.replaceChildren();
@@ -134,8 +138,11 @@ export async function openFlows(member,request,token,bridge={}){
    if(seed)button(root,'İlk model',()=>{if(!bridge.dirty)edit(seed,true);else alert('Önce değişiklikleri kaydedin.')});
   }
   const revLabel='Revizyon No. '+String(1+Number(revision||0)).padStart(2,'0')+' · Son güncelleme '+new Date(record.recorded_at||'2026-12-20').toLocaleDateString('tr-TR',{timeZone:'Europe/Istanbul'});
-  el(root,'p',revision?'Sürüm '+revision+' · '+revLabel:p.nodes.length?'Eğitim örneği · '+revLabel:'Taslak','eyebrow');
+  el(root,'p',draft?'Yapay zekâ taslağı · Henüz kaydedilmedi':revision?'Sürüm '+revision+' · '+revLabel:p.nodes.length?'Eğitim örneği · '+revLabel:'Taslak','eyebrow');
   if(!archive)for(const old of versions.filter(r=>r.process_id===process_id&&r.revision<revision))button(root,'Sürüm '+old.revision,()=>{if(!bridge.dirty)edit(structuredClone(old),true);else alert('Önce değişiklikleri kaydedin.')});
+  if(p.nodes.length)assistant(root,{p,display,goals,request,token,apply:write?data=>{
+   bridge.dirty=true;edit({...record,data},false,true);
+  }:null});
   const checks=new Map(),unitChoices=units.map(u=>[u,display(u)]);
   function includeUnit(u){
    if(!u)return;
@@ -264,7 +271,7 @@ export async function openFlows(member,request,token,bridge={}){
    const bar=row(props);
    const name=field(bar,'Adım',n,'label',null,paint);name.maxLength=100;
    name.onchange=()=>{metrics();const choice=stepBar.querySelector('select')?.selectedOptions[0];if(choice&&selected===n)choice.textContent=n.id+' · '+n.label};
-   if(![0,4].includes(n.k)&&(p.owner===units[0]||n.record)){
+   if(![0,4].includes(n.k)&&(p.owner===units[0]||n.record||n.position)){
     for(const [key,title] of [['position','Görevli'],['record','Üretilen kayıt']]){
      n[key]??='';field(bar,title,n,key).maxLength=100;
     }

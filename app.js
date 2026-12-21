@@ -1,6 +1,6 @@
 import { createPortal } from "./portal.js?v=ok34";
-import { openFlows } from "./flows.js?v=export35";
-import { mountUserAdmin, unmountUserAdmin } from "./user-admin.js?v=team35";
+import { openFlows } from "./flows.js?v=ai36";
+import { mountUserAdmin, unmountUserAdmin } from "./user-admin.js?v=ai36";
 import { openStrategicPlan, closeStrategicPlan } from "./strategic-plan.js";
 
 const login = document.querySelector("#login");
