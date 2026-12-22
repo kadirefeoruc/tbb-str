@@ -25,8 +25,53 @@ const roleNames = {
 
 let configuration;
 let session;
+let expiryTimer, membershipTimer, checking;
 
-async function request(path, { method = "GET", body, token, prefer, uploadType, blob = false } = {}) {
+function lockPanel(current) {
+  if (!current || current !== session) return;
+  clearSession("Oturum veya erişim doğrulanamadı. Lütfen yeniden giriş yapın.");
+  showLogin();
+}
+
+async function membershipFor(current) {
+  const filter = new URLSearchParams({
+    select: "organization_id,role,organizations!inner(name)",
+    user_id: "eq." + current.user.id,
+    "organizations.name": "eq." + municipality,
+    active: "eq.true"
+  });
+  const rows = await request("/rest/v1/memberships?" + filter, {
+    token: current.access_token, signal: AbortSignal.timeout(15000)
+  });
+  if (rows.length === 1 && Object.hasOwn(roleNames, rows[0].role)) return rows[0];
+}
+
+async function verifyPanel() {
+  const current = session;
+  if (!current || workspaces.hidden) return;
+  if (Date.now() >= current.deadline) return lockPanel(current);
+  if (checking === current) return;
+  checking = current;
+  try {
+    const member = await membershipFor(current);
+    if (!member || member.role !== current.member.role ||
+        member.organization_id !== current.member.organization_id) lockPanel(current);
+  } catch {
+    lockPanel(current);
+  } finally {
+    if (checking === current) checking = undefined;
+  }
+}
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) verifyPanel();
+});
+window.addEventListener("pageshow", event => {
+  if (event.persisted) lockPanel(session);
+});
+
+async function request(path, { method = "GET", body, token, signal, prefer, uploadType, blob = false } = {}) {
+  if (token && !path.startsWith("/auth/v1/logout") && token !== session?.access_token)
+    throw new Error("Oturum kapalı");
   const headers = { apikey: configuration.publishableKey };
   if (prefer) headers.Prefer = prefer;
   if (token) headers.Authorization = "Bearer " + token;
@@ -35,13 +80,20 @@ async function request(path, { method = "GET", body, token, prefer, uploadType, 
 
   const response = await fetch(configuration.url + path, {
     method,
-    headers,
+    headers, signal,
     body: uploadType ? body : body ? JSON.stringify(body) : undefined,
     credentials: "omit",
     cache: "no-store",
     redirect: "error"
   });
 
+  if (token && !path.startsWith("/auth/v1/logout")) {
+    if (token !== session?.access_token) throw new Error("Oturum kapalı");
+    if (response.status === 401 || Date.now() >= session.deadline) {
+      lockPanel(session);
+      throw new Error("Oturum geçersiz");
+    }
+  }
   if (!response.ok) {
     const error = new Error("Request failed");
     error.status = response.status;
@@ -81,6 +133,8 @@ function clearSession(message) {
   const wasActive=!workspaces.hidden;
   document.querySelector("#tbb-assist")?.dispose?.();
   document.querySelector("#tbb-assist")?.remove();
+  clearTimeout(expiryTimer);
+  clearInterval(membershipTimer);
   session = undefined;
   signin.hidden=dismiss.hidden=false;
   if(wasActive){access.close();portal.start()}
@@ -124,6 +178,15 @@ login.addEventListener("submit", async (event) => {
     password.value = "";
   }
 
+  const current = session;
+  const lifetime = Number(current?.expires_in) * 1000;
+  if (!current?.access_token || !current.user?.id || !Number.isFinite(lifetime) || lifetime <= 0) {
+    clearSession("Oturum doğrulanamadı.");
+    return;
+  }
+  current.deadline = Date.now() + lifetime;
+  expiryTimer = setTimeout(() => lockPanel(current), lifetime);
+
   if (session.user?.app_metadata?.must_change_password === true) {
     login.hidden = true;
     changeForm.hidden = false;
@@ -135,19 +198,14 @@ login.addEventListener("submit", async (event) => {
   }
 
   try {
-    const filter = new URLSearchParams({
-      select: "organization_id,role,organizations!inner(name)",
-      "organizations.name": "eq." + municipality,
-      active: "eq.true"
-    });
-    const memberships = await request("/rest/v1/memberships?" + filter, {
-      token: session.access_token
-    });
-    if (memberships.length !== 1) {
+    const membership = await membershipFor(current);
+    if (session !== current) return;
+    if (!membership) {
       await closeSession("Hesabınıza TBB STR Belediyesi erişimi tanımlanmamış.");
       return;
     }
-    const membership = memberships[0];
+    current.member = membership;
+    membershipTimer = setInterval(verifyPanel, 60000);
     membershipRole.textContent = roleNames[membership.role];
     login.hidden = true;
     workspaces.hidden = false;
@@ -161,6 +219,7 @@ login.addEventListener("submit", async (event) => {
     portal.home();
     mountAssistant(bridge,session.access_token);
   } catch {
+    if (current !== session) return;
     clearSession("TBB STR Belediyesi erişimi alınamadı. Bağlantıyı ve proje kurulumunu kontrol edin.");
   }
 });
