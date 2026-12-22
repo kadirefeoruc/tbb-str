@@ -1,6 +1,8 @@
-import {panels} from './hierarchy-layout.js?v=har44';
-import {hierarchyWorkbook} from './hierarchy-xlsx.js?v=har44';
-import {hierarchyPDF} from './hierarchy-pdf.js?v=har44';
+import {sequence} from './fen.js?v=role30';
+import {riskGrade} from './flow-risk.js?v=risk55';
+import {panels} from './hierarchy-layout.js?v=risk55';
+import {hierarchyWorkbook} from './hierarchy-xlsx.js?v=risk55';
+import {hierarchyPDF} from './hierarchy-pdf.js?v=risk55';
 
 const town='TBB STR Belediyesi',title='Kurumsal süreç envanteri';
 const tips='Bir süreç, bağlı olduğu her hedef veya birim altında yer alabilir. Envanter toplamında her süreç bir kez sayılır.';
@@ -19,6 +21,25 @@ function report(model){
  const filters=[['Kapsam',unit?display(unit):'Tüm kurum'],['Sürümler',approved?'Yalnız onaylanmış süreçler':'Görüntüleme yetkiniz olan en son sürümler'],['Arama',search?.trim()||'Tümü']];
  const summary=[['Rapor',kind],...filters,['Rapor tarihi',issued],[approved?'Son süreç yayını':'Son süreç güncellemesi',trDate(maxDate(rows))],['Sürüm dağılımı',[...states].map(([name,n])=>name+' · '+n).join('     /     ')]];
  const charts=new Map();
+ const risks=[];
+ if(model.flowRisks){
+  for(const row of rows){
+   const steps=sequence(row.data);
+   for(const item of model.flowRisks.get(row.process_id)?.items||[]){
+    const {row:source,node,natural,residual,stale}=item;
+    const d=source.data,step=steps.findIndex(n=>n.id===node?.id);
+    risks.push({
+     ref:row.data.ref,name:row.data.name,goal:source.code||d.goal,
+     activity:(step<0?'Eski adım':String(step+1).padStart(2,'0'))+' · '+(d.activityName||node?.label||'Adım değişti'),
+     unit:d.unitName||(node?display(node.unit):'—'),text:d.risk,controls:d.controls||'—',
+     actions:(d.actions||[]).map(a=>a.text).filter(Boolean).join(' • ')||d.reason||'—',
+     natural,residual,grade:riskGrade(residual),admin:!!source.admin,stale
+    });
+   }
+  }
+  counters.push(['Onaylı risk',risks.length],['Kritik kalıntı risk (12–25)',risks.filter(r=>r.residual>=12).length]);
+  summary.push(['Riskler','Onaylı birim kayıtları · A–E en yüksek kalıntı risk düzeyi, yanındaki sayı adımın risk adedidir.']);
+ }
  const buckets=groups.map(g=>{
   const n=view==='Hedef'&&/^H(\d+)\./.exec(g.key)?.[1];
   const aim=n?'A'+n+' · '+(objectives[n-1]||'Amaç adı girilmemiş'):'';
@@ -28,14 +49,15 @@ function report(model){
    const revision=String(1+Number(row.revision||0)).padStart(2,'0');
    const date=trDate(row.recorded_at||'2026-12-20');
    const footer='Revizyon No. '+revision+'   ·   '+(approved?'Yayın tarihi ':'Son güncelleme ')+date;
-   if(detailed&&!charts.has(row))charts.set(row,panels(data,display));
-   return {ref:data.ref,name:data.name,category:data.category,owner:display(data.owner),
+   const riskInfo=model.flowRisks?.get(row.process_id);
+   if(detailed&&!charts.has(row))charts.set(row,panels(data,display,riskInfo?.steps));
+   return {ref:data.ref,name:data.name,category:data.category,owner:display(data.owner),riskCount:riskInfo?.count,
     partners:data.units.filter(k=>k!==data.owner).map(display).join(' • ')||'Yok',
     codes:data.targets.join(', '),revision,date,status,footer,diagrams:charts.get(row)||[]};
   });
   return {aim,label,items};
  });
- return {issued,view,approved,summary,kind,counters,distribution,buckets,detailed,total:rows.length};
+ return {issued,view,approved,summary,kind,counters,risks:model.flowRisks?risks:null,distribution,buckets,detailed,total:rows.length};
 }
 function spreadsheet(r){
  const sheets=[],tables=[];
@@ -57,6 +79,11 @@ function spreadsheet(r){
  hierarchy(1,...['Stratejik amaç',views[r.view]].slice(2-group.length),'Referans','Süreç adı','Kategori','Sorumlu birim','İş birliği yapılan birimler','Hedefler','Yayın durumu','Revizyon',r.approved?'Yayın tarihi':'Güncelleme');
  for(const b of r.buckets)for(const p of b.items){
   hierarchy(0,...[b.aim,b.label].slice(2-group.length),p.ref,p.name,p.category,p.owner,p.partners,p.codes,p.status,p.revision,p.date);
+ }
+ if(r.risks){
+  const list=sheet('Riskler ve kontroller',[14,26,30,26,12,40,11,11,17,38,40,16,18],{freeze:1,filter:true});
+  list(1,'Kod','Süreç','Akış adımı','Müdürlük','Hedef','Onaylı risk','Doğal','Kalıntı','Düzey','Mevcut kontroller','Eylem veya gerekçe','İdare planı','Adım bağı');
+  for(const i of r.risks)list(0,i.ref,i.name,i.activity,i.unit,i.goal,i.text,i.natural||'—',i.residual||'—',i.grade.code+' · '+i.grade.name,i.controls,i.actions,i.admin?'Bağlı':'—',i.stale?'İnceleyin':'Güncel');
  }
  return hierarchyWorkbook(r,tables,sheets);
 }

@@ -1,6 +1,6 @@
 import {strategyRows} from './strategy-model.js?v=str41';
-import {strategyFile,displayValue as fmt} from './strategy-exports.js?v=str41';
-import {activityEditor,activityKey} from './strategy-editor.js?v=str41';
+import {strategyFile,displayValue as fmt} from './strategy-exports.js?v=risk55';
+import {activityEditor,activityKey} from './strategy-editor.js?v=risk55';
 import {value,modes,canonicalCode} from './monthly-model.js?v=str41';
 
 const titles={goals:'Stratejik plan izleme',performance:'Performans programı izleme',budget:'Bütçe izleme',comparison:'Performans ve bütçe karşılaştırması',annual:'Faaliyet raporu'};

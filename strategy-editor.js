@@ -176,7 +176,7 @@ function goalForm(form,ctx,current,code,items){
  };
 }
 export function strategyEditor(root,ctx){
- if(!ctx.manager||!ctx.token)return;
+ if(!ctx.manager||!ctx.token||(ctx.view==='goals'&&ctx.approvedPlan!=='update'))return;
  const {goals,objectives,people,view}=ctx;
  const state=ctx.refreshState?(ctx.refreshState.editor??={}):{};
  const host=el(root,'section','','block strEditor');
@@ -193,14 +193,14 @@ export function strategyEditor(root,ctx){
   el(host,'small',budget?'Program, alt program, faaliyet, ekonomik kod ve göstergeyi eşleştirin. Başlangıç ödeneğini ve değişiklikleri girin.':'Gösterge tanımını seçin veya yeni bir tanım ekleyin. Yıllık hedefi ölçüm dönemlerine dağıtın.');
   return;
  }
- const title=el(row,'strong','Planı düzenle');row.prepend(title);
- const selected=field(row,'Amaç veya hedef','planKey','',[]);
+ const title=el(row,'strong','Hedefleri güncelle');row.prepend(title);
+ const selected=field(row,'Hedef','planKey','',[]);
  let docs=latest(ctx.docs),items=[],ready=false,loading=false;
  const objective=k=>'A'+(+k.slice(1).split('.')[0]);
  function list(choose){
-  const options=new Map(objectives.map((t,i)=>['A'+(i+1),t]));
+  const options=new Map();
   for(const g of goals)options.set(g.code,g.title);
-  for(const [key,r] of docs)if(['objective','goal'].includes(r.kind))options.set(key,r.data.title);
+  for(const [key,r] of docs)if(r.kind==='goal')options.set(key,r.data.title);
   selected.replaceChildren();
   const keys=[...options.keys()].sort((a,b)=>objective(a).localeCompare(objective(b),'tr',{numeric:true})||a.localeCompare(b,'tr',{numeric:true}));
   for(const k of keys)selected.add(new Option(k+' · '+(docs.get(k)?.published===false?'Taslak · ':'')+options.get(k),k));
@@ -214,7 +214,7 @@ export function strategyEditor(root,ctx){
   if(r.published)ctx.commit?.(r);
  };
  function edit(key){
-  if(!ready)return;
+  if(!ready||!key.startsWith('H'))return;
   const rec=docs.get(key);
   if(key.startsWith('A')){
    const initial=rec?.data.title??objectives[+key.slice(1)-1];
@@ -228,11 +228,6 @@ export function strategyEditor(root,ctx){
   }
  }
  const editBtn=action(row,'Düzenle',()=>edit(selected.value),'primary');
- const addObj=action(row,'Yeni amaç',()=>{
-  const key='A'+(objectives.length+1);
-  if(docs.has(key))note.textContent='Yeni bir amaç eklemeden önce '+key+' taslağını yayımlayın.';
-  else edit(key);
- });
  const addGoal=action(row,'Yeni hedef',()=>{
   const prefix='H'+objective(selected.value).slice(1)+'.';
   const n=1+Math.max(0,...[...selected.options].filter(o=>o.value.startsWith(prefix)).map(o=>+o.value.slice(prefix.length)));
@@ -247,7 +242,7 @@ export function strategyEditor(root,ctx){
  const hint=el(host,'small');
  function sync(){
   const k=selected.value,rec=docs.get(k),g=goals.find(g=>g.code===k);
-  editBtn.disabled=!ready||!k;addObj.disabled=!ready||objectives.length>=99;
+  editBtn.disabled=!ready||!k;
   addGoal.disabled=!ready||!k||!objectives[+objective(k).slice(1)-1];
   distribute.hidden=!g||rec?.published===false||!ready;
   hint.textContent=[rec?stamp(rec):'Eğitim modeli',g?((pg(g)||'Bağlantı bekleniyor')+' · '+g.annual[year.value]+' '+g.unit):'Yeni hedef seçili amaca bağlanır.'].join(' · ');

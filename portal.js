@@ -1,5 +1,6 @@
-import {strategyEditor,mergeStrategy} from './strategy-editor.js?v=str41';
-import {strategyReports} from './strategy-reports.js?v=str41';
+import {periods,showPeriod,newPeriod} from './plan-entry.js?v=risk55';
+import {strategyEditor,mergeStrategy} from './strategy-editor.js?v=risk55';
+import {strategyReports} from './strategy-reports.js?v=risk55';
 import {periodSummary} from './strategy-summary.js?v=str41';
 import {strategyRows} from './strategy-model.js?v=str41';
 const reports={annualReport:'annual',goalReport:'goals',performanceReport:'performance',budgetReport:'budget',comparison:'comparison'};
@@ -7,14 +8,16 @@ const inputAreas={monthly:'plan',controlMonth:'control',riskMonth:'risk',budgetE
 const monthlyPages={planning:'planning',queue:'queue',extraTime:'time',report:'report',settings:'roles'};
 const isMonth=v=>Object.hasOwn(inputAreas,v)||Object.hasOwn(monthlyPages,v);
 import {takeRoute,leaveRoute,restoreRoute,refreshControls,preserveScreen} from './page-refresh.js?v=org42';
-import {hierarchy} from './hierarchy.js?v=har44';
+import {hierarchy} from './hierarchy.js?v=risk55';
 import {orgSlug,superior,groups as orgGroups} from './organization.js?v=org39';
 import {editTree,previewTree,validateChart} from './org-tree.js?v=org42';
 import {previewDoc,editDoc} from './unit-docs.js?v=org42';
 import {buildInstitution,reference,types,firstDay,checkDocument,restoredTree} from './institution.js?v=org42';
 import {revisionPanel} from './revision-panel.js?v=org42';
-import {workspaceViews,menuGroups,reviewAccess,navigation,helpBar} from './navigation.js?v=catalog54';
-import {workspace} from './workspace.js?v=lead52';
+import {workspaceViews,menuGroups,reviewAccess,navigation,helpBar} from './navigation.js?v=risk55';
+import {workspace} from './workspace.js?v=risk55';
+import {catalogRisk} from './flow-risk.js?v=risk55';
+import {riskBridge} from './risk-link.js?v=risk55';
 import {pageModel,identity,editCopy,isPageText} from './page-copy.js?v=str41';
 import {attainment,unitAttainment,unitMeasures,summarize,strategicMeasure,overview} from './budget-progress.js?v=denk31';
 import {publicGuide} from './public-guide.js?v=robot45';
@@ -87,7 +90,7 @@ export function createPortal(request){
  }
  function strategyContext(host){
   const mode=reports[view],origin=view;
-  return {mode,view,request,token:session,manager,people,goals,objectives,year,refreshState,go,docs:registry.docs||[],unit:unitId,
+  return {approvedPlan:refreshState.activePlan,mode,view,request,token:session,manager,people,goals,objectives,year,refreshState,go,docs:registry.docs||[],unit:unitId,
    mark:v=>{if(host.isConnected)dirty=v},
    commit:row=>{
     if(!host.isConnected||!row.published)return;
@@ -203,13 +206,31 @@ export function createPortal(request){
  },'plain pageBack');
  root.before(back);back.hidden=true;
  let space='training',transfer,role,enabled=false,initialState=null,workAccess=reviewAccess();
- const help=helpBar(root,()=>({session,manager,view,unitId,tab,track,bridge,enabled,role,controlLead:space==='training'&&workAccess.controlLead}),()=>go('guide'));
+ const help=helpBar(root,()=>({session,manager,view,unitId,tab,track,bridge,enabled,role,sample:()=>go('risk'),controlLead:space==='training'&&workAccess.controlLead}),()=>go('guide'));
  help.line.prepend(back,stamp);
  notice.before(help.line);
  const refreshUI=refreshControls(help.line,refreshPage);
- const pick=picker(help.line,'Çalışma',[['training','Eğitim'],['corporate','Kurumsal']],space,value=>{
-  if(!canLeave()){pick.value=space;return}
-  refreshState={};space=value;initialState=null;transfer=null;draft={};track=filter='';dirty=false;trail.length=0;render();
+ const pick=picker(help.line,'Çalışma',[['training','Eğitim'],['corporate','Kurumsal']],space,async value=>{
+  // Keep the current mode and edits intact until the new permissions arrive.
+  pick.value=space;
+  if(!session||!enabled||!ready||updating||pick.disabled||value===space||!['training','corporate'].includes(value))return;
+  const current=bridge,screen=refreshState,load=loadId;
+  const active=()=>bridge===current&&refreshState===screen&&loadId===load;
+  pick.disabled=true;
+  let state;
+  try{
+   state=await request('/rest/v1/rpc/str_workspace',{method:'POST',token:session,body:{op:'list',p:{mode:value}}});
+   if(!state?.me||!state.session||!Array.isArray(state.rows))throw Error('Eksik veri');
+  }catch{
+   if(active())alert('Çalışma alanı değiştirilemedi. Bağlantınızı kontrol edip yeniden deneyin.');
+   return;
+  }finally{pick.disabled=false}
+  if(!active()||!canLeave())return;
+  if(bridge.dirty||bridge.creating)bridge.reset?.();
+  workAccess=reviewAccess(state);
+  if(!manager&&view==='controlReview'&&!workAccess.controlReview)view='controlEntry';
+  initialState=workspaceViews.includes(view)||view==='home'?state:null;
+  refreshState={};space=value;transfer=null;draft={};track=filter='';dirty=false;trail.length=0;render();
  });
  pick.parentNode.className='spacePick';
  help.info.before(pick.parentNode);
@@ -223,7 +244,7 @@ export function createPortal(request){
   const initial=initialState;initialState=null;
   return workspace(host,{
    view,go,manager,role,people,allUnits:institution.units,goals,records,token:session,request,assignment,space,refreshState,
-   code:track,id:filter,draft,enabled,initial,clearDraft:()=>{draft={}},
+   year,focus:refreshState.riskFocus,setRiskContext:r=>{if(host.isConnected){refreshState.riskContext=r;bridge.refreshAssistant?.()}},code:track,id:filter,draft,enabled,initial,clearDraft:()=>{draft={}},
    onState:state=>{
     const access=reviewAccess(state);
     if(manager||Object.keys(access).every(k=>access[k]===workAccess[k]))return;
@@ -234,11 +255,13 @@ export function createPortal(request){
    retry:()=>{if(canLeave())load(bridge)},
    mark:value=>{if(host.isConnected)dirty=value},
    monthly:(row,action,index)=>go('monthly',action.unit,row.kind,{transfer:{row,action,index}}),
-   ai:text=>bridge.openAssistant?.(text)
+   ai:(text,callback)=>bridge.openAssistant?.(text,callback,true)
   },brief);
  }
 
  function go(next,id=null,section='Genel bakış',options={}){
+  if(next==='riskReview'){next='riskEntry';options={...options,riskFocus:{review:true}}}
+  if(next==='riskMatrix'||next==='riskStrategy'){options={...options,riskFocus:{report:next==='riskMatrix'?'matrix':'strategy'}};next='riskReport'}
   if(!canLeave())return false;
   if(next==='monthly'&&!options.transfer){
    if(section==='queue')next='queue';
@@ -254,7 +277,7 @@ export function createPortal(request){
   if(bridge?.dirty||bridge?.creating)bridge.reset?.();
   if(next==='home'||next==='monitor'){period='auto';live=periodSummary(registry,goals)}year=options.year??2026;track=options.track??'';filter=options.filter??'';
   if(!session&&pending?.panel&&next!=='home')pending=null;
-  refreshUI.clear();refreshState={};transfer=options.transfer;dirty=editing=false;view=next;unitId=id;tab=section;render();window.scrollTo(0,0);return true;
+  refreshUI.clear();refreshState={riskFocus:options.riskFocus};transfer=options.transfer;dirty=editing=false;view=next;unitId=id;tab=section;render();window.scrollTo(0,0);return true;
  }
  function render(){
   document.body.classList.toggle('publicSite',!session);
@@ -267,16 +290,16 @@ export function createPortal(request){
   pages.push(['guide','Kullanım kılavuzu']);
   if(session)pages=[...menuGroups(manager,enabled,workAccess).flatMap(group=>group[2]),['guide','Kullanım kılavuzu']];
   pick.value=space;
-  pick.parentNode.hidden=!session||!enabled||!(workspaceViews.includes(view)||['home','control','risk'].includes(view));
+  pick.parentNode.hidden=!session||!enabled||!(workspaceViews.includes(view)||['home','control','risk','flows','catalog','hierarchy'].includes(view));
   nav.classList.toggle('groupMenu',!!session);
   const route=view==='planning'?(tab==='budget'?'program':'performance'):view;
-  nav.replaceChildren();setup();crumb.textContent=pages.find(([k])=>k===route)?.[1]||'Yıllık hedefler';
+  nav.replaceChildren();setup();crumb.textContent=view==='risk'&&session?'Örnek risk analizi':pages.find(([k])=>k===route)?.[1]||'Yıllık hedefler';
   if(session)navigation(nav,manager,route,visit,icon,enabled,workAccess);else for(const [key,title] of pages){
    const b=button(nav,'',()=>{hide();go(key)});icon(b,key);el(b,'span',title);b.title=title;b.setAttribute('aria-label',title);
    if(key===view)b.setAttribute('aria-current','page');
   }
   for(const key of special)document.getElementById(key).hidden=key!==view;
-  if(session)queueMicrotask(()=>bridge?.refreshAssistant?.());
+  if(session)queueMicrotask(()=>{bridge?.refreshAssistant?.();if(view==='flows')bridge.syncFlowRisk?.()});
   root.replaceChildren();notice.replaceChildren();
   stamp.hidden=view==='org'&&unitId!==null;
   const relevant=['catalog','hierarchy'].includes(view)?records:['directory','org','program'].includes(view)?people:view==='bulletins'?news:['home','monitor'].includes(view)?[...people,...news,...records]:[];
@@ -293,7 +316,7 @@ export function createPortal(request){
     button(links,'Müdürlüğüm',()=>go('org',assignment.unit));
     button(links,'Bileşenimi aç',()=>go('control'));
     if(enabled)button(links,'Mevcut durum analizi',()=>go('controlEntry'),'primary');
-    button(links,enabled?'Risk tespiti':'Örnek risk analizi',()=>go(enabled?'riskEntry':'risk'));
+    button(links,enabled?'Risk analizi':'Örnek risk analizi',()=>go(enabled?'riskEntry':'risk'));
    }else if(assignmentFailed){
     el(notice,'span','Atölye görevi yüklenemedi. ');
     button(notice,'Yeniden dene',()=>load(bridge));
@@ -317,7 +340,7 @@ export function createPortal(request){
   }
   if(view==='guide'){
    heading('TBB STR · ATÖLYE','Kullanım kılavuzu','Adımları ayrı sekmede açarak uygulama ile yan yana takip edebilirsiniz.');
-   const link=el(root,'a','Kılavuzu ayrı sekmede aç ↗');link.href='./kilavuz.html?v=catalog54';link.target='_blank';link.rel='noopener';
+   const link=el(root,'a','Kılavuzu ayrı sekmede aç ↗');link.href='./kilavuz.html';link.target='_blank';link.rel='noopener';
    const frame=el(root,'iframe');frame.src=link.href;frame.title='TBB STR kullanım kılavuzu';frame.style.cssText='display:block;width:100%;height:72vh;margin-top:14px;border:none;border-radius:16px;background:white';
    return;
   }
@@ -343,7 +366,7 @@ export function createPortal(request){
   if(isMonth(view)||view==='publicActions'){
    const host=box(root,'monthly-host');
    host.textContent='İzleme ekranı yükleniyor.';
-   return import('./monthly.js?v=str41').then(module=>{
+   return import('./monthly.js?v=risk55').then(module=>{
     if(!host.isConnected)return;
     host.replaceChildren();
     if(view!=='publicActions'&&session)return module.monthly(host,request,session,people,records,manager,{
@@ -376,10 +399,10 @@ export function createPortal(request){
     button(actions,'Şema arşivi',()=>openChart(null,true)).setAttribute('aria-haspopup','dialog');
    }
    button(actions,'Metni düzenle',()=>openText(),'plain editPageText');
-  }else if(manager)button(top,'Metni düzenle',()=>openText(),'primary editPageText');
+  }else if(manager&&view!=='goals')button(top,'Metni düzenle',()=>openText(),'primary editPageText');
   el(root,'p',read(view+'Intro'),'muted pageIntro');
   if(view==='performance'&&title==='Yayımlanan aylık göstergeler')el(root,'p',subtitle,'muted');
-  if(view==='goals')identity(root,read);
+
 
  }
  const patterns={
@@ -601,7 +624,7 @@ export function createPortal(request){
    }));
   }
   if(view==='risk'){
-   if(session&&enabled)button(root,'Risk tespitine geç →',()=>go('riskEntry'),'primary');
+   if(session&&enabled)button(root,'Risk analizine geç →',()=>go('riskEntry'),'primary');
    heading('RİSK YÖNETİMİ','Risk haritası','Eğitim örneği · Risk puanı, olasılık ile etkinin çarpımıdır. Renkler A–E düzeylerini gösterir.');
    const wrap=box(root,'two');const card=box(wrap);el(card,'h2','Doğal ve kalıntı risk');
    const risks=sample.filter(r=>r.area==='risk');
@@ -961,8 +984,22 @@ export function createPortal(request){
    }
   }
   if(tab==='Birim planları'&&session){
-   if(!isBase){el(root,'p','Bu birime ait yayımlanmış eylem planı yok.','block');return}
+   if(enabled){
+    const risk=box(root);el(risk,'h2','Birim risk kontrol eylem planı');
+    el(risk,'small',d.name+' · '+(space==='training'?'Eğitim':'Kurumsal'));
+    const body=box(risk,'unitRiskPreview');
+    const show=items=>{body.replaceChildren();table(body,['Eylem','Sorumlu','İzleme','Çıktı'],items)};
+    show([['Onaylı eylemler yükleniyor…','—','—','—']]);
+    bridge.riskBridge.published(d.id).then(rows=>{
+     if(!body.isConnected)return;
+     const items=rows.flatMap(r=>(r.data.actions||[]).map(a=>[a.text,institution.units[a.unit]?.name||d.name,a.due,a.output]));
+     show(items.length?items:[['Bu birimde görüntülenebilir onaylı risk eylemi yok.','—','—','—']]);
+    }).catch(()=>{if(body.isConnected)show([['Risk eylemleri yüklenemedi.','—','—','—']])});
+    button(risk,'Birim planını aç',()=>go('riskPlan',null,undefined,{riskFocus:{unit:d.id}}));
+   }
+   if(!isBase){if(!enabled)el(root,'p','Bu birime ait yayımlanmış eylem planı yok.','block');return}
    for(const [title,code,action] of [['Birim iç kontrol uyum planı','İK',d.control],['Birim risk kontrol planı','RK',d.risk]]){
+    if(code==='RK'&&enabled)continue;
     const card=box(root);
     el(card,'h2',title);el(card,'small','Eğitim için örnek birim kaydı · İdare planına aktarılmadı.');
     table(card,['Eylem','Sorumlu','İzleme','Çıktı'],[[action,d.role,'Her ayın 5. günü',code==='İK'?'Kontrol tutanağı':'Yeniden kontrol formu']]);
@@ -1080,10 +1117,53 @@ export function createPortal(request){
   }));
  }
  function strategy(){
-  heading('2025 – 2029','Stratejik plan','Hedefi seçerek ilgili süreçlere ve görev alan müdürlüklere ulaşabilirsiniz.');
+  const plans=periods(model.published),next=(plans[0]?.start||2025)+5;
+  const chosen=plans.find(p=>p.start===refreshState.planStart);
+  const start=chosen?.start||2025;
+  heading(start+' – '+(start+4),'Stratejik plan', '');
   const controls=box(root,'tabs');
-  if(manager)button(controls,'Misyon, vizyon ve değerleri düzenle',()=>openText('mission'),'plain');
-  planner();
+  if(plans.length){
+   const select=picker(controls,'Plan dönemi',[...plans.map(p=>p.start),2025].map(y=>[y,y+'–'+(y+4)]),start,v=>{
+    if(!canLeave()){select.value=start;return}
+    dirty=false;refreshState={planStart:+v};render();
+   });
+  }
+  if(session){
+   const gate=box(root,'block strEditor'),bar=box(gate,'seLine');
+   const approved=manager?refreshState.approvedPlan:null;
+   const actions=[['update','Mevcut planı güncelle'],['new','Yeni plan verilerini gir']];
+   for(const [id,label] of actions){
+    const btn=button(bar,label,()=>{
+     if(!manager||!session||refreshState.approvedPlan!==id||refreshState.activePlan)return;
+     refreshState.activePlan=id;render();
+    },approved===id?'primary':'plain');
+    btn.disabled=approved!==id||!!refreshState.activePlan;
+    if(btn.disabled)btn.style.opacity='.55';
+   }
+   if(manager&&!approved){
+    const menu=disclosure(bar,'Yönetici onayı');
+    for(const [id,label] of actions)button(menu,label+' · Onay ver',()=>{
+     if(!manager||!session||!menu.isConnected||!confirm(label+' işlemi bu sayfa için açılsın mı?'))return;
+     refreshState={approvedPlan:id};render();
+    });
+   }
+   if(approved)button(bar,'Girişi kilitle',()=>{
+    if(!canLeave())return;
+    dirty=false;refreshState={};render();
+   });
+   el(gate,'small',approved?(approved==='update'?'2025–2029 · Güncelleme onaylandı.':next+'–'+(next+4)+' · Yeni plan girişi onaylandı.'):'Veri girişi için yönetici onayı gerekiyor.');
+   if(approved==='new'&&refreshState.activePlan==='new'){
+    newPeriod(gate,strategyContext(gate),next,rows=>{
+     applyTexts([...model.published.values(),...rows]);refreshState={planStart:next};render();
+    });
+    return;
+   }
+   if(approved==='update'&&refreshState.activePlan==='update')planner();
+   else if(manager)button(controls,'Rapor al',()=>go('goalReport',null,undefined,{year}));
+   else planner();
+  }
+  if(chosen){showPeriod(root,chosen);return}
+  identity(root,read);
   const result=report().strategy;
   el(controls,'strong','Ortalama ilerleme '+pct(result.average)+' · '+coverage(result));
   if(live)periodPicker(controls);
@@ -1162,6 +1242,7 @@ export function createPortal(request){
  function service(parent,r,key){
   const p=r.data,details=disclosure(parent,p.ref+' · '+p.name+'   /   '+p.category);el(details.firstElementChild,'small',revisionInfo(r),'recordStamp');
   details.dataset.processId=r.process_id;
+  if(session&&enabled&&view==='catalog')catalogRisk(details.firstElementChild,r,bridge.riskBridge);
   details.ontoggle=()=>{
    if(!details.open||details.childElementCount>1)return;
    el(details,'p','Süreç sahibi · '+unitName(p.owner)+'   /   '+p.targets.join(', ')+'   /   Sürüm '+r.revision+' · '+revisionInfo(r));
@@ -1232,7 +1313,7 @@ export function createPortal(request){
    return;
   }
   const unit=key=>institution.units.find(p=>p.key===key);
-  hierarchy(host,{records,published,goals,objectives,state:refreshState,unitKeys:institution.active.map(d=>d.key),
+  hierarchy(host,{records,published,riskBridge:current.riskBridge,goals,objectives,state:refreshState,unitKeys:institution.active.map(d=>d.key),
    display:(u,a)=>unit(u,a)?.name||u,roleFor:(u,a)=>unit(u,a)?.role||'',
    openFlow:id=>{if(go('flows'))current.show(id)}
   });
@@ -1334,11 +1415,13 @@ export function createPortal(request){
   }
  }
  function start(member,token){
-  refreshState={};refreshUI.clear();space='training';role=member?.role;transfer=initialState=null;enabled=false;workAccess=reviewAccess();help.modal.close();
+  refreshState={};refreshUI.clear();space=token&&pending?.panel&&pending.space==='corporate'?'corporate':'training';
+  role=member?.role;transfer=initialState=null;enabled=false;workAccess=reviewAccess();help.modal.close();
   registry={};live=null;applyTexts([]);news=[];lastPublic='';assignment=null;assignmentFailed=false;trail.length=0;dialog.close();dialog.replaceChildren();draft={};summary=[];year=2026;filter='';hide();session=token;manager=member?.role==='manager';
   unitId=null;editing=dirty=false;view='home';track='';period='auto';
   records=examples();history=[];publications=[];merge();results=[];
-  const current={activeUnits:()=>institution.active,unitKeys:()=>institution.active.map(d=>d.key),context:()=>({people:institution.units,records,view,unitId,track,assignment,flow:view==="flows"?current.flow:null}),name:unitName,goals:()=>goals,objectives:()=>objectives,openHierarchy:()=>go('hierarchy'),refresh(rows){if(current===bridge){records=rows;if(!updating&&ready&&!dirty&&!editing&&!workspaceViews.includes(view)&&!isMonth(view)&&!Object.hasOwn(reports,view)&&!special.includes(view))render()}}};
+  const current={activeUnits:()=>institution.active,unitKeys:()=>institution.active.map(d=>d.key),context:()=>({space,risk:refreshState.riskContext,people:institution.units,records,view,unitId,track,assignment,flow:view==="flows"?current.flow:null}),name:unitName,goals:()=>goals,objectives:()=>objectives,openHierarchy:()=>go('hierarchy'),refresh(rows){if(current===bridge){records=rows;if(!updating&&ready&&!dirty&&!editing&&!workspaceViews.includes(view)&&!isMonth(view)&&!Object.hasOwn(reports,view)&&!special.includes(view))render()}}};
+  if(token)current.riskBridge=riskBridge({request,token,go,get:()=>({space,enabled,active:current===bridge,people:institution.units})});
   removeGuide?.();removeGuide=session?null:publicGuide(()=>!session&&bridge===current&&ready?{people:institution.active,live:!!live,records,unitId:view==='org'?unitId:null}:null,go);
   bridge=current;load(current);if(!session&&new URLSearchParams(location.search).get('birim')==='fen-isleri')go('org',0);return current;
  }

@@ -71,7 +71,7 @@ function configure(nodes,columns,display,dense){
 
 // Use continuation panels for unusual diagrams with many steps or many units.
 // Every cross-panel arrow is identified by its source or destination step.
-export function panels(p,display){
+export function panels(p,display,risks){
  const nodes=processSteps(p);
  if(!nodes.length)throw Error('Akış adımı bulunamadı.');
  const columns=[...new Set([...p.units,...nodes.map(n=>n.unit)])];
@@ -102,10 +102,10 @@ export function panels(p,display){
  }
  groups.forEach(layout);
  const index=new Map(nodes.map(n=>[n.id,n.index]));
- return configs.map(c=>draw(c,p.edges,index));
+ return configs.map(c=>draw(c,p.edges,index,risks));
 }
 
-function draw({steps,header,titles,headFont,colWidth,columns},edges,index){
+function draw({steps,header,titles,headFont,colWidth,columns},edges,index,risks){
  const ops=[];
  const shape=(kind,x,y,w,h,fill,stroke=null,weight=.8)=>ops.push({type:'shape',kind,x,y,w,h,fill,stroke,weight});
  const line=(points,color=rule,weight=.65,arrow=false)=>ops.push({type:'line',points,color,weight,arrow});
@@ -179,7 +179,13 @@ function draw({steps,header,titles,headFont,colWidth,columns},edges,index){
   line(route,pen,1.3,true);
  }
  for(const d of steps){
-  text(pad(d.index),0,d.cy,rail,7.5,'#675F95');
+  const s=risks?.get(d.id);
+  text(pad(d.index),0,d.cy-(s?.count?5:0),rail,7.5,'#675F95');
+  if(s?.count){
+   const badge=s.grade.code+'·'+s.count;
+   shape('roundRect',1,d.cy+.5,rail-2,10.5,s.grade.color);
+   text(badge,1,d.cy+5.7,rail-2,Math.min(7.1,20/measure(badge,1)),s.grade.ink);
+  }
   const end=d.k===0||d.k===4,decision=d.k===2;
   const kind=end?'pill':decision?'diamond':d.k===3?'document':'roundRect';
   shape(kind,d.left,d.top,d.w,d.h,end?purple:decision?'#FFF2D0':d.k===3?'#E2F5F3':'#EAF0FF',end?purple:decision?'#BC791B':d.k===3?'#348577':'#858AC8',.95);

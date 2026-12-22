@@ -1,7 +1,7 @@
 import {baseItems,trackingAreas as areas,budgetLocks,revisedDistribution,canonicalCode,canEnter,dueMonth,planningIndexes,inputItems,inputDuty,timeLeft,frequencies,reportPeriods,labels,modes,offices,available,value,deviation,assessment,validateEntry,aggregate,stateAt,totals,windowFor,planMonths,round} from './monthly-model.js?v=str41';
 import {conditions} from './conditions.js';
 import {goals} from './plan-data.js';
-import {exportTables} from './monthly-export.js?v=str41';
+import {exportTables} from './monthly-export.js?v=risk55';
 
 const monthNames='Ocak Şubat Mart Nisan Mayıs Haziran Temmuz Ağustos Eylül Ekim Kasım Aralık'.split(' ');
 const stamp=t=>new Date(t).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul',dateStyle:'short',timeStyle:'short'});
@@ -105,6 +105,25 @@ export async function publicMonthly(parent,request,people,initialArea,sample=[],
   const body=div(root);paint();
  }catch{el(root,'p','Yayın bilgilerine erişilemedi.');btn(root,'Tekrar dene',()=>{root.remove();publicMonthly(parent,request,people,initialArea,sample,refreshState)});return false}
 }
+// An action shared across plans or reordered in a revision must retain a
+// single monthly record. Older transfers used the source record and position.
+export function monthlyActionRef(items,row,action,index){
+ const legacy=(row.kind==='control'?'IK':'RK')+'-'+row.id.replaceAll('-','').slice(0,24).toUpperCase()+'-'+(index+1);
+ const actionId=row.kind==='risk'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(action.id)?action.id.toLowerCase():null;
+ const key=actionId?'RK-'+actionId.replaceAll('-','').toUpperCase():legacy;
+ const existing=items.find(i=>i.code===key||(actionId&&i.workspace?.actionId?.toLowerCase()===actionId)||
+  (!i.workspace?.actionId&&(i.code===legacy||i.workspace?.id===row.id&&i.workspace.index===index)));
+ return {key,actionId,existing};
+}
+
+export function monthlyRiskSource(row,processes){
+ if(row?.kind!=='risk')return null;
+ const direct=row.admin===true&&!row.data.process;
+ const p=direct?null:processes.find(r=>r.process_id===row.data.process)?.data;
+ const targets=[...new Set([row.code,...(row.data.additionalGoals||[])].filter(Boolean))];
+ return {direct,targets,ref:direct?'İdare risk kontrol eylem planı':p?.ref,process:p};
+}
+
 export function monthly(parent,request,token,people,processes,isManager,initial={}){
  const root=div(parent,'monthly');
  // Reuse only the current screen's choices. Real records and permissions are fetched again.
@@ -537,14 +556,12 @@ export function monthly(parent,request,token,people,processes,isManager,initial=
     notice(c).textContent='Yalnızca yetkili müdürlüğe ait onaylanmış eylem aktarılabilir.';
     return;
    }
-   // The permanent code uses the monthly primary key to guard concurrent transfers.
-   const key=(category==='control'?'IK':'RK')+'-'+row.id.replaceAll('-','').slice(0,24).toUpperCase()+'-'+(index+1);
-   const existing=items.find(i=>i.code===key||i.workspace?.id===row.id&&i.workspace.index===index);
+   const {key,existing,actionId}=monthlyActionRef(items,row,action,index);
    if(existing){
     notice(c).textContent='Eylem daha önce aktarıldı. '+existing.code+' · '+existing.start+' – '+existing.end;
     return;
    }
-   newItem({row,action,index,key});
+   newItem({row,action,index,key,actionId});
   }
  }
  function hasEntries(i){
@@ -649,11 +666,16 @@ export function monthly(parent,request,token,people,processes,isManager,initial=
   if(category==='control'){
    condition=select(f,'Genel şart',[['','Şart seçin'],...Object.entries(conditions).map(([k,v])=>[k,k+' · '+v])]);
   }
-  const linked=processes.map(r=>r.data).filter(p=>p.units.includes(people[unit].key));
-  if(category==='risk'||category==='process'){
+  const riskSource=monthlyRiskSource(imported?.row,processes);
+  // A collaborating department can own an approved action without owning
+  // any step in the source flow. Only that action may use this extra link.
+  const linked=riskSource?[riskSource.process].filter(Boolean):processes.map(r=>r.data).filter(p=>p.units.includes(people[unit].key));
+  if(riskSource?.direct){
+   el(f,'small','İdare risk kontrol eylem planı · Stratejik hedefler · '+riskSource.targets.join(', '),'wide');
+  }else if(category==='risk'||category==='process'){
    flow=select(f,'İlgili süreç',[['','Süreç seçin'],...linked.map(p=>[p.ref,p.ref+' · '+p.name])]);
    const info=el(f,'small','Sürecin bağlı olduğu hedefler otomatik alınır.');
-   flow.onchange=()=>info.textContent='Hedefler · '+(linked.find(p=>p.ref===flow.value)?.targets.join(', ')||'—');
+   flow.onchange=()=>info.textContent='Hedefler · '+(riskSource?.targets.join(', ')||linked.find(p=>p.ref===flow.value)?.targets.join(', ')||'—');
   }
   if(category==='risk')risk=field(f,'Risk tanımı','risk','','textarea');
   if(category==='plan'||budget)goal=select(f,'Stratejik hedef',[['','Hedef seçin'],...(initial.goals||goals).map(g=>[g.code,g.code+' · '+g.title])]);
@@ -686,10 +708,11 @@ export function monthly(parent,request,token,people,processes,isManager,initial=
    if(condition){condition.value=row.code;condition.disabled=true}
    if(risk){
     risk.value=row.data.risk||'';
-    const process=processes.find(r=>r.process_id===row.data.process)?.data;
-    flow.value=process?.ref||'';
-    flow.onchange();
-    flow.disabled=true;
+    if(flow){
+     flow.value=riskSource.ref||'';
+     flow.onchange();
+     flow.disabled=true;
+    }
    }
    el(d,'p','Onaylı eylemin metnini, çıktısını ve uygulanacağı ayları kontrol edin. Tanımı kaydet düğmesine basana kadar kayıt oluşturulmaz.','m-info');
   }
@@ -701,7 +724,7 @@ export function monthly(parent,request,token,people,processes,isManager,initial=
   for(const n of f.querySelectorAll('input,select,textarea'))n.required=true;
   f.onsubmit=e=>e.preventDefault();
   const msg=notice(d);
-  if(imported&&!(condition||flow)?.value){
+  if(imported&&(riskSource?!riskSource.ref||!riskSource.targets.length:!condition?.value)){
    msg.textContent='Eylemin genel şartı veya ilgili süreci bu müdürlükte bulunamadı. Plan ile müdürlük eşleştirmesini kontrol edin.';
    return;
   }
@@ -711,7 +734,7 @@ export function monthly(parent,request,token,people,processes,isManager,initial=
    if(start.value>end.value||!title.value.trim()||!source.value.trim()||items.some(i=>i.code===code.value)){msg.textContent='Kodu, tarih aralığını ve açıklamaları kontrol edin.';return}
    const item={code:code.value,unit,area:category,name:title.value.trim(),source:source.value.trim(),start:start.value,end:end.value,
     mode:budget?'sum':progress?'progress':mode.value,measure:budget?'TL':progress||mode.value==='percent'?'%':measure.value.trim(),lower:lower?.value==='1',
-    condition:condition?.value,risk:risk?.value.trim(),process:flow?.value,goals:goal?[goal.value]:p?.targets||[]};
+    condition:condition?.value,risk:risk?.value.trim(),process:riskSource?.ref||flow?.value,goals:riskSource?.targets||(goal?[goal.value]:p?.targets||[])};
    if(budget){
     if(!start.value.startsWith(year()+'-')||!end.value.startsWith(year()+'-')){msg.textContent='Ödenek kalemi seçilen bütçe yılı içinde olmalıdır.';return}
     for(const [key,input] of Object.entries(budgetFields)){
@@ -726,7 +749,7 @@ export function monthly(parent,request,token,people,processes,isManager,initial=
    }
    if(imported){
     const {row,action,index}=imported;
-    item.workspace={id:row.id,index,rev:row.rev,indicator:action.indicator,partners:action.partners,due:action.due};
+    item.workspace={id:row.id,index,rev:row.rev,...(imported.actionId?{actionId:imported.actionId}:{}),indicator:action.indicator,partners:action.partners,due:action.due};
    }
    send('new',{unit,item},msg);
   });

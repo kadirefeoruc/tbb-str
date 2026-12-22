@@ -1,6 +1,7 @@
+import {includeRisk,withFlowRisks} from './flow-risk.js?v=risk55';
 import {units,categories} from './flow-model.js?v=olcu33';
 import {sequence} from './fen.js?v=role30';
-import {hierarchyFile} from './hierarchy-export.js?v=har44';
+import {hierarchyFile} from './hierarchy-export.js?v=risk55';
 
 const views=['Hedef','Birim','Kategori','Süreç'];
 const names=['Stratejik hedef','Müdürlük','Süreç kategorisi','Süreç'];
@@ -35,7 +36,7 @@ export function hierarchyModel({records,published,display:label=x=>x,roleFor=()=
    if(n.position||n.k===0||n.k===4)return n;
    return {...n,position:n.k===2?'Şef':roleFor(n.unit,approved)||'Belirtilmedi'};
   });
-  rows.push({...row,status,data:{...p,nodes,units:unique(p.units),targets:unique(p.targets)}});
+  rows.push({...row,status,sourceFlow:row,data:{...p,nodes,units:unique(p.units),targets:unique(p.targets)}});
  }
  rows.sort((a,b)=>compare(a.data.ref,b.data.ref));
  const links=key=>rows.flatMap(r=>r.data[key]);
@@ -171,7 +172,9 @@ export function hierarchy(root,options){
  const approved=el(label,'input');approved.type='checkbox';approved.name='approved';approved.checked=state.approved;
  approved.onchange=()=>{state.approved=approved.checked;scopeOptions();render()};
  el(label,'span','Yalnızca onaylı süreçler');
+ const risks=options.riskBridge?.rows?includeRisk(el(switches,'label','','hierCheck')):null;
  button(switches,'Filtreleri temizle',()=>{
+  if(risks)risks.checked=false;
   state.unit=state.search=search.value='';state.approved=approved.checked=false;
   state.view=view.value='Hedef';state.detail=detail.value='detailed';state.open=new Set();scopeOptions();render();
  },'plain');
@@ -214,10 +217,12 @@ export function hierarchy(root,options){
   }
   renderTree(tree,model,state,openFlow);
  }
- function download(format){
+ async function download(format){
   if(!model.rows.length)return;
   try{
-   downloadHierarchy(format,model,['TBB-STR',model.view,model.detailed?'Ayrıntılı':'Özet',model.approved?'Onaylı':'Tümü'].join('-'));
+   const report=risks?.checked?await withFlowRisks(model,options.riskBridge):model;
+   if(!root.isConnected||model.rows!==report.rows)return;
+   downloadHierarchy(format,report,['TBB-STR',model.view,model.detailed?'Ayrıntılı':'Özet',model.approved?'Onaylı':'Tümü'].join('-')+(report.flowRisks?'-Riskler':''));
    status.textContent=(format==='pdf'?'PDF':'Excel')+' hazır · '+model.stats.processes+' farklı süreç';
   }catch{status.textContent='Dosya oluşturulamadı. Sayfayı yenileyip yeniden deneyin.'}
  }

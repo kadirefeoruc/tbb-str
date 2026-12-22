@@ -1,6 +1,6 @@
-import {evidenceEditor,evidenceList} from './evidence.js?v=evidence48';
+import {evidenceEditor,evidenceList} from './evidence.js?v=risk55';
 import {conditions} from './conditions.js';
-import {exportTables} from './monthly-export.js?v=rap40';
+import {exportTables} from './monthly-export.js?v=risk55';
 const names={KOS:'Kontrol ortamı',RDS:'Risk değerlendirme',KFS:'Kontrol faaliyetleri',BİS:'Bilgi ve iletişim',İS:'İzleme'};
 const statuses={draft:'Taslak',returned:'İade edildi',submitted:'Grup değerlendirmesinde',included:'Grup çalışmasına alındı',merged:'Yönetici onayında',approved:'Onaylandı'};
 const codes=Object.keys(conditions),has=v=>typeof v==='string'&&!!v.trim();

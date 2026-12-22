@@ -1,6 +1,6 @@
 // The three formats share the same snapshot and the same ordered rows as the screen.
-import {pdfDocument,wrap} from './flow-export.js?v=rap40';
-import {pack,workbook} from './monthly-export.js?v=str41';
+import {pdfDocument,wrap} from './flow-export.js?v=risk55';
+import {pack,workbook} from './monthly-export.js?v=risk55';
 
 const town='TBB STR Belediyesi';
 const violet='.32 .27 .65',white='1 1 1';

@@ -130,7 +130,7 @@ function readOnly(host,ctx,row,session){
  onExpand(root,load);
 }
 export function evidenceList(host,ctx,row){
- if(row?.kind==='control'&&row.id)readOnly(host,ctx,row,row.session??ctx.state.session);
+ if(['control','risk'].includes(row?.kind)&&row.id)readOnly(host,ctx,row,row.session??ctx.state.session);
 }
 export function evidenceArchive(host,ctx,session=ctx.state.session){
  readOnly(host,ctx,null,session);

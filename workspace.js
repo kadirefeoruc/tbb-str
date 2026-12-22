@@ -1,9 +1,9 @@
 import {controlProgress,progressRows} from './control-progress.js';
 import {assessmentTabs} from './prior-control.js';
-import {evidenceArchive} from './evidence.js?v=evidence48';
+import {evidenceArchive} from './evidence.js?v=risk55';
 import {conditions} from './conditions.js';
 import {components,assignmentText} from './workshop.js?v=team43';
-import {menuGroups} from './navigation.js?v=lead52';
+import {menuGroups,reviewAccess} from './navigation.js?v=risk55';
 import {baseItems,available,stateAt,canonicalCode,dueMonth} from './monthly-model.js?v=str41';
 
 function el(parent,tag,text='',cls=''){
@@ -68,7 +68,7 @@ function dashboard(host,ctx,brief){
   const rows=progressRows(state);
   tile('İç kontrol · Grup takibi',rows.filter(r=>r.stage==='submitted').length+' bekleyen',rows.length+' şart · Katılımcıları izle →',()=>go('controlEntry'));
  }else tile('Mevcut durum',control+' şart',manager?'Onaylanan / 79 genel şart →':'Gönderdiğim / bana atanan →',()=>go('controlEntry'));
- tile('Risk tespiti',risk+' hedef',manager?'Onaylı riski olan / toplam hedef →':'Risk gönderdiğim / atanan hedef →',()=>go('riskEntry'));
+ tile('Risk analizi',risk+' hedef',manager?'Onaylı riski olan / toplam hedef →':'Risk gönderdiğim / atanan hedef →',()=>go('riskEntry'));
  tile('Devam eden çalışmalar',pending.length+' kayıt',returned.length+' iade · '+(brief?'Görevlerim →':'Devam et →'),()=>brief?go('tasks'):pending.length?open(returned[0]||pending[0]):go('controlEntry'));
  if(manager||[state.leaders,state.deputies].some(m=>Object.values(m||{}).includes(state.me)))tile('İnceleme ve onay',reviews.length+' bekleyen','Grup ve yönetici işlemleri →',()=>brief?go('tasks'):go((reviews[0]?.kind||(!manager&&[state.leaders,state.deputies].some(m=>Object.keys(components).some(k=>m?.[k]===state.me))===false?'risk':'control'))+'Review'));
  if(brief)return;
@@ -271,20 +271,42 @@ export async function workspace(host,ctx,brief=false){
   ctx.onState?.(state);ctx.state=state;ctx.rpc=(op,p={})=>call(op,{session:state.session,...p});
   panel.replaceChildren();
   if(!brief)el(panel,'small',space==='training'?'Eğitim · Oturum '+state.session:'Kurumsal çalışma','muted');
-  if(home){dashboard(panel,ctx,brief);return}
-  if(view==='workSettings'&&manager){settings(panel,ctx);return}
+  if(home){dashboard(panel,ctx,brief)}
+  if(home||view==='workSettings'||view.startsWith('risk')){
+   if(view==='workSettings'&&manager)settings(panel,ctx);
+   const {loadRisk,accessPanel,alertPanel}=await import('./risk-link.js?v=risk55');
+   if(!host.isConnected)return;
+   try{await loadRisk(ctx)}catch{
+    if(host.isConnected&&!home)el(panel,'p','Risk planları yüklenemedi. Sayfayı yenileyin.','warning');
+    if(view!=='riskEntry')return;
+   }
+   if(!host.isConnected)return;
+   if(home||view==='workSettings'){
+    if(home)alertPanel(panel,ctx);
+    else if(manager)accessPanel(panel,ctx);
+    return;
+   }
+   alertPanel(panel,ctx);
+  }
   const content=box(panel,'workForm');
   if(view==='controlEntry'){
    if(trainingLead(state,space)){
     assessmentTabs(content,ctx,node=>controlProgress(node,ctx));return;
    }
-   const {controlEntry}=await import('./control-entry.js?v=evidence48');
+   const {controlEntry}=await import('./control-entry.js?v=risk55');
    if(host.isConnected)assessmentTabs(content,ctx,node=>controlEntry(node,{...ctx,mode:space}));
-  }else if(['riskEntry','riskMatrix','riskStrategy','riskReport'].includes(view)){
-   const {renderRisk}=await import('./risk-entry.js?v=evidence48');
+  }else if(view==='riskPlan'||view==='riskReport'){
+   const {renderPlans}=await import('./risk-plans.js?v=risk55');
+   if(host.isConnected)renderPlans(content,ctx);
+  }else if(view==='riskEntry'){
+   if(manager||reviewAccess(state).riskReview){
+    const {workReview}=await import('./work-review.js?v=risk55');
+    ctx.review=host=>workReview(host,{...ctx,kind:'risk',mode:'review'});
+   }
+   const {renderRisk}=await import('./risk-entry.js?v=risk55');
    if(host.isConnected)renderRisk(content,{...ctx,mode:view.slice(4).toLowerCase()});
   }else{
-   const {workReview}=await import('./work-review.js?v=lead52');
+   const {workReview}=await import('./work-review.js?v=risk55');
    const kind=view.startsWith('control')?'control':'risk';
    if(host.isConnected)workReview(content,{...ctx,kind,mode:view.slice(kind.length).toLowerCase()});
   }

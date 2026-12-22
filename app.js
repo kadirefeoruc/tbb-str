@@ -1,6 +1,6 @@
 import {assistantWindow} from './assistant-window.js?v=robot45';
-import { createPortal } from "./portal.js?v=catalog54";
-import { openFlows } from "./flows.js?v=catalog54";
+import { createPortal } from "./portal.js?v=risk55";
+import { openFlows } from "./flows.js?v=risk55";
 import { mountUserAdmin, unmountUserAdmin } from "./user-admin.js?v=team43";
 
 const login = document.querySelector("#login");
@@ -288,6 +288,7 @@ function mountAssistant(bridge,token){
  const ui=assistantWindow({id:'tbb-assist',label:'TBBStr eğitim asistanı',subtitle:'5018 · Eğitim asistanı',content:`
  <form><b role="status"></b>
  <small data-context></small>
+ <div hidden data-risk-hints class="suggestions"></div>
  <div hidden class="aiPending">
   <small>Bu sayfadan yeni bir soru geldi. Mevcut sorunuz değiştirilsin mi?</small>
   <button type="button">Yeni soruyu kullan</button><button type="button">Yazdığımı koru</button>
@@ -296,7 +297,7 @@ function mountAssistant(bridge,token){
  <small>Soru ve ekran bağlamı OpenAI’a gönderilir. Kişisel veya gizli bilgi yazmayın.</small>
  <button type="submit">Sor · 1 sorgu</button></fieldset>
  <output aria-live="polite"></output>
- <div hidden class="aiActions"><button type="button">Kopyala</button><button type="button">Eylem taslağı</button></div>
+ <div hidden class="aiActions"><button type="button">Kopyala</button><button hidden type="button" data-risk-apply>Forma aktar</button><button type="button">Eylem taslağı</button></div>
  <div hidden contenteditable="plaintext-only" aria-label="Düzenlenebilir eylem taslağı"></div>
  <section hidden data-sources></section>
  <details><summary>Kaynaklar ve kapsam</summary><small>5018 sayılı Kanun, bağlı düzenlemelerden seçili özetler ve 79 genel şart kullanılır. Eğitim yanıtını resmî metinden kontrol edin.</small></details>
@@ -323,7 +324,7 @@ function mountAssistant(bridge,token){
   catch{actions.lastChild.click();const range=document.createRange();range.selectNodeContents(note);const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range)}
  };
  actions.lastChild.onclick=()=>{if(note.hidden)note.textContent=out.textContent;note.hidden=false;note.focus()};
- function clear(){out.textContent='';actions.hidden=note.hidden=refs.hidden=true;refs.replaceChildren();note.textContent='';actions.firstChild.textContent='Kopyala'}
+ function clear(){answerLink=null;apply.hidden=true;out.textContent='';actions.hidden=note.hidden=refs.hidden=true;refs.replaceChildren();note.textContent='';actions.firstChild.textContent='Kopyala'}
  const limit=q=>{
   const left=Math.max(0,q.cap-q.used);
   quota.textContent=left+' / '+q.cap+' sorgu kaldı';
@@ -332,51 +333,161 @@ function mountAssistant(bridge,token){
  };
  const fetchLimit=async()=>{
   const stamp=++epoch;submitQuestion.disabled=true;quota.textContent='Kota kontrol ediliyor…';
-  try{const q=await request('/rest/v1/rpc/str_ai',{method:'POST',token,body:{op:'mine'}});if(stamp===epoch)limit(q)}
+  try{const q=await request('/rest/v1/rpc/str_ai',{method:'POST',token,body:{op:'mine'}});if(stamp===epoch&&!locked)limit(q)}
   catch{if(stamp===epoch)quota.textContent='Kota alınamadı. Oturumu ve bağlantıyı kontrol edin.'}
  };
+ // The assistant always proposes text. Only a second, explicit user action may
+ // pass it back to the form that requested it. No file bodies are read here.
+ const apply=form.querySelector('[data-risk-apply]'),hints=form.querySelector('[data-risk-hints]');
+ const messages={
+  riskEntry:['Risk olayını neden ve sonuçtan ayırmaya yardım et.','Kontrolün risk puanına etkisini nasıl doğrularım?'],
+  riskReview:['Çelişen puanları grup ile nasıl ele almalıyız?','Aynı faaliyete ait katkıları nasıl karşılaştırırım?'],
+  riskPlan:['Seçili plan için ölçülebilir bir kontrol eylemi öner.','Birim risklerinin stratejik hedefe ortak etkisini nasıl değerlendiririm?'],
+  riskReport:['Hangi kalıntı riskleri izlemeye öncelik vermeliyim?','İlerleme ile kontrol etkinliğini nasıl karşılaştırabilirim?'],
+  riskMonth:['İlerlemesi tamamlanan bir eylemin etkinliğini nasıl doğrularım?'],
+  flows:['Bu süreçte görevler ayrılığını ve kontrol eksiklerini nasıl inceleyebilirim?'],
+  controlEntry:['Mevcut durumu ve kanıt düzeyini nasıl değerlendiririm?'],
+  controlPlan:['Bu genel şart için ölçülebilir kontrol eylemi nasıl yazarım?']
+ };
+ const riskPage=c=>/^risk/.test(c.view);
+ const keyOf=c=>JSON.stringify([c.view,c.space,c.unitId,c.flow,c.track,c.risk?.scope,c.risk?.unit,c.risk?.goal,c.risk?.processName,c.risk?.activity,c.risk?.category,c.risk?.id]);
+ const same=key=>root.isConnected&&key===keyOf(bridge.context());
+ let draftLink=null,pendingLink=null,answerLink=null,gate=0,locked=false;
+ const discardLink=()=>{
+  draftLink=pendingLink=answerLink=null;apply.hidden=true;
+  pending.hidden=true;proposal='';
+ };
+ function resetIfMoved(){
+  const key=keyOf(bridge.context());
+  if([draftLink,pendingLink,answerLink].some(link=>link&&link.key!==key)){
+   if(draftLink)question.value='';
+   if(answerLink)clear();
+   discardLink();
+  }
+ }
+ async function permitted(){
+  try{return await bridge.riskBridge?.enabled()===true}
+  catch{return false}
+ }
+ function unavailable(){
+  ++epoch;locked=true;
+  if(draftLink)question.value='';
+  discardLink();clear();hints.hidden=true;
+  fields.disabled=submitQuestion.disabled=true;
+  quota.textContent='Risk çalışmasında TBBSTR desteği kapalı veya yetki doğrulanamadı.';
+ }
+ function suggestions(c){
+  hints.replaceChildren();
+  hints.hidden=locked||!messages[c.view]?.length;
+  if(hints.hidden)return;
+  for(const text of messages[c.view]){
+   const b=document.createElement('button');b.type='button';b.textContent=text;
+   b.onclick=()=>open(text,null,c.view==='flows');
+   hints.append(b);
+  }
+ }
  function updateContext(){
+  resetIfMoved();
   if(!dialog.open)return;
   const c=bridge.context(),p=c.records?.find(r=>r.process_id===c.flow)?.data;
-  const unit=c.people?.[c.unitId]||c.people?.find(d=>d.key===p?.owner)||c.people?.[c.assignment?.unit];
-  const goal=(bridge.goals?.()||aiGoals).find(x=>x.code===c.track);
+  const risk=riskPage(c)&&!locked?c.risk:null;
+  const unit=risk?.unit!=null?c.people?.find(d=>d.id===risk.unit||d.name===risk.unit):c.people?.[c.unitId]||c.people?.find(d=>d.key===p?.owner)||c.people?.[c.assignment?.unit];
+  const goal=(bridge.goals?.()||aiGoals).find(x=>x.code===(risk?.goal||c.track));
   const rows=c.view==='control'?[...document.querySelectorAll('.standards tbody tr')]:[];
   const code=rows.length===1?rows[0].cells[0].textContent:rows.find(r=>r.cells[0].textContent===lastCode)?.cells[0].textContent;
   const mod=document.querySelector('#navigation [aria-current="page"]')?.textContent.trim();
-  const label=[mod,unit?.name,goal?.code,p?.name,code].filter(Boolean).join(' · ');
+  const parts=typeof risk==='string'?[risk]:[risk?.scope==='unit'?'Birim':risk?.scope==='admin'?'İdare':risk?.scope,risk?.processName,risk?.activityName,risk?.category];
+  const summary=parts.filter(x=>typeof x==='string'&&x.trim()).join(' · ').slice(0,520);
+  const label=[mod,unit?.name,goal?.code,p?.name,code,summary].filter(Boolean).join(' · ');
   context={modul:mod,birim:unit&&[unit.name,unit.mission,unit.duty],hedef:goal&&[goal.code,goal.title,goal.kpi],surec:p&&[p.ref,p.name,p.targets],sart:code};
+  if(summary)context.risk=summary;
   info.textContent='Bağlam · '+(label||'TBB STR Belediyesi')+(unit?' · Birimin görev özeti':'');
+  suggestions(c);
  }
  function useProposal(){
-  if(busy)return;
-  question.value=proposal;proposal='';pending.hidden=true;
+  if(busy||pendingLink&&!same(pendingLink.key))return;
+  if(draftLink||pendingLink)clear();
+  question.value=proposal;draftLink=pendingLink;pendingLink=null;proposal='';pending.hidden=true;
   ui.focus();updateContext();
  }
  pending.querySelector('button').onclick=useProposal;
- pending.lastElementChild.onclick=()=>{proposal='';pending.hidden=true;ui.focus()};
- function open(text=''){
-  const wasOpen=dialog.open;
-  ui.show();updateContext();
-  if(text&&text!==question.value){
-   proposal=text;
-   if(!question.value.trim()&&!busy)useProposal();
+ pending.lastElementChild.onclick=()=>{pendingLink=null;proposal='';pending.hidden=true;ui.focus()};
+ async function open(text='',callback=null,riskHint=false,refresh=false){
+  const wasOpen=dialog.open,c=bridge.context(),key=keyOf(c),round=++gate;
+  resetIfMoved();
+  const requiresPermission=riskPage(c)||riskHint&&['flows','catalog','hierarchy'].includes(c.view)||typeof callback==='function'||draftLink||answerLink;
+  const previouslyLocked=locked;
+  if(requiresPermission){
+   locked=true;fields.disabled=submitQuestion.disabled=true;hints.hidden=true;apply.disabled=true;
+   quota.textContent='Risk yetkisi kontrol ediliyor…';
+  }
+  if(!refresh)ui.show();
+  if(requiresPermission){
+   const ok=await permitted();
+   if(!same(key)||round!==gate)return;
+   if(!ok){unavailable();updateContext();return}
+  }
+  locked=false;apply.disabled=false;
+  updateContext();
+  if(text){
+   proposal=String(text).slice(0,2400);
+   pendingLink=requiresPermission?{key,callback}:null;
+   if((!question.value.trim()||proposal===question.value)&&!busy)useProposal();
    else pending.hidden=false;
   }
-  if(!wasOpen&&!busy)fetchLimit();
-  ui.focus();
+  if(!busy&&(!wasOpen||previouslyLocked||requiresPermission))fetchLimit();
+  if(!refresh)ui.focus();
  }
  bridge.openAssistant=open;
- bridge.refreshAssistant=updateContext;
+ bridge.refreshAssistant=()=>{
+  resetIfMoved();
+  if(dialog.open)open('',null,false,true);
+ };
  launcher.onclick=()=>open();
- form.onsubmit=async e=>{
-  e.preventDefault();if(busy||fields.disabled||submitQuestion.disabled||!question.value.trim())return;
-  updateContext();
-  pending.hidden=true;proposal='';pending.querySelector('button').disabled=true;
-  clear();fields.disabled=busy=true;out.textContent='Dayanaklar inceleniyor…';
+ apply.onclick=async()=>{
+  const target=answerLink;
+  if(!target?.callback||busy||locked||!same(target.key))return;
+  apply.disabled=true;
   try{
-   const r=await request('/functions/v1/tbbstr',{token,method:'POST',body:{question:question.value.trim(),context}});
+   const ok=await permitted();
+   if(!same(target.key)||target!==answerLink)return;
+   if(!ok){unavailable();return}
+   const value=(note.hidden?out.textContent:note.innerText).trim();
+   if(!value)return;
+   if(await target.callback(value)===false){
+    quota.textContent='Kayıt değişti. İlgili formdan tekrar öneri isteyin.';return;
+   }
+   answerLink=null;apply.hidden=true;ui.close();
+  }catch{quota.textContent='Öneri aktarılamadı. İlgili formu kontrol edin.'}
+  finally{apply.disabled=false}
+ };
+ form.onsubmit=async e=>{
+  e.preventDefault();if(busy||locked||fields.disabled||submitQuestion.disabled||!question.value.trim())return;
+  updateContext();
+  const c=bridge.context(),key=keyOf(c),text=question.value.trim();
+  if(!text)return;
+  const target=draftLink||(riskPage(c)||(/^(flows|catalog)$/.test(c.view)&&/risk/i.test(text))?{key}:null);
+  if(target)draftLink=target;
+  const current=()=>!target||same(key)&&target===draftLink;
+  pending.hidden=true;proposal='';pendingLink=null;pending.querySelector('button').disabled=true;
+  clear();fields.disabled=busy=true;out.textContent='Dayanaklar inceleniyor…';
+  const payload={question:text,context};
+  try{
+   if(target){
+    const ok=await permitted();
+    if(!current())return;
+    if(!ok){unavailable();return}
+   }
+   const r=await request('/functions/v1/tbbstr',{token,method:'POST',body:payload});
+   if(!current())return;
+   if(target){
+    const ok=await permitted();
+    if(!current())return;
+    if(!ok){unavailable();return}
+   }
    if(!r.answer||!r.sources?.length){out.textContent=r.error||'Dayanak doğrulanamadı.';return}
    out.textContent=r.answer;actions.hidden=refs.hidden=false;
+   answerLink=target;apply.hidden=typeof target?.callback!=='function';
    refs.textContent='Dayanaklar · Resmî metinler';
    for(const s of r.sources){
     const url=new URL(s.url);
@@ -385,12 +496,12 @@ function mountAssistant(bridge,token){
     const detail=document.createElement('details'),summary=document.createElement('summary');
     summary.textContent='Dayanak özeti';detail.append(summary,document.createTextNode(s.summary));refs.append(a,detail);
    }
-  }catch{out.textContent='Yanıt alınamadı. Bağlantınızı ve oturumunuzu kontrol edin.'}
+  }catch{if(current())out.textContent='Yanıt alınamadı. Bağlantınızı ve oturumunuzu kontrol edin.'}
   finally{
-   if(root.isConnected)await fetchLimit();
+   if(!current()&&out.textContent==='Dayanaklar inceleniyor…')out.textContent='';
+   if(root.isConnected&&!locked)await fetchLimit();
    busy=false;pending.querySelector('button').disabled=false;
-   // Keep the main page and its focused field still while a response arrives.
-   if(dialog.open&&pending.hidden)form.scrollTop+=out.getBoundingClientRect().top-form.getBoundingClientRect().top-10;
+   if(dialog.open&&pending.hidden&&current())form.scrollTop+=out.getBoundingClientRect().top-form.getBoundingClientRect().top-10;
   }
  };
 }

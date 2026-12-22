@@ -1,5 +1,6 @@
-import {assistant} from './flow-ai.js?v=map53';
-import {hierarchyModel,downloadHierarchy} from './hierarchy.js?v=har44';
+import {riskOverlay,includeRisk,withFlowRisks,retainStepKeys,loadRiskIndex,riskSummary} from './flow-risk.js?v=risk55';
+import {assistant} from './flow-ai.js?v=risk55';
+import {hierarchyModel,downloadHierarchy} from './hierarchy.js?v=risk55';
 import {lanes} from './lanes.js?v=fen24';
 import {categories,units as initialUnits,kinds,latest,measure,validate} from './flow-model.js?v=olcu33';
 import {draw,contains,decisionMinY} from './flow-drawing.js?v=ok34';
@@ -63,7 +64,7 @@ export async function openFlows(member,request,token,bridge={}){
  const display=u=>bridge.name?.(u)||u;
  const manager=member.role==='manager';
  const api='/rest/v1/process_versions';
- let targets=[],versions=[],releases=[],view='Hedef',goals=[],epoch=0,active=null;
+ let activeOverlay=null,targets=[],versions=[],releases=[],view='Hedef',goals=[],epoch=0,active=null;
  const blank=()=>({process_id:crypto.randomUUID(),revision:0,data:{name:'',category:categories[0],targets:[],units:[],nodes:[],edges:[],metrics:[]}});
  function currentGoals(){
   const names=new Map((bridge.goals?.()||[]).map(t=>[t.code,t.title]));
@@ -120,7 +121,7 @@ export async function openFlows(member,request,token,bridge={}){
   targets=nextTargets;versions=nextVersions;releases=nextReleases;
   if(record){
    bridge.dirty=false;
-   edit(structuredClone(record),active.archive,false,{step});
+   edit(structuredClone(record),active.archive,false,{step,risks:activeOverlay?.enabled()});
    const next=root.querySelector('.board');
    if(next){next.scrollTop=scrollTop||0;next.scrollLeft=scrollLeft||0}
    bridge.refresh?.(all);
@@ -129,6 +130,7 @@ export async function openFlows(member,request,token,bridge={}){
   return all;
  }
  bridge.reloadFlows=reload;
+ bridge.syncFlowRisk=()=>activeOverlay?.sync();
  function mountCreation(actions,panel,navigate){
   const toolbar=el(actions,'div','','mapCreate');
   function start(data){
@@ -142,12 +144,12 @@ export async function openFlows(member,request,token,bridge={}){
    const add=button(toolbar,'Yeni süreç çiz',()=>start());
    add.className='mapNew';mapIcon(add,'M12 5v14M5 12h14');
   }
-  const ai=assistant(panel,{toolbar,display,goals:goalLabels(),request,token,apply:manager?start:null});
+  const ai=assistant(panel,{riskBridge:bridge.riskBridge,toolbar,display,goals:goalLabels(),request,token,apply:manager?start:null});
   mapIcon(ai,'M10 4q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9ZM19 2v6m-3-3h6');
  }
  function tree(searchValue='',all=latest(versions)){
   const units=[...new Set([...(bridge.unitKeys?.()||initialUnits),...all.flatMap(r=>r.data.units)])];
-  epoch++;active=null;goals=goalLabels();
+  epoch++;active=null;activeOverlay=null;goals=goalLabels();
   root.oninput=null;root.onkeydown=null;bridge.dirty=false;
   bridge.reset=tree;bridge.show=id=>{
    const record=latest(versions).find(r=>r.process_id===id);
@@ -187,12 +189,15 @@ export async function openFlows(member,request,token,bridge={}){
   mapIcon(info.trigger,'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v6m0-10v.5');
   const status=el(root,'small','','mapStatus');
   status.setAttribute('role','status');
+  const risks=bridge.riskBridge?.rows?includeRisk(el(downloads.panel,'label')):null;
   let model;
-  function download(format){
+  async function download(format){
    if(!model?.rows.length)return;
    downloads.close(true);
    try{
-    downloadHierarchy(format,model,'TBB-STR-'+view+'-Hiyerarşisi');
+    const report=risks?.checked?await withFlowRisks(model,bridge.riskBridge):model;
+    if(!status.isConnected||report.rows!==model.rows||host.hidden)return;
+    downloadHierarchy(format,report,'TBB-STR-'+view+'-Hiyerarşisi'+(report.flowRisks?'-Riskler':''));
     status.textContent=(format==='pdf'?'PDF':'Excel')+' hazır · '+model.stats.processes+' farklı süreç';
    }catch{status.textContent='Dosya oluşturulamadı. Lütfen yeniden deneyin.'}
   }
@@ -234,14 +239,14 @@ export async function openFlows(member,request,token,bridge={}){
   search.oninput=list;list();
  }
  function edit(record,archive=false,draft=false,restore=null){
-  epoch++;goals=goalLabels();
+  epoch++;activeOverlay=null;goals=goalLabels();
   bridge.flow=record.process_id;
   const {data:p,revision,process_id}=record,write=manager&&!archive;
   const units=[...new Set([...(bridge.unitKeys?.()||initialUnits),...p.units])];
   active={process_id,revision,archive,isNew:!revision&&!p.ref};
   bridge.creating=active.isNew;
   root.replaceChildren();
-  root.oninput=e=>{if(write&&e.target.getAttribute('aria-label')!=='Adım seç')bridge.dirty=true};
+  root.oninput=e=>{if(write&&e.target.getAttribute('aria-label')!=='Adım seç'){bridge.dirty=true;activeOverlay?.paint()}};
   if(!restore)root.scrollIntoView?.({block:'start'});
   button(root,'← Süreç haritası',()=>{if(!bridge.dirty||confirm('Kaydedilmemiş değişiklikler kapanacak. Devam edilsin mi?'))tree()});
   el(root,'h3',(p.ref?p.ref+' · ':'')+(p.name||'Yeni süreç'));
@@ -268,8 +273,8 @@ export async function openFlows(member,request,token,bridge={}){
   const revLabel='Revizyon No. '+String(1+Number(revision||0)).padStart(2,'0')+' · Son güncelleme '+new Date(record.recorded_at||'2026-12-20').toLocaleDateString('tr-TR',{timeZone:'Europe/Istanbul'});
   el(root,'p',draft?'Yapay zekâ taslağı · Henüz kaydedilmedi':revision?'Sürüm '+revision+' · '+revLabel:p.nodes.length?'Eğitim örneği · '+revLabel:'Taslak','eyebrow');
   if(!archive)for(const old of versions.filter(r=>r.process_id===process_id&&r.revision<revision))button(root,'Sürüm '+old.revision,()=>{if(!bridge.dirty)edit(structuredClone(old),true);else alert('Önce değişiklikleri kaydedin.')});
-  if(p.nodes.length)assistant(root,{p,display,goals,request,token,apply:write?data=>{
-   bridge.dirty=true;edit({...record,data},false,true);
+  if(p.nodes.length)assistant(root,{p,riskBridge:bridge.riskBridge,display,goals,request,token,apply:write?data=>{
+   bridge.dirty=true;edit({...record,data:retainStepKeys(data,p)},false,true);
   }:null});
   const checks=new Map(),unitChoices=units.map(u=>[u,display(u)]);
   function includeUnit(u){
@@ -340,33 +345,46 @@ export async function openFlows(member,request,token,bridge={}){
   }
   const preview=el(root,'details');el(preview,'summary','Birimler arası iş akışı');
   const figure=el(preview,'div');
-  const paint=()=>{draw(canvas,p,selected,display);if(preview.open&&!drag)lanes(figure,p,display)};
+  const paint=()=>{draw(canvas,p,selected,display);activeOverlay?.paint();if(preview.open&&!drag)lanes(figure,p,display)};
   preview.ontoggle=paint;
   const stepBar=row(root);root.insertBefore(stepBar,connectors);
   const node=id=>p.nodes.find(n=>n.id===id);
+  // This overlay never writes into the public process JSON. Begin on a
+  // saved revision only; the user can keep editing with the switch off.
+  if(bridge.riskBridge?.rows&&bridge.riskBridge.open&&!archive&&!draft&&!active.isNew){
+   activeOverlay=riskOverlay(board,record,bridge.riskBridge,()=>bridge.dirty);
+   if(restore?.risks)activeOverlay.restore();
+  }
+  const atPointer=e=>{
+   const r=canvas.getBoundingClientRect();
+   return [(e.clientX-r.left)*canvas.width/r.width,(e.clientY-r.top)*canvas.height/r.height];
+  };
+  if(!write&&activeOverlay)canvas.onclick=e=>{
+   const [x,y]=atPointer(e),n=p.nodes.findLast(n=>contains(n,x,y));
+   if(n)activeOverlay.hit(n);
+  };
+  let lastStep=Math.max(0,...p.nodes.map(n=>n.id));
+  for(const old of versions)if(old.process_id===process_id)for(const n of old.data.nodes)lastStep=Math.max(lastStep,n.id);
   if(write){
    kinds.forEach((kind,k)=>button(tools,'+ '+(k===2?'◇ ':'')+kind,()=>{
     cancelLink();bridge.dirty=true;let j=0,x,y;
     do{x=105+j%4*220;y=125+Math.floor(j/4)*210;j++}while(p.nodes.some(n=>Math.abs(n.x-x)<185&&Math.abs(n.y-y)<155));
-    selected={id:Math.max(0,...p.nodes.map(n=>n.id))+1,k,x,y,label:kind,unit:p.owner||p.units[0]||''};
+    selected={id:++lastStep,stepKey:crypto.randomUUID(),k,x,y,label:kind,unit:p.owner||p.units[0]||''};
     p.nodes.push(selected);properties();metrics();board.scrollTop=y-150;board.scrollLeft=x-300;
    }));
    el(tools,'small','Kutuları sürükleyerek taşıyın. Ok için kaynak kutuyu seçin, Ok ekle’ye basın ve hedef kutuya tıklayın.');
-   const point=e=>{
-    const r=canvas.getBoundingClientRect();
-    return [(e.clientX-r.left)*canvas.width/r.width,(e.clientY-r.top)*canvas.height/r.height];
-   };
    canvas.onpointerdown=e=>{
     if(e.button!==0||drag)return;
-    const [x,y]=point(e),n=p.nodes.findLast(n=>contains(n,x,y));
+    const [x,y]=atPointer(e),n=p.nodes.findLast(n=>contains(n,x,y));
     if(!n)return;
     if(link){pick(n);return}
+    if(activeOverlay?.hit(n))return;
     pick(n);drag={id:e.pointerId,dx:x-n.x,dy:y-n.y};
     if(e.isTrusted)canvas.setPointerCapture(e.pointerId);
    };
    canvas.onpointermove=e=>{
     if(!drag||drag.id!==e.pointerId)return;
-    const [x,y]=point(e);
+    const [x,y]=atPointer(e);
     bridge.dirty=true;selected.x=Math.min(4000,Math.max(95,x-drag.dx));selected.y=Math.min(5000,Math.max(selected.k===2?decisionMinY:40,y-drag.dy));paint();
    };
    canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(drag?.id===e.pointerId){drag=null;paint()}};
@@ -470,6 +488,11 @@ export async function openFlows(member,request,token,bridge={}){
      const body={process_id,revision:revision+1,data:structuredClone(p)};
      await request(api,{token,method:'POST',body,prefer:'return=minimal'});
      root.inert=false;versions.push({...body,recorded_at:new Date().toISOString()});tree();root.prepend('Süreç kaydedildi. ');const reopen=button(root,'Sürümü incele ve yayımla',()=>bridge.show(process_id));root.children[0].after(reopen);root.scrollIntoView?.({block:'start'});
+     if(bridge.riskBridge?.rows)loadRiskIndex(bridge.riskBridge).then(index=>{
+      if(!reopen.isConnected)return;
+      const review=riskSummary(body,index).stale;
+      if(review)reopen.after(' '+review+' riskin adım bağlantısı değişti. Risk analizi sayfasından inceleyin.');
+     }).catch(()=>{if(reopen.isConnected)reopen.after(' Risk bağlantıları kontrol edilemedi.');});
     }catch{root.inert=false;msg.textContent='Kaydedilemedi. Bağlantıyı, oturumu ve güncel sürümü kontrol edin.';save.disabled=false}
    });
   }

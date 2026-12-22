@@ -1,5 +1,5 @@
-import {pdfDocument} from './flow-export.js?v=har44';
-import {measure,fitLines} from './hierarchy-layout.js?v=har44';
+import {pdfDocument} from './flow-export.js?v=risk55';
+import {measure,fitLines} from './hierarchy-layout.js?v=risk55';
 
 const round=x=>Number(x.toFixed(3));
 const ink='.12 .18 .31',violet='.29 .25 .6',muted='.32 .38 .49',pale='.93 .94 .99',white='1 1 1';
@@ -56,7 +56,7 @@ function paginate(r){
   const goal=r.view!=='Süreç'&&row('goal',bucket.label,485,10,23);
   let first=true;
   for(const p of bucket.items){
-   const entry=row('item',p.name,390,9.6,18,{p,offset:flows.length});
+   const entry=row('item',p.name+(p.riskCount!=null?'  ·  '+p.riskCount+' risk':''),390,9.6,18,{p,offset:flows.length});
    let showAim=first&&aim&&prev!==bucket.aim,showGoal=first&&goal;
    const total=entry.h+(showAim?aim.h:0)+(showGoal?goal.h:0);
    if(at+total>772&&maps.at(-1).length){
@@ -72,8 +72,39 @@ function paginate(r){
  return {maps,flows};
 }
 
+// Keep the map/diagram destinations unchanged. Additional risk sheets are
+// appended once per process even if the map has several references to it.
+function riskAppendix(rows){
+ if(!rows)return [];
+ const pages=[[]];
+ let y=106;
+ function next(){pages.push([]);y=106}
+ function line(label,text,color=violet){
+  const lines=fitLines(text,382,9.5,false);
+  let i=0;
+  while(i<lines.length){
+   if(y+29>766)next();
+   const count=Math.min(Math.floor((766-y-10)/13),lines.length-i);
+   pages.at(-1).push({y,label:i?'Devam':label,lines:lines.slice(i,i+count),color});
+   y+=count*13+10;i+=count;
+  }
+ }
+ if(!rows.length)line('Kapsam','Seçili süreçler için görüntülenebilen onaylı risk yok.');
+ rows.forEach((r,i)=>{
+  if(y>590)next();
+  line('Risk '+(i+1),r.ref+' · '+r.name+' · '+r.goal+' · '+r.unit);
+  line('Adım',r.activity+(r.stale?' · Adım değişti, yeniden değerlendirin.':''));
+  line('Risk olayı',r.text);
+  line('Doğal / kalıntı',(r.natural||'—')+' / '+(r.residual||'—')+' · '+r.grade.code+' · '+r.grade.name+(r.admin?' · İdare planına bağlı':''),r.grade.color);
+  line('Mevcut kontroller',r.controls);
+  line('Eylem veya gerekçe',r.actions);
+  y+=13;
+ });
+ return pages;
+}
 export function hierarchyPDF(r){
- const {maps,flows}=paginate(r),total=maps.length+flows.length;
+ const appendix=riskAppendix(r.risks);
+ const {maps,flows}=paginate(r),total=maps.length+flows.length+appendix.length;
  return pdfDocument(api=>{
   const {print,rectAt,page,pages,link}=api;
   function end(s,x,y,size,bold=true,color=violet){
@@ -137,8 +168,22 @@ export function hierarchyPDF(r){
    y+=3;
    label('Süreç sorumlusu · '+p.owner,10,violet);
    label(p.footer,9,muted);
+   if(r.risks)label('Adım sütunu · Harf en yüksek kalıntı risk düzeyini, sayı onaylı risk adedini gösterir.',8.5,muted);
    diagram(api,panel,y+8);
    finish(p.footer,back);
+  }
+  for(const rows of appendix){
+   mast('RİSKLER VE KONTROLLER');
+   print('Onaylı birim riskleri',left,76,16,true,ink);
+   print('Her risk bir kez listelenir. Adım numaraları süreç çizimindeki sırayı gösterir.',left,94,9,false,muted);
+   for(const item of rows){
+    const {y,label,color,lines}=item;
+    rectAt(left,y,width,lines.length*13+9,label.startsWith('Risk ')?pale:'.97 .98 1');
+    rectAt(left,y,3,lines.length*13+9,color[0]==='#'?rgb(color):color);
+    print(label,left+11,y+15,9.5,true,violet);
+    lines.forEach((s,k)=>print(s,left+134,y+15+13*k,9.5,false,ink));
+   }
+   finish('Rapor tarihi '+r.issued+'    ·    '+r.summary[1][1],0);
   }
  });
 }

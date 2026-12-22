@@ -1,9 +1,9 @@
-import {evidenceArchive,evidenceList} from './evidence.js?v=evidence48';
+import {evidenceArchive,evidenceList} from './evidence.js?v=risk55';
 import {conditions} from './conditions.js';
 import {components} from './workshop.js?v=team43';
-import {exportTables} from './monthly-export.js?v=rap40';
-import {renderActions,controlCheck,actionCheck} from './control-entry.js?v=evidence48';
-import {riskError,responses} from './risk-entry.js?v=evidence48';
+import {exportTables} from './monthly-export.js?v=risk55';
+import {renderActions,controlCheck,actionCheck} from './control-entry.js?v=risk55';
+import {riskError,responses} from './risk-entry.js?v=risk55';
 
 const normal=s=>String(s??'').trim().replace(/\s+/g,' ').toLocaleLowerCase('tr');
 const date=s=>s?new Date(s).toLocaleDateString('tr-TR',{timeZone:'Europe/Istanbul'}):'—';
@@ -165,7 +165,7 @@ export function workReview(host,ctx){
  function record(parent,r){
   const card=block(parent);el(card,'h3',[r.code,r.username,date(r.updated),'Rev. '+r.rev].join(' · '));
   describe(card,r);
-  if(control&&canReview(r))evidenceList(card,ctx,r);
+  if(canReview(r))evidenceList(card,ctx,r);
   for(const [i,a] of (r.data.actions||[]).entries())el(card,'p',(i+1)+'. '+actionText(a));
   history(card,r);return card;
  }
@@ -180,7 +180,7 @@ export function workReview(host,ctx){
    el(done,'h3',({merge:'Ortak değerlendirme yönetici onayına gönderildi.',return:'Kayıt gerekçesiyle geri gönderildi.',approve:'İdare değerlendirmesi onaylandı.',plan:'Eylem planı kaydedildi.',proposePlan:'Eylem önerisi yöneticiye gönderildi.',returnPlan:'Eylem önerisi gruba iade edildi.'})[op]);
    const row=band(done);
    if(mode!=='plan')btn(row,'Onay listesine dön',()=>ctx.go(task));
-   if(mode==='plan'||op==='approve')btn(row,'Eylem planını aç',()=>ctx.go(kind+'Plan'));
+   if(mode==='plan'||op==='approve')btn(row,'Eylem planını aç',()=>ctx.go(kind+'Plan',null,undefined,control?{}:{riskFocus:{unit:p.unit??all.find(r=>r.id===p.id)?.unit}}));
   }catch(e){
    notice.textContent=e.message&&e.message!=='Request failed'?e.message:'İşlem tamamlanamadı. Kayıt değişmiş olabilir. Yetkinizi ve güncel sürümü kontrol edin.';
    notice.scrollIntoView({block:'nearest'});
@@ -230,6 +230,10 @@ export function workReview(host,ctx){
     data[k]=[...new Set(active.map(x=>x.r.data[k]?.trim()).filter(Boolean))].join('\n');
    }
    data.actions=combineActions(picked.filter(x=>!x.box.disabled&&x.box.checked).map(x=>x.a));
+   if(!control){
+    data.urgent=rows.some(r=>r.data.urgent===true);
+    data.additionalGoals=[...new Set(rows.flatMap(r=>r.data.additionalGoals||[]))].filter(k=>k!==rows[0].code);
+   }
    if(staged){data.reason='';delete data.planProposal}
    if(control){
     delete data.evidencePrior;
@@ -260,6 +264,7 @@ export function workReview(host,ctx){
     field(tools,name,data[key],[1,2,3,4,5],v=>data[key]=Number(v));
    }
    field(tools,'Riske yanıt',data.response,responses,v=>data.response=v);
+   for(const r of rows)evidenceList(card,ctx,r);
   }
   if(!staged){
    if(control)field(card,'Eylem önerilmiyorsa gerekçe',data.reason,null,v=>data.reason=v);

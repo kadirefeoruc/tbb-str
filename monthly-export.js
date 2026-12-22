@@ -59,6 +59,15 @@ export function workbook(tables,layout){
     const file='drawing'+(i+1)+'.xml';
     types+='<Override PartName="/xl/drawings/'+file+'" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>';
     files.push(['xl/drawings/'+file,custom.drawing],['xl/worksheets/_rels/s'+i+'.xml.rels',relationships([['drawing','../drawings/'+file]])]);
+    if(custom.charts?.length){
+     const charts=custom.charts.map((xml,j)=>{
+      const chart='charts/chart'+(i+1)+'_'+j+'.xml';
+      types+='<Override PartName="/xl/'+chart+'" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>';
+      files.push(['xl/'+chart,xml]);
+      return ['chart','../'+chart];
+     });
+     files.push(['xl/drawings/_rels/'+file+'.rels',relationships(charts)]);
+    }
    }
    return;
   }

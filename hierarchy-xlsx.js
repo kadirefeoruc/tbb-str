@@ -1,6 +1,6 @@
 // The map and all links are native cells. Each drawing is a single anchored
 // group of vector shapes, using the same coordinates and layer order as PDF.
-import {workbook,escapeXml as esc} from './monthly-export.js?v=har44';
+import {workbook,escapeXml as esc} from './monthly-export.js?v=risk55';
 
 const mapName='Hiyerarşi haritası',flowName='Süreç akışları',town='TBB STR Belediyesi';
 const fonts=[
@@ -122,7 +122,7 @@ export function hierarchyWorkbook(r,tables,sheets){
   if(r.view!=='Süreç')map.add(label,heading?goal:plain,goalHeight,level);
   lastAim=heading;
   for(const p of items){
-   const name=p.ref+' · '+p.name,tag='Akış '+String(++n).padStart(3,'0');
+   const name=p.ref+' · '+p.name+(p.riskCount!=null?'  ·  '+p.riskCount+' risk':''),tag='Akış '+String(++n).padStart(3,'0');
    const rowHeight=height(name,63);
    if(map.used+rowHeight>790){
     map.nextPage();

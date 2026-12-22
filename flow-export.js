@@ -1,6 +1,6 @@
 import {sequence} from './fen.js?v=role30';
 import {kinds} from './flow-model.js?v=olcu33';
-import {workbook} from './monthly-export.js?v=har44';
+import {workbook} from './monthly-export.js?v=risk55';
 
 export function sections(groups,view,goals,display){
  const names=new Map(goals);

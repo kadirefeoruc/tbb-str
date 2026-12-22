@@ -32,7 +32,7 @@ function outline(p){
   next:p.edges.find(e=>e.a===n.id&&e.label!=='Hayır')?.b||0,no:p.edges.find(e=>e.a===n.id&&e.label==='Hayır')?.b||0
  })),fixed:[...new Set(p.metrics.map(m=>m.step))]};
 }
-export function assistant(parent,{p,display,goals,request,token,apply,toolbar}){
+export function assistant(parent,{p,display,goals,request,token,apply,toolbar,riskBridge}){
  const make=(tag,text='',at=parent)=>{const node=document.createElement(tag);node.textContent=text;at.append(node);return node};
  const bar=toolbar||make('div');if(!toolbar)bar.className='row';
  const action=(at,title,fn)=>{const b=make('button',title,at);b.type='button';b.onclick=fn;return b};
@@ -77,6 +77,7 @@ export function assistant(parent,{p,display,goals,request,token,apply,toolbar}){
  input.oninput=()=>{output.replaceChildren();status.textContent=''};
  const call=(name,body)=>request('/functions/v1/'+name,{token,method:'POST',body});
  async function analyse(p,output){
+    if(riskBridge?.enabled&&!await riskBridge.enabled())throw Error('TBBSTR ile risk incelemesi henüz açılmadı. Eğitim yöneticinizden destek isteyin.');
     const context={surec:p.name,adimlar:p.nodes.map(n=>[n.id,n.label,display(n.unit),n.position,n.record]),oklar:p.edges.map(e=>[e.a,e.b,e.label])};
     if(JSON.stringify(context).length>3000)throw Error('Bu akış inceleme sınırını aşıyor. TBBStr üzerinden adım bazında inceleyin.');
     const r=await call('tbbstr',{question:'Bu örnek süreci 5018 ve Kamu İç Kontrol Standartlarına göre incele. Adım numarasıyla risk, görevler ayrılığı, onay, kanıt eksikleri ve ölçülebilir kontrol önerilerini belirt. Uygulama hakkında kesin hüküm verme.',context});

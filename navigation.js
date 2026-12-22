@@ -1,4 +1,4 @@
-import {pageInfo} from './page-info.js?v=catalog54';
+import {pageInfo} from './page-info.js?v=risk55';
 export const workspaceViews=['tasks','controlEntry','controlReview','controlResults','controlPlan','riskEntry','riskReview','riskMatrix','riskPlan','riskReport','riskStrategy','workSettings'];
 const groups=[
  ['home','Yönetim paneli',[['home','Genel bakış'],['tasks','Görevlerim']]],
@@ -6,7 +6,7 @@ const groups=[
  ['goals','Stratejik yönetim',[['goals','Stratejik plan'],['performance','Performans programı'],['program','Program bütçe'],['annualReport','Faaliyet raporu']]],
  ['catalog','Süreç yönetimi',[['catalog','Süreçler'],['hierarchy','Süreç hiyerarşisi ve raporlama'],['flows','Akış panosu']]],
  ['control','İç kontrol',[['controlEntry','Mevcut durum analizi'],['control','Şart kataloğu'],['controlReview','Grup değerlendirmesi'],['controlResults','Değerlendirme sonuçları'],['controlPlan','Uyum eylem planı']]],
- ['risk','Risk yönetimi',[['riskEntry','Risk tespiti'],['riskReview','Grup değerlendirmesi'],['riskMatrix','Risk matrisi'],['riskPlan','Risk kontrol eylem planı'],['riskStrategy','Risk strateji belgesi'],['riskReport','Risk raporu'],['risk','Örnek risk analizi']]],
+ ['risk','Risk yönetimi',[['riskEntry','Risk analizi'],['riskPlan','Risk kontrol eylem planı'],['riskReport','İzleme ve raporlama']]],
  ['monthly','Veri girişi ve izleme',[['monthly','Performans gerçekleşmeleri'],['budgetEntry','Bütçe gerçekleşmeleri'],['controlMonth','İç kontrol eylem gerçekleşmeleri'],['riskMonth','Risk eylem gerçekleşmeleri'],['processMonth','Süreç göstergeleri'],['queue','Onay bekleyen işlemler'],['extraTime','Ek süre talepleri']]],
  ['report','Yönetim raporları',[['goalReport','Stratejik plan izleme'],['performanceReport','Performans programı izleme'],['budgetReport','Bütçe izleme'],['comparison','Performans ve bütçe karşılaştırması'],['report','Aylık izleme ve eylem raporları'],['publicActions','Yayımlanan eylem planları']]],
  ['settings','Sistem yönetimi',[['user-admin','Kullanıcılar'],['workSettings','Çalışma grupları'],['settings','Aylık izleme yetkileri'],['editorial','Kamuoyu yayınları']]]
@@ -18,7 +18,7 @@ export function reviewAccess(state){
 export const menuGroups=(manager,enabled=true,access)=>groups.filter(([key])=>manager||key!=='settings').map(([key,name,links])=>[key,name,links.filter(([id])=>{
  if(!enabled&&id!=='tasks'&&workspaceViews.includes(id))return false;
  return manager||access?.[id]!==false;
-})]);
+})]).map(g=>g[0]==='risk'&&!enabled?[g[0],g[1],[['risk','Örnek risk analizi']]]:g);
 export function navigation(nav,manager,current,visit,icon,enabled=true,access){
  nav.classList.add('groupMenu');
  for(const [key,title,pages] of menuGroups(manager,enabled,access)){
@@ -49,6 +49,7 @@ export function helpBar(root,context,guide){
   const close=add('button','×');close.className='infoClose';close.setAttribute('aria-label','Kapat');close.onclick=()=>modal.close();
   add('small','SAYFA BİLGİSİ');add('h2',data.title).id='infoTitle';
   const list=add('ul','');for(const item of data.bullets)add('li',item,list);
+  if(c.session&&['riskEntry','riskPlan','riskReport'].includes(c.view))add('button','Örnek risk analizi').onclick=()=>{modal.close();c.sample()};
   if(c.session&&c.view!=='guide')add('button','Kullanım kılavuzu').onclick=()=>{modal.close();guide()};
   modal.showModal();
  };
