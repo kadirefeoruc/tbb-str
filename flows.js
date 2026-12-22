@@ -1,4 +1,4 @@
-import {assistant} from './flow-ai.js?v=ai36';
+import {assistant} from './flow-ai.js?v=map53';
 import {hierarchyModel,downloadHierarchy} from './hierarchy.js?v=har44';
 import {lanes} from './lanes.js?v=fen24';
 import {categories,units as initialUnits,kinds,latest,measure,validate} from './flow-model.js?v=olcu33';
@@ -11,6 +11,34 @@ function button(parent,text,fn){
  const b=el(parent,'button',text);b.type='button';b.onclick=fn;return b;
 }
 const row=parent=>el(parent,'div','','row');
+function mapIcon(parent,path){
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
+ svg.classList.add('glyph');
+ const shape=document.createElementNS(svg.namespaceURI,'path');
+ shape.setAttribute('d',path);svg.append(shape);parent.prepend(svg);
+}
+function mapDisclosure(parent,id,label){
+ const group=el(parent,'div','','mapDisclosure');
+ const trigger=button(group,label,toggle),panel=el(group,'div','','mapPopup');
+ panel.id=id;panel.hidden=true;
+ trigger.setAttribute('aria-controls',id);trigger.setAttribute('aria-expanded','false');
+ let listeners;
+ function close(restore=false){
+  listeners?.abort();panel.hidden=true;trigger.setAttribute('aria-expanded','false');
+  if(restore)trigger.focus({preventScroll:true});
+ }
+ function toggle(){
+  if(!panel.hidden)return close(true);
+  trigger.setAttribute('aria-expanded','true');panel.hidden=false;
+  listeners=new AbortController();
+  const outside=e=>{if(!group.contains(e.target))close()};
+  for(const event of ['pointerdown','focusin'])document.addEventListener(event,outside,{signal:listeners.signal,capture:true});
+  (panel.querySelector('button')||trigger).focus({preventScroll:true});
+ }
+ group.onkeydown=e=>{if(e.key==='Escape'&&!panel.hidden){e.preventDefault();e.stopPropagation();close(true)}};
+ return {trigger,panel,close};
+}
 function branch(parent,title,path){
  const d=el(parent,'details');el(d,'summary',title);
  if(path)d.dataset.branch=JSON.stringify(path);
@@ -109,40 +137,79 @@ export async function openFlows(member,request,token,bridge={}){
    const record=latest(versions).find(r=>r.process_id===id);
    if(record)edit(structuredClone(record));
   };
-  root.replaceChildren();el(root,'h2','Süreç haritası');
+  root.replaceChildren();
   bridge.flow=null;
   bridge.refresh?.(all);
-  const search=el(root,'input');search.type='search';search.placeholder='Süreç adı veya referans numarası ara';search.setAttribute('aria-label','Süreç ara');
-  search.value=searchValue;
-  el(root,'p',all.length+' süreç · '+targets.length+' hedef · '+units.length+' birim');
-  const bar=row(root);
-  for(const v of ['Hedef','Kategori','Birim','Süreç'])button(bar,v,()=>{view=v;tree(search.value)}).className=v===view?'active':'';
-  if(manager)button(bar,'+ Yeni süreç',()=>edit(blank()));
-  button(bar,'Süreç hiyerarşisi ve raporlama',()=>bridge.openHierarchy?.());
-  assistant(root,{display,goals,request,token,apply:manager?data=>{
+  const top=el(root,'div','','mapTop'),title=el(top,'div','','mapTitle');
+  el(title,'h2','Süreç haritası');
+  el(title,'span',all.length+' süreç · '+targets.length+' hedef · '+units.length+' birim');
+  const toolbar=el(top,'div','','mapCreate');
+  if(manager){
+   const add=button(toolbar,'Yeni süreç çiz',()=>edit(blank()));
+   add.className='mapNew';mapIcon(add,'M12 5v14M5 12h14');
+  }
+  const ai=assistant(root,{toolbar,display,goals,request,token,apply:manager?data=>{
    bridge.dirty=true;edit({process_id:crypto.randomUUID(),revision:0,data},false,true);
   }:null});
-  const downloads=row(root),status=el(downloads,'small');
+  mapIcon(ai,'M10 4q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9ZM19 2v6m-3-3h6');
+  const tools=el(root,'div','','mapTools'),find=el(tools,'div','','mapFind');
+  mapIcon(find,'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6');
+  const search=el(find,'input');search.type='search';search.placeholder='Süreç adı veya referans no ara';
+  search.setAttribute('aria-label','Süreç ara');search.value=searchValue;
+  const bar=el(tools,'div','','mapBar'),tabs=el(bar,'div','','mapTabs');
+  tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','Görünüm');
+  el(tabs,'span','Görünüm').setAttribute('aria-hidden','true');
+  const views=['Hedef','Kategori','Birim','Süreç'];
+  const choices=views.map((name,i)=>{
+   const tab=button(tabs,name,()=>{if(view!==name){view=name;list()}});
+   tab.id='flowView'+i;tab.setAttribute('role','tab');tab.setAttribute('aria-controls','flowResults');
+   tab.onkeydown=e=>{
+    const next={ArrowRight:(i+1)%views.length,ArrowLeft:(i+views.length-1)%views.length,Home:0,End:views.length-1}[e.key];
+    if(next===undefined)return;
+    e.preventDefault();choices[next].focus();choices[next].click();
+   };
+   return tab;
+  });
+  const reports=el(bar,'div','','mapReports');
+  const hierarchy=button(reports,'Hiyerarşi ve raporlama',()=>bridge.openHierarchy?.());
+  mapIcon(hierarchy,'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4');
+  const downloads=mapDisclosure(reports,'flowDownloads','Dışa aktar');
+  mapIcon(downloads.trigger,'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5');
+  const info=mapDisclosure(reports,'flowExportInfo','');
+  info.trigger.setAttribute('aria-label','Dışa aktarma bilgisi');
+  mapIcon(info.trigger,'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v6m0-10v.5');
+  const status=el(root,'small','','mapStatus');
   status.setAttribute('role','status');
   let model;
   function download(format){
    if(!model?.rows.length)return;
+   downloads.close(true);
    try{
     downloadHierarchy(format,model,'TBB-STR-'+view+'-Hiyerarşisi');
     status.textContent=(format==='pdf'?'PDF':'Excel')+' hazır · '+model.stats.processes+' farklı süreç';
    }catch{status.textContent='Dosya oluşturulamadı. Lütfen yeniden deneyin.'}
   }
-  const buttons=[button(downloads,'PDF indir',()=>download('pdf')),button(downloads,'Excel indir',()=>download('xlsx'))];
-  downloads.append(status);
-  const results=el(root,'div');
+  const buttons=[button(downloads.panel,'PDF indir',()=>download('pdf')),button(downloads.panel,'Excel indir',()=>download('xlsx'))];
+  const results=el(root,'div','','mapResults');
+  results.id='flowResults';results.setAttribute('role','tabpanel');
   function list(){
+  choices.forEach((tab,i)=>{
+   const selected=views[i]===view;
+   tab.setAttribute('aria-selected',String(selected));tab.tabIndex=selected?0:-1;
+   if(selected)results.setAttribute('aria-labelledby',tab.id);
+  });
   results.replaceChildren();
   const people=bridge.context?.()?.people||[];
   model=hierarchyModel({records:all,published:releases,display,
    roleFor:key=>people.find(d=>d.key===key)?.role,goals:currentGoals(),
    objectives:bridge.objectives?.()||[],state:{view,search:search.value}});
-  buttons.forEach(b=>b.disabled=!model.rows.length);
-  status.textContent=(model.search?'Arama sonuçları':'Tüm süreçler')+' · Önce hiyerarşi haritası, ardından aynı sırada birim sütunlu süreç çizimleri.';
+  downloads.close();info.close();
+  [downloads.trigger,...buttons].forEach(b=>b.disabled=!model.rows.length);
+  status.textContent='';
+  info.panel.textContent=model.rows.length?
+   (model.search?'Yalnızca aramayla eşleşen '+model.stats.processes+' süreç':'Tüm süreçler')+
+   ' seçili görünüme göre aktarılır. Dosyada önce hiyerarşi haritası, ardından aynı sırayla süreç çizimleri yer alır. Her birim ayrı bir sütunda gösterilir.':
+   'Dışa aktarmak için aramanızla eşleşen en az bir süreç olmalı.';
   for(const {key,title,rows} of model.groups){
    const group=branch(results,title+' ('+rows.length+')',[key]);
    if(model.search)group.parentElement.open=true;

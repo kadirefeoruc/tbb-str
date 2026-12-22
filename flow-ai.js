@@ -32,9 +32,9 @@ function outline(p){
   next:p.edges.find(e=>e.a===n.id&&e.label!=='Hayır')?.b||0,no:p.edges.find(e=>e.a===n.id&&e.label==='Hayır')?.b||0
  })),fixed:[...new Set(p.metrics.map(m=>m.step))]};
 }
-export function assistant(parent,{p,display,goals,request,token,apply}){
+export function assistant(parent,{p,display,goals,request,token,apply,toolbar}){
  const make=(tag,text='',at=parent)=>{const node=document.createElement(tag);node.textContent=text;at.append(node);return node};
- const bar=make('div');bar.className='row';
+ const bar=toolbar||make('div');if(!toolbar)bar.className='row';
  const action=(at,title,fn)=>{const b=make('button',title,at);b.type='button';b.onclick=fn;return b};
  const panel=make('section');panel.hidden=true;
  panel.style.cssText='background:#f4f3ff;border:1px solid #dcd9fb;border-radius:14px;padding:16px;margin:12px 0';
@@ -52,8 +52,13 @@ export function assistant(parent,{p,display,goals,request,token,apply}){
   input.value='Halkla İlişkiler yol hasarı bildirimini kaydeder ve Fen İşlerine iletir. Fen İşleri hasarı yerinde inceler. Müdür uygun görürse bakım ekibi yolu onarır. Uygun görmezse gerekçeli ret yazısı hazırlanır. Her iki durumda Halkla İlişkiler sonucu vatandaşa bildirir ve kayıt kapanır.';
   output.replaceChildren();status.textContent='';input.focus();
  });
- action(tools,'Kapat',()=>panel.hidden=true);
+ function close(){
+  panel.hidden=true;
+  if(toolbar){launch.setAttribute('aria-expanded','false');launch.focus()}
+ }
+ action(tools,'Kapat',close);
  function show(check){
+  if(toolbar)launch.setAttribute('aria-expanded','true');
   if(busy){panel.hidden=false;return}
   review=check;output.replaceChildren();panel.hidden=false;label.hidden=check;input.hidden=check;
   example.hidden=check||!!p;
@@ -63,7 +68,11 @@ export function assistant(parent,{p,display,goals,request,token,apply}){
   if(!check)input.focus();
   else trigger.focus();
  }
- if(apply||!p)action(bar,p?'Yapay zekâ ile revize et':'Yapay zekâ ile süreç çiz',()=>show(false));
+ const launch=(apply||!p)&&action(bar,p?'Yapay zekâ ile revize et':'Yapay zekâ ile çiz',()=>show(false));
+ if(toolbar){
+  panel.id='flowDraft';launch.setAttribute('aria-controls',panel.id);
+  launch.setAttribute('aria-expanded','false');
+ }
  if(p)action(bar,'İç kontrol ve risk analizi',()=>show(true));
  input.oninput=()=>{output.replaceChildren();status.textContent=''};
  const call=(name,body)=>request('/functions/v1/'+name,{token,method:'POST',body});
@@ -111,9 +120,10 @@ export function assistant(parent,{p,display,goals,request,token,apply}){
     if(snapshot!==JSON.stringify(p)){status.textContent='Akış değişti. Güncel sürüm için tekrar deneyin.';return}
     apply(draft);
    });
-   action(output,'Vazgeç',()=>{output.replaceChildren();panel.hidden=true});
+   action(output,'Vazgeç',()=>{output.replaceChildren();close()});
    lanes(make('div','',output),draft,display);
   }catch(e){status.textContent=e.message==='Request failed'?'Oturumu ve bağlantıyı kontrol edin.':e.message}
   finally{busy=trigger.disabled=input.disabled=example.disabled=false}
  }
+ return launch;
 }
