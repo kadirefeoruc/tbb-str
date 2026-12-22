@@ -13,7 +13,7 @@ import {editTree,previewTree,validateChart} from './org-tree.js?v=org42';
 import {previewDoc,editDoc} from './unit-docs.js?v=org42';
 import {buildInstitution,reference,types,firstDay,checkDocument,restoredTree} from './institution.js?v=org42';
 import {revisionPanel} from './revision-panel.js?v=org42';
-import {workspaceViews,menuGroups,reviewAccess,navigation,helpBar} from './navigation.js?v=map53';
+import {workspaceViews,menuGroups,reviewAccess,navigation,helpBar} from './navigation.js?v=catalog54';
 import {workspace} from './workspace.js?v=lead52';
 import {pageModel,identity,editCopy,isPageText} from './page-copy.js?v=str41';
 import {attainment,unitAttainment,unitMeasures,summarize,strategicMeasure,overview} from './budget-progress.js?v=denk31';
@@ -190,7 +190,7 @@ export function createPortal(request){
   if(editing){dirty=editing=false;render();return}
   if(view==='flows'&&bridge.flow&&!['catalog','hierarchy'].includes(trail.at(-1)?.view)&&trail.at(-1)?.tab!=='Süreçler'){bridge.reset();return}
   const prev=trail.pop();if(!prev)return;
-  if(bridge?.dirty)bridge.reset?.();
+  if(bridge?.dirty||bridge?.creating)bridge.reset?.();
   ({view,unitId,tab,track,period,filter,year,span}=prev);live=periodSummary(registry,goals,period);transfer=null;
   refreshState=prev.hierarchy||{};refreshUI.clear();
   dirty=editing=false;render();
@@ -251,7 +251,7 @@ export function createPortal(request){
     open:[...root.querySelectorAll('details[open]>summary')].map(s=>s.textContent)});
    if(trail.length>60)trail.shift();
   }
-  if(bridge?.dirty)bridge.reset?.();
+  if(bridge?.dirty||bridge?.creating)bridge.reset?.();
   if(next==='home'||next==='monitor'){period='auto';live=periodSummary(registry,goals)}year=options.year??2026;track=options.track??'';filter=options.filter??'';
   if(!session&&pending?.panel&&next!=='home')pending=null;
   refreshUI.clear();refreshState={};transfer=options.transfer;dirty=editing=false;view=next;unitId=id;tab=section;render();window.scrollTo(0,0);return true;
@@ -283,7 +283,7 @@ export function createPortal(request){
   const dates=relevant.map(r=>r.recorded_at||r.issued).filter(Boolean).map(v=>Date.parse(v)).filter(Number.isFinite);
   const orgDate=Date.parse(institution.chartVersion.recorded_at);
   if(view==='org'&&Number.isFinite(orgDate))dates.push(orgDate);
-  stamp.textContent='Sayfa güncelleme tarihi · '+date(new Date(Math.max(Date.parse(workspaceViews.includes(view)||session&&view==='control'?'2026-12-22':['home','monitor','performance','goals','program','org','publicActions','hierarchy'].includes(view)||model.groups.some(g=>g.pages.includes(view))?'2026-12-21':'2026-12-20'),...dates,...model.dates(view).map(v=>Date.parse(v)).filter(Number.isFinite))));
+  stamp.textContent='Sayfa güncelleme tarihi · '+date(new Date(Math.max(Date.parse(workspaceViews.includes(view)||session&&['control','catalog','flows'].includes(view)?'2026-12-22':['home','monitor','performance','goals','program','org','publicActions','hierarchy'].includes(view)||model.groups.some(g=>g.pages.includes(view))?'2026-12-21':'2026-12-20'),...dates,...model.dates(view).map(v=>Date.parse(v)).filter(Number.isFinite))));
 
   if(session&&['control','org','risk'].includes(view)){
    if(assignment){
@@ -317,7 +317,7 @@ export function createPortal(request){
   }
   if(view==='guide'){
    heading('TBB STR · ATÖLYE','Kullanım kılavuzu','Adımları ayrı sekmede açarak uygulama ile yan yana takip edebilirsiniz.');
-   const link=el(root,'a','Kılavuzu ayrı sekmede aç ↗');link.href='./kilavuz.html?v=map53';link.target='_blank';link.rel='noopener';
+   const link=el(root,'a','Kılavuzu ayrı sekmede aç ↗');link.href='./kilavuz.html?v=catalog54';link.target='_blank';link.rel='noopener';
    const frame=el(root,'iframe');frame.src=link.href;frame.title='TBB STR kullanım kılavuzu';frame.style.cssText='display:block;width:100%;height:72vh;margin-top:14px;border:none;border-radius:16px;background:white';
    return;
   }
@@ -1193,7 +1193,11 @@ export function createPortal(request){
  }
  function catalog(){
   heading('SÜREÇ HARİTASI','Hizmetler ve iş akışları','Hedef → Süreç → Birim → Faaliyet · Temsili eğitim modeli');
-  if(session)button(root,'Süreç hiyerarşisi ve raporlama',()=>go('hierarchy'),'primary');
+  if(session){
+   const actions=box(root,'catalogActions'),current=bridge;
+   button(actions,'Süreç hiyerarşisi ve raporlama',()=>go('hierarchy'),'plain');
+   current.mountCreation?.(actions,root,()=>current===bridge&&view==='catalog'&&go('flows'));
+  }
   const controls=box(root,'filters');
   let unit='',category='';
   picker(controls,'Hedef',[['','Tümü'],...goals.map(g=>[g.code,g.code+' · '+g.title])],track,x=>{track=x;list()});

@@ -1,6 +1,6 @@
 import {assistantWindow} from './assistant-window.js?v=robot45';
-import { createPortal } from "./portal.js?v=map53";
-import { openFlows } from "./flows.js?v=map53";
+import { createPortal } from "./portal.js?v=catalog54";
+import { openFlows } from "./flows.js?v=catalog54";
 import { mountUserAdmin, unmountUserAdmin } from "./user-admin.js?v=team43";
 
 const login = document.querySelector("#login");

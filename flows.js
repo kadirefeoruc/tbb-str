@@ -129,6 +129,22 @@ export async function openFlows(member,request,token,bridge={}){
   return all;
  }
  bridge.reloadFlows=reload;
+ function mountCreation(actions,panel,navigate){
+  const toolbar=el(actions,'div','','mapCreate');
+  function start(data){
+   if(!manager||!toolbar.isConnected||!root.isConnected||!navigate())return;
+   const record=blank();
+   if(data)record.data=data;
+   bridge.dirty=!!data;
+   edit(record,false,!!data);
+  }
+  if(manager){
+   const add=button(toolbar,'Yeni süreç çiz',()=>start());
+   add.className='mapNew';mapIcon(add,'M12 5v14M5 12h14');
+  }
+  const ai=assistant(panel,{toolbar,display,goals:goalLabels(),request,token,apply:manager?start:null});
+  mapIcon(ai,'M10 4q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9ZM19 2v6m-3-3h6');
+ }
  function tree(searchValue='',all=latest(versions)){
   const units=[...new Set([...(bridge.unitKeys?.()||initialUnits),...all.flatMap(r=>r.data.units)])];
   epoch++;active=null;goals=goalLabels();
@@ -138,20 +154,11 @@ export async function openFlows(member,request,token,bridge={}){
    if(record)edit(structuredClone(record));
   };
   root.replaceChildren();
-  bridge.flow=null;
+  bridge.flow=null;bridge.creating=false;bridge.mountCreation=mountCreation;
   bridge.refresh?.(all);
   const top=el(root,'div','','mapTop'),title=el(top,'div','','mapTitle');
   el(title,'h2','Süreç haritası');
   el(title,'span',all.length+' süreç · '+targets.length+' hedef · '+units.length+' birim');
-  const toolbar=el(top,'div','','mapCreate');
-  if(manager){
-   const add=button(toolbar,'Yeni süreç çiz',()=>edit(blank()));
-   add.className='mapNew';mapIcon(add,'M12 5v14M5 12h14');
-  }
-  const ai=assistant(root,{toolbar,display,goals,request,token,apply:manager?data=>{
-   bridge.dirty=true;edit({process_id:crypto.randomUUID(),revision:0,data},false,true);
-  }:null});
-  mapIcon(ai,'M10 4q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9ZM19 2v6m-3-3h6');
   const tools=el(root,'div','','mapTools'),find=el(tools,'div','','mapFind');
   mapIcon(find,'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6');
   const search=el(find,'input');search.type='search';search.placeholder='Süreç adı veya referans no ara';
@@ -232,6 +239,7 @@ export async function openFlows(member,request,token,bridge={}){
   const {data:p,revision,process_id}=record,write=manager&&!archive;
   const units=[...new Set([...(bridge.unitKeys?.()||initialUnits),...p.units])];
   active={process_id,revision,archive,isNew:!revision&&!p.ref};
+  bridge.creating=active.isNew;
   root.replaceChildren();
   root.oninput=e=>{if(write&&e.target.getAttribute('aria-label')!=='Adım seç')bridge.dirty=true};
   if(!restore)root.scrollIntoView?.({block:'start'});
