@@ -1,7 +1,8 @@
+import {assessmentTabs} from './prior-control.js';
 import {evidenceArchive} from './evidence.js?v=evidence48';
 import {conditions} from './conditions.js';
 import {components,assignmentText} from './workshop.js?v=team43';
-import {menuGroups} from './navigation.js?v=evidence48';
+import {menuGroups} from './navigation.js?v=score51';
 import {baseItems,available,stateAt,canonicalCode,dueMonth} from './monthly-model.js?v=str41';
 
 function el(parent,tag,text='',cls=''){
@@ -257,7 +258,7 @@ export async function workspace(host,ctx,brief=false){
   const content=box(panel,'workForm');
   if(view==='controlEntry'){
    const {controlEntry}=await import('./control-entry.js?v=evidence48');
-   if(host.isConnected)controlEntry(content,{...ctx,mode:space});
+   if(host.isConnected)assessmentTabs(content,ctx,node=>controlEntry(node,{...ctx,mode:space}));
   }else if(['riskEntry','riskMatrix','riskStrategy','riskReport'].includes(view)){
    const {renderRisk}=await import('./risk-entry.js?v=evidence48');
    if(host.isConnected)renderRisk(content,{...ctx,mode:view.slice(4).toLowerCase()});
