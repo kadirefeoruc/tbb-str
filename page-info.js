@@ -52,10 +52,15 @@ const reportHelp={
  comparison:['Performans ve bütçe karşılaştırması','Aynı dönem için iş ilerlemesiyle harcama oranını karşılaştırın. Negatif fark, harcamanın işten daha hızlı ilerlediğini gösterir.']
 };
 const reportDownload='Üstte “Word indir”, “Excel indir” veya “PDF indir” ile seçtiğiniz raporu alın.';
-export function pageInfo(view,{session,manager,unitId,tab,bridge,enabled=true}={}){
+export function pageInfo(view,{session,manager,unitId,tab,bridge,enabled=true,controlLead=false}={}){
  const query=s=>globalThis.document?.querySelector(s);
  if(view==='login')return info('Personel girişi','Eğitim kullanıcı adınızı veya e-posta adresinizi ve şifrenizi yazın. “Giriş yap”ı seçin.','Telefondan açmak için QR kodu kameranızla okutun. Kendi hesabınızla giriş yapın.','Şifreniz kabul edilmezse kullanıcı adını kontrol edin. Gerekirse yöneticinizden şifre sıfırlama isteyin.');
  if(view==='password')return info('İlk girişte parola değişikliği','Yeni parolayı iki alana da aynı şekilde yazın. En az 12 karakter kullanın.','“Parolayı değiştir”i seçin ve yeni parolanızla tekrar giriş yapın.');
+ if(controlLead&&enabled&&(view==='controlEntry'||view==='tasks'))return info('İç kontrol · Grup takibi',
+  'Grup yöneticisi olarak bireysel şart girişi yapmazsınız. Mevcut durum analizi ekranında katılımcıya veya duruma göre filtreleyerek hangi şartların tamamlandığını izleyin.',
+  'Üyeler taslaklarını hazırlarken yalnızca ilerleme durumlarını görebilirsiniz. İnceleme açılınca Grup değerlendirmesi bölümünde gönderilen yanıtları karşılaştırın.',
+  'Mevcut durumun genel şartı ne ölçüde karşıladığını, eksikliğin açıklığını ve kanıtların puanı destekleyip desteklemediğini kontrol edin.',
+  'Gerekirse gerekçeli düzeltme isteyin. Uygun yanıtları birleştirip ortak metin, ölçüt puanı ve kanıt düzeyini yönetici onayına gönderin.');
  if(view==='tasks'&&!enabled)return info('Görevlerim','Atanmış müdürlük ve bileşeninizi inceleyin. “Şartları incele” ile kendi bileşeninizden başlayın.','Notlarınızı “Taslağı indir” ile saklayın. Aylık ölçümler için “Veri girişi ve izleme”yi açın.','Aylık yetkiniz varsa bekleyen işlem sayısına tıklayarak kayıtları açın.');
  if(view==='units')return info('Müdürlükler','İç Denetim Birimi dâhil incelemek istediğiniz birimi seçin.','Üst sekmelerden ekip, görev ve hizmet bilgilerini açın.',manager&&'İlgili sekmede düzenleme düğmesini kullanın. Önceki sürümler için “Revizyon arşivi”ni açın.');
  if(view==='org'&&unitId!=null){
@@ -139,6 +144,7 @@ export function pageInfo(view,{session,manager,unitId,tab,bridge,enabled=true}={
    'Eğitim ve kurumsal çalışma kayıtları ayrıdır. Önce çalışma ortamını kontrol edin.',
    'Açılacak aşamaları işaretleyip “Aşamaları kaydet”i seçin.',
    'İç kontrol üyelerini Kullanıcılar ekranında bileşenlere atayın. Sistem şartları grup içinde dağıtır. Risk çalışmasında hedefi ve katılımcıları burada seçin.',
+   'Eğitimde iç kontrol grup yöneticileri bireysel şart almaz. Görevlerim ekranından tüm bileşenlerin ilerlemesini izleyebilirsiniz.',
    'Grup yöneticisini ve yedeğini belirleyin. Her grup için “Görevlendirmeyi kaydet”i seçin.',
    '“Yeni eğitim başlat” mevcut oturumu arşivler ve boş bir oturum açar. Önceki belgeler için Arşiv alanından oturumu seçip “Kanıt arşivi”ni açın.'),
   controlEntry:info('Mevcut durum analizi',

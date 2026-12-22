@@ -1,8 +1,9 @@
+import {controlProgress,progressRows} from './control-progress.js';
 import {assessmentTabs} from './prior-control.js';
 import {evidenceArchive} from './evidence.js?v=evidence48';
 import {conditions} from './conditions.js';
 import {components,assignmentText} from './workshop.js?v=team43';
-import {menuGroups} from './navigation.js?v=score51';
+import {menuGroups} from './navigation.js?v=lead52';
 import {baseItems,available,stateAt,canonicalCode,dueMonth} from './monthly-model.js?v=str41';
 
 function el(parent,tag,text='',cls=''){
@@ -18,10 +19,14 @@ function select(parent,title,items){
  return s;
 }
 const status={draft:'Taslak',returned:'İade edildi',submitted:'Grup incelemesinde',merged:'Yönetici onayında',approved:'Onaylandı',included:'Birleştirildi',rejected:'Gruba iade edildi'};
-export function taskSummary(state,assignment,manager,goals){
- const mine=state.rows.filter(r=>r.author===state.me&&!r.sources?.length);
+export function trainingLead(state,space){
+ return space==='training'&&!!state.me&&Object.keys(components).some(k=>state.leaders?.[k]===state.me);
+}
+export function taskSummary(state,assignment,manager,goals,space){
+ const lead=trainingLead(state,space);
+ const mine=state.rows.filter(r=>r.author===state.me&&!r.sources?.length&&!(lead&&r.kind==='control'));
  const pending=mine.filter(r=>['draft','returned'].includes(r.status));
- const canReview=r=>manager||[state.leaders,state.deputies].some(m=>m?.[r.code.split(' ')[0]]===state.me);
+ const canReview=r=>manager||!(space==='training'&&r.kind==='control'&&r.author===state.me)&&[state.leaders,state.deputies].some(m=>m?.[r.code.split(' ')[0]]===state.me);
  const reviews=state.rows.filter(r=>r.status==='submitted'&&canReview(r)||manager&&r.status==='merged');
  const codes=Object.keys(conditions).filter(c=>manager||(state.tasks?state.tasks[c]===state.me:c.startsWith(assignment?.part+' ')));
  const targets=goals.filter(g=>manager||state.assignments[g.code]?.includes(state.me));
@@ -51,21 +56,26 @@ async function monthSummary(host,{request,token,go}){
 }
 function dashboard(host,ctx,brief){
  const {state,go,assignment,manager,goals,people}=ctx;
- const {mine,pending,reviews,targets,risk,control}=taskSummary(state,assignment,manager,goals);
+ const {mine,pending,reviews,targets,risk,control}=taskSummary(state,assignment,manager,goals,ctx.space);
+ const lead=trainingLead(state,ctx.space);
  const grid=box(host,'taskGrid');
  function tile(label,big,note,fn){
   const b=button(grid,'',fn,'taskCard');el(b,'span',label);el(b,'b',big);el(b,'small',note);
  }
  function open(r){go(r.kind+'Entry',null,undefined,{track:r.code,filter:r.id})}
  const returned=pending.filter(r=>r.status==='returned');
- tile('Mevcut durum',control+' şart',manager?'Onaylanan / 79 genel şart →':'Gönderdiğim / bana atanan →',()=>go('controlEntry'));
+ if(lead){
+  const rows=progressRows(state);
+  tile('İç kontrol · Grup takibi',rows.filter(r=>r.stage==='submitted').length+' bekleyen',rows.length+' şart · Katılımcıları izle →',()=>go('controlEntry'));
+ }else tile('Mevcut durum',control+' şart',manager?'Onaylanan / 79 genel şart →':'Gönderdiğim / bana atanan →',()=>go('controlEntry'));
  tile('Risk tespiti',risk+' hedef',manager?'Onaylı riski olan / toplam hedef →':'Risk gönderdiğim / atanan hedef →',()=>go('riskEntry'));
  tile('Devam eden çalışmalar',pending.length+' kayıt',returned.length+' iade · '+(brief?'Görevlerim →':'Devam et →'),()=>brief?go('tasks'):pending.length?open(returned[0]||pending[0]):go('controlEntry'));
  if(manager||[state.leaders,state.deputies].some(m=>Object.values(m||{}).includes(state.me)))tile('İnceleme ve onay',reviews.length+' bekleyen','Grup ve yönetici işlemleri →',()=>brief?go('tasks'):go((reviews[0]?.kind||(!manager&&[state.leaders,state.deputies].some(m=>Object.keys(components).some(k=>m?.[k]===state.me))===false?'risk':'control'))+'Review'));
  if(brief)return;
  monthSummary(host,ctx);
  if(assignment)el(host,'p',assignmentText(assignment,ctx.allUnits));
- if(!manager&&state.tasks){
+ if(manager&&ctx.space==='training'&&state.controlProgress?.length)controlProgress(host,ctx);
+ if(!manager&&!lead&&state.tasks){
   const codes=Object.keys(conditions).filter(c=>state.tasks[c]===state.me);
   if(codes.length){
    const list=box(host);el(list,'h2','Bana atanan şartlar');
@@ -96,7 +106,7 @@ function dashboard(host,ctx,brief){
    else button(line,'Kayıtları aç',()=>open(r),'plain');
   }
  }
- if(!mine.length&&!reviews.length)el(host,'p','Henüz kayıt yok. Yukarıdan mevcut durum veya risk tespitini seçin.','muted');
+ if(!lead&&!mine.length&&!reviews.length)el(host,'p','Henüz kayıt yok. Yukarıdan mevcut durum veya risk tespitini seçin.','muted');
 }
 function settings(host,ctx){
  const {state,go,rpc,mark}=ctx;
@@ -153,14 +163,14 @@ function settings(host,ctx){
    leader.onchange=()=>{deputy.disabled=!leader.value;if(deputy.disabled)deputy.value=''};}
   if(control){
    const n=Object.keys(conditions).filter(k=>k.startsWith(part+' ')).length;
-   el(form,'p',components[part]+' · '+n+' genel şart. '+(state.tasks?'Şartlar bileşen üyeleri arasında otomatik paylaşılır. Her üye aynı bileşendeki diğer şartlara da katkı verebilir.':'Üyeleri Kullanıcılar ekranından belirleyin.'));
+   el(form,'p',components[part]+' · '+n+' genel şart. '+(ctx.space==='training'?'Şartlar grup yöneticisi dışındaki üyelere dağıtılır. Grup yöneticisi ilerlemeyi izler, gelen yanıtları inceler ve ortak değerlendirmeyi yöneticiye gönderir.':state.tasks?'Şartlar bileşen üyeleri arasında otomatik paylaşılır. Her üye aynı bileşendeki diğer şartlara da katkı verebilir.':'Üyeleri Kullanıcılar ekranından belirleyin.'));
    button(form,'Kullanıcılar ve bileşen atamaları',()=>go('user-admin'),'plain');
   }else el(form,'p','Bu hedefin süreçlerindeki riskleri çalışacak kişileri seçin. Grup yöneticisi ve yedeği önerileri birleştirir. Son onayı yönetici verir.');
   const group=box(form,'assignGrid');
   for(const u of state.users.filter(u=>!control||inTeam(u))){
    const l=el(group,'label'),cb=el(l,'input');cb.type='checkbox';cb.value=u.id;cb.checked=!!inTeam(u);cb.disabled=control;
    const words=el(l,'span',u.username);
-   if(control&&state.tasks)el(words,'small',Object.keys(conditions).filter(c=>state.tasks[c]===u.id&&c.startsWith(part+' ')).join(' · ')||'Ek katkı');
+   if(control&&state.tasks)el(words,'small',trainingLead({...state,me:u.id},ctx.space)?'Grup yöneticisi · İzleme ve inceleme':Object.keys(conditions).filter(c=>state.tasks[c]===u.id&&c.startsWith(part+' ')).join(' · ')||'Ek katkı');
    else if(ctx.people[u.unit]?.name)el(words,'small',ctx.people[u.unit].name);
   }
   if(!group.children.length)el(group,'small','Atanmış katılımcı yok.');
@@ -175,6 +185,14 @@ function settings(host,ctx){
     if(deputy)state.deputies[part]=deputy.value||null;
     if(!control)state.assignments[part]=users;
     teamDirty=false;markChange();msg.textContent='Görevlendirme kaydedildi.';
+    if(control&&ctx.space==='training'){
+     try{
+      const updated=await rpc('list');
+      if(!form.isConnected)return;
+      Object.assign(state,{tasks:updated.tasks,leaders:updated.leaders,deputies:updated.deputies,controlProgress:updated.controlProgress});
+      paint();form.querySelector('[role=status]').textContent='Görevlendirme kaydedildi. Şart dağılımı güncellendi.';
+     }catch{msg.textContent='Görevlendirme kaydedildi. Yeni dağılımı görmek için sayfayı yenileyin.'}
+    }
    }catch{msg.textContent='Kaydedilemedi. Oturumu ve yetkinizi kontrol edin.'}
    finally{top.inert=false}
   });
@@ -257,13 +275,16 @@ export async function workspace(host,ctx,brief=false){
   if(view==='workSettings'&&manager){settings(panel,ctx);return}
   const content=box(panel,'workForm');
   if(view==='controlEntry'){
+   if(trainingLead(state,space)){
+    assessmentTabs(content,ctx,node=>controlProgress(node,ctx));return;
+   }
    const {controlEntry}=await import('./control-entry.js?v=evidence48');
    if(host.isConnected)assessmentTabs(content,ctx,node=>controlEntry(node,{...ctx,mode:space}));
   }else if(['riskEntry','riskMatrix','riskStrategy','riskReport'].includes(view)){
    const {renderRisk}=await import('./risk-entry.js?v=evidence48');
    if(host.isConnected)renderRisk(content,{...ctx,mode:view.slice(4).toLowerCase()});
   }else{
-   const {workReview}=await import('./work-review.js?v=evidence48');
+   const {workReview}=await import('./work-review.js?v=lead52');
    const kind=view.startsWith('control')?'control':'risk';
    if(host.isConnected)workReview(content,{...ctx,kind,mode:view.slice(kind.length).toLowerCase()});
   }

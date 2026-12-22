@@ -1,4 +1,4 @@
-import {pageInfo} from './page-info.js?v=score51';
+import {pageInfo} from './page-info.js?v=lead52';
 export const workspaceViews=['tasks','controlEntry','controlReview','controlResults','controlPlan','riskEntry','riskReview','riskMatrix','riskPlan','riskReport','riskStrategy','workSettings'];
 const groups=[
  ['home','Yönetim paneli',[['home','Genel bakış'],['tasks','Görevlerim']]],
@@ -13,7 +13,7 @@ const groups=[
 ];
 export function reviewAccess(state){
  const allowed=new Set([state?.leaders,state?.deputies].flatMap(group=>Object.entries(group||{}).filter(([,id])=>id&&id===state.me).map(([scope])=>scope)));
- return {controlReview:[...allowed].some(key=>!key.startsWith('H')),riskReview:[...allowed].some(key=>key.startsWith('H'))};
+ return {controlLead:!!state?.me&&Object.entries(state.leaders||{}).some(([k,id])=>id===state.me&&!k.startsWith('H')),controlReview:[...allowed].some(key=>!key.startsWith('H')),riskReview:[...allowed].some(key=>key.startsWith('H'))};
 }
 export const menuGroups=(manager,enabled=true,access)=>groups.filter(([key])=>manager||key!=='settings').map(([key,name,links])=>[key,name,links.filter(([id])=>{
  if(!enabled&&id!=='tasks'&&workspaceViews.includes(id))return false;

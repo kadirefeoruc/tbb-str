@@ -13,8 +13,8 @@ import {editTree,previewTree,validateChart} from './org-tree.js?v=org42';
 import {previewDoc,editDoc} from './unit-docs.js?v=org42';
 import {buildInstitution,reference,types,firstDay,checkDocument,restoredTree} from './institution.js?v=org42';
 import {revisionPanel} from './revision-panel.js?v=org42';
-import {workspaceViews,menuGroups,reviewAccess,navigation,helpBar} from './navigation.js?v=score51';
-import {workspace} from './workspace.js?v=score51';
+import {workspaceViews,menuGroups,reviewAccess,navigation,helpBar} from './navigation.js?v=lead52';
+import {workspace} from './workspace.js?v=lead52';
 import {pageModel,identity,editCopy,isPageText} from './page-copy.js?v=str41';
 import {attainment,unitAttainment,unitMeasures,summarize,strategicMeasure,overview} from './budget-progress.js?v=denk31';
 import {publicGuide} from './public-guide.js?v=robot45';
@@ -203,7 +203,7 @@ export function createPortal(request){
  },'plain pageBack');
  root.before(back);back.hidden=true;
  let space='training',transfer,role,enabled=false,initialState=null,workAccess=reviewAccess();
- const help=helpBar(root,()=>({session,manager,view,unitId,tab,track,bridge,enabled,role}),()=>go('guide'));
+ const help=helpBar(root,()=>({session,manager,view,unitId,tab,track,bridge,enabled,role,controlLead:space==='training'&&workAccess.controlLead}),()=>go('guide'));
  help.line.prepend(back,stamp);
  notice.before(help.line);
  const refreshUI=refreshControls(help.line,refreshPage);
@@ -655,7 +655,7 @@ export function createPortal(request){
     if(!selected.length)el(list,'p','Eşleşen şart yok.');
     else table(list,['Kod','Genel şart',...(localNotes?['Mevcut durum','Ölçüt','Kanıt']:[])],selected.map(([k,t])=>{
      if(!session)return [k,t];
-     if(enabled)return [k,c=>{c.append(t);if(manager||k.startsWith(assignment?.part+' '))button(c,'Değerlendir →',()=>go('controlEntry',null,undefined,{track:k}),'plain')}];
+     if(enabled)return [k,c=>{c.append(t);if(manager||k.startsWith(assignment?.part+' '))button(c,space==='training'&&workAccess.controlLead?'Grup takibi →':'Değerlendir →',()=>go('controlEntry',null,undefined,{track:k}),'plain')}];
      const data=draft[k]??={};
      return [k,t,c=>{const f=el(c,'textarea');f.setAttribute('aria-label',k+' mevcut durum');f.value=data.text||'';f.oninput=()=>{data.text=f.value;gauges()}},
      ...[['score','01234'],['proof','ABCD']].map(([field,values])=>c=>picker(c,'',[['','—'],...[...values].map(v=>[v,v])],data[field]||'',v=>{data[field]=v;gauges()}).setAttribute('aria-label',k+' '+field))];

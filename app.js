@@ -1,5 +1,5 @@
 import {assistantWindow} from './assistant-window.js?v=robot45';
-import { createPortal } from "./portal.js?v=score51";
+import { createPortal } from "./portal.js?v=lead52";
 import { openFlows } from "./flows.js?v=har44";
 import { mountUserAdmin, unmountUserAdmin } from "./user-admin.js?v=team43";
 

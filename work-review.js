@@ -86,7 +86,8 @@ export function workReview(host,ctx){
  const partLabel=control?'Bileşen':'Stratejik hedef';
  const groups=control?Object.entries(components):(ctx.goals||[]).map(g=>[g.code,g.code+' · '+g.title]);
  if(!control)for(const r of all)if(!groups.some(([code])=>code===r.code))groups.push([r.code,r.code]);
- const sources=all.filter(r=>r.status==='submitted'&&canReview(r));
+ const sources=all.filter(r=>r.status==='submitted'&&canReview(r)
+  &&(ctx.space!=='training'||!control||manager||r.author!==state.me));
  const waiting=all.filter(r=>r.status==='merged'&&canReview(r));
  const task=kind+'Review';
  const title=control?'İç kontrol uyum eylem planı':'Risk kontrol eylem planı';
@@ -301,6 +302,9 @@ export function workReview(host,ctx){
    });
   }else el(header,'b',choices[0][1]);
   el(header,'p',incoming.length+' katkı grupta · '+pending.length+' kayıt yönetici onayında · '+approved.filter(r=>canReview(r)&&chosen(r)).length+' onaylı '+(control?'şart':'risk'));
+  if(control&&ctx.space==='training'&&!manager&&choices.some(([k])=>state.leaders?.[k]===state.me)){
+   btn(header,'Grup takibine git',()=>ctx.go('controlEntry'),'plain');
+  }
   if(!openStage('Review'))el(header,'p','Grup değerlendirmesi kapalı. Katkıları listeden görebilirsiniz.');
   if(manager&&!openStage('Approve'))el(header,'p','Yönetici onayı henüz açık değil.');
   if(pending.length){
