@@ -3,7 +3,7 @@ import {assessmentTabs} from './prior-control.js';
 import {evidenceArchive} from './evidence.js?v=risk55';
 import {conditions} from './conditions.js';
 import {components,assignmentText} from './workshop.js?v=menu60';
-import {menuGroups,reviewAccess} from './navigation.js?v=annual59';
+import {menuGroups,reviewAccess} from './navigation.js?v=action61';
 import {baseItems,available,stateAt,canonicalCode,dueMonth} from './monthly-model.js?v=str41';
 
 function el(parent,tag,text='',cls=''){
@@ -33,6 +33,41 @@ export function taskSummary(state,assignment,manager,goals,space){
  const sent=manager?state.rows.filter(r=>r.status==='approved'):mine.filter(r=>!pending.includes(r));
  const count=(kind,keys)=>keys.filter(code=>sent.some(r=>r.kind===kind&&r.code===code)).length;
  return {pending,reviews,mine,targets,control:count('control',codes)+' / '+codes.length,risk:count('risk',targets.map(g=>g.code))+' / '+targets.length};
+}
+function actionTasks({state,space,manager},tile){
+ const {actionRound:round,me}=state;
+ if(space!=='training'||!round||state.phases?.controlPlan!==true)return [];
+ // The workspace lists the newest assessment first. Keep just that assessment per condition.
+ const approved=new Map();
+ for(const r of state.rows)if(r.kind==='control'&&r.status==='approved'&&!approved.has(r.code))approved.set(r.code,r);
+ const entries=Object.keys(conditions).map(c=>approved.get(c)).filter(Boolean);
+ const proposal=r=>r.data.planProposal;
+ if(manager){
+  const pending=entries.filter(r=>proposal(r)&&!proposal(r).note).length;
+  const done=entries.filter(r=>r.data.actions?.length||r.data.reason?.trim()).length;
+  tile(pending+' öneri onay bekliyor',done+' / '+entries.length+' şart için planlama tamamlandı →');
+  return [];
+ }
+ const assigned=[],reviews=[];
+ for(const r of entries){
+  const rows=(round.rows||[]).filter(a=>a.entry_id===r.id&&a.code===r.code);
+  const own=rows.find(a=>a.author===me),primary=round.tasks?.[r.code]===me;
+  if(round.eligible?.includes(r.code)&&(primary||own)){
+   const locked=round.locked?.includes(r.code)&&!['included','approved'].includes(own?.status);
+   assigned.push({r,primary,stage:locked?'locked':own?.status});
+  }
+  const part=r.code.split(' ')[0];
+  if([state.leaders?.[part],state.deputies?.[part]].includes(me)&&own?.status!=='submitted'){
+   reviews.push(...rows.filter(a=>a.status==='submitted'));
+  }
+ }
+ const tasks=assigned.filter(a=>a.primary),sent=tasks.filter(a=>['submitted','included','approved'].includes(a.stage));
+ const returns=assigned.filter(a=>a.stage==='returned').length;
+ const count=tasks.length?sent.length+' / '+tasks.length+' görev gönderildi':'Atanmış şart yok';
+ if(reviewAccess(state).controlReview){
+  tile(reviews.length+' öneri grupta',tasks.length?count+' →':'Grup değerlendirmesini aç →');
+ }else tile(count,returns?returns+' iade · Düzelt ve gönder →':'2. tur · Eylem önerilerini aç →');
+ return assigned;
 }
 async function monthSummary(host,{request,token,go}){
  const t=new Date(),ym=t.toLocaleDateString('sv-SE',{timeZone:'Europe/Istanbul'}).slice(0,7);
@@ -68,6 +103,7 @@ function dashboard(host,ctx,brief){
   const rows=progressRows(state);
   tile('İç kontrol · Grup takibi',rows.filter(r=>r.stage==='submitted').length+' bekleyen',rows.length+' şart · Katılımcıları izle →',()=>go('controlEntry'));
  }else tile('Mevcut durum',control+' şart',manager?'Onaylanan / 79 genel şart →':'Gönderdiğim / bana atanan →',()=>go('controlEntry'));
+ const actions=actionTasks(ctx,(count,note)=>tile('Uyum eylem planı',count,note,()=>go('controlPlan')));
  tile('Risk analizi',risk+' hedef',manager?'Onaylı riski olan / toplam hedef →':'Risk gönderdiğim / atanan hedef →',()=>go('riskEntry'));
  tile('Devam eden çalışmalar',pending.length+' kayıt',returned.length+' iade · '+(brief?'Görevlerim →':'Devam et →'),()=>brief?go('tasks'):pending.length?open(returned[0]||pending[0]):go('controlEntry'));
  if(manager||[state.leaders,state.deputies].some(m=>Object.values(m||{}).includes(state.me)))tile('İnceleme ve onay',reviews.length+' bekleyen','Grup ve yönetici işlemleri →',()=>brief?go('tasks'):go((reviews[0]?.kind||(!manager&&[state.leaders,state.deputies].some(m=>Object.keys(components).some(k=>m?.[k]===state.me))===false?'risk':'control'))+'Review'));
@@ -85,6 +121,16 @@ function dashboard(host,ctx,brief){
     el(line,'span',status[row?.status]||'Başlanmadı','flag '+(row?.status||''));
     button(line,'Şartı aç',()=>go('controlEntry',null,undefined,{track:code,filter:row?.id}),'plain');
    }
+  }
+ }
+ if(actions.length){
+  const list=box(host,'block actionTasks');el(list,'h2','2. tur · Eylem önerilerim');
+  const labels={...status,included:'Yönetici onayında',locked:'Öneriye kapalı'};
+  for(const {r,stage,primary} of actions){
+   const line=box(list,'taskLine');
+   el(line,'b',(primary?'':'Ek katkı · ')+r.code+' · '+conditions[r.code]);
+   el(line,'span',labels[stage]||'Başlanmadı','flag '+(stage||''));
+   button(line,'Şartı aç',()=>go('controlPlan',null,undefined,{track:r.code,filter:r.id}),'plain');
   }
  }
  if(!manager&&!targets.length)el(host,'p','Risk çalışması için henüz hedef atanmamış. Grup yöneticinizden görevlendirme isteyin.','muted');
@@ -106,7 +152,7 @@ function dashboard(host,ctx,brief){
    else button(line,'Kayıtları aç',()=>open(r),'plain');
   }
  }
- if(!lead&&!mine.length&&!reviews.length)el(host,'p','Henüz kayıt yok. Yukarıdan mevcut durum veya risk tespitini seçin.','muted');
+ if(!lead&&!mine.length&&!reviews.length&&!actions.length)el(host,'p','Henüz kayıt yok. Yukarıdan mevcut durum veya risk tespitini seçin.','muted');
 }
 function settings(host,ctx){
  const {state,go,rpc,mark}=ctx;
@@ -289,6 +335,10 @@ export async function workspace(host,ctx,brief=false){
    alertPanel(panel,ctx);
   }
   const content=box(panel,'workForm');
+  if(view==='controlPlan'){
+   const mode=manager?'manager':reviewAccess(state).controlReview?'review':'member';
+   content.setAttribute('data-plan-mode',space==='training'&&state.actionRound?mode:'standard');
+  }
   if(view==='controlEntry'){
    if(trainingLead(state,space)){
     assessmentTabs(content,ctx,node=>controlProgress(node,ctx));return;
@@ -300,13 +350,13 @@ export async function workspace(host,ctx,brief=false){
    if(host.isConnected)renderPlans(content,ctx);
   }else if(view==='riskEntry'){
    if(manager||reviewAccess(state).riskReview){
-    const {workReview}=await import('./work-review.js?v=menu60');
+    const {workReview}=await import('./work-review.js?v=action61');
     ctx.review=host=>workReview(host,{...ctx,kind:'risk',mode:'review'});
    }
    const {renderRisk}=await import('./risk-entry.js?v=risk55');
    if(host.isConnected)renderRisk(content,{...ctx,mode:view.slice(4).toLowerCase()});
   }else{
-   const {workReview}=await import('./work-review.js?v=menu60');
+   const {workReview}=await import('./work-review.js?v=action61');
    const kind=view.startsWith('control')?'control':'risk';
    if(host.isConnected)workReview(content,{...ctx,kind,mode:view.slice(kind.length).toLowerCase()});
   }

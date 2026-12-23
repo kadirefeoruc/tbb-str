@@ -56,7 +56,7 @@ const reportHelp={
  comparison:['Performans ve bütçe karşılaştırması','Aynı dönem için iş ilerlemesiyle harcama oranını karşılaştırın. Negatif fark, harcamanın işten daha hızlı ilerlediğini gösterir.']
 };
 const reportDownload='Üstte “Word indir”, “Excel indir” veya “PDF indir” ile seçtiğiniz raporu alın.';
-export function pageInfo(view,{session,manager,unitId,tab,bridge,enabled=true,controlLead=false}={}){
+export function pageInfo(view,{session,manager,unitId,tab,bridge,enabled=true,controlLead=false,space}={}){
  const query=s=>globalThis.document?.querySelector(s);
  if(view==='login')return info('Personel girişi','Eğitim kullanıcı adınızı veya e-posta adresinizi ve şifrenizi yazın. “Giriş yap”ı seçin.','Telefondan açmak için QR kodu kameranızla okutun. Kendi hesabınızla giriş yapın.','Şifreniz kabul edilmezse kullanıcı adını kontrol edin. Gerekirse yöneticinizden şifre sıfırlama isteyin.');
  if(view==='password')return info('İlk girişte parola değişikliği','Yeni parolayı iki alana da aynı şekilde yazın. En az 12 karakter kullanın.','“Parolayı değiştir”i seçin ve yeni parolanızla tekrar giriş yapın.');
@@ -64,7 +64,8 @@ export function pageInfo(view,{session,manager,unitId,tab,bridge,enabled=true,co
   'Grup yöneticisi olarak bireysel şart girişi yapmazsınız. Mevcut durum analizi ekranında katılımcıya veya duruma göre filtreleyerek hangi şartların tamamlandığını izleyin.',
   'Üyeler taslaklarını hazırlarken yalnızca ilerleme durumlarını görebilirsiniz. İnceleme açılınca Grup değerlendirmesi bölümünde gönderilen yanıtları karşılaştırın.',
   'Mevcut durumun genel şartı ne ölçüde karşıladığını, eksikliğin açıklığını ve kanıtların puanı destekleyip desteklemediğini kontrol edin.',
-  'Gerekirse gerekçeli düzeltme isteyin. Uygun yanıtları birleştirip ortak metin, ölçüt puanı ve kanıt düzeyini yönetici onayına gönderin.');
+  'Gerekirse gerekçeli düzeltme isteyin. Uygun yanıtları birleştirip ortak metin, ölçüt puanı ve kanıt düzeyini yönetici onayına gönderin.',
+  view==='tasks'&&'İkinci tur açıldığında “Uyum eylem planı” kartından eylem önerilerini karşılaştırın.');
  if(view==='tasks'&&!enabled)return info('Görevlerim','Atanmış müdürlük ve bileşeninizi inceleyin. “Şartları incele” ile kendi bileşeninizden başlayın.','Notlarınızı “Taslağı indir” ile saklayın. Aylık ölçümler için “Veri girişi ve izleme”yi açın.','Aylık yetkiniz varsa bekleyen işlem sayısına tıklayarak kayıtları açın.');
  if(view==='units')return info('Müdürlükler','İç Denetim Birimi dâhil incelemek istediğiniz birimi seçin.','Üst sekmelerden ekip, görev ve hizmet bilgilerini açın.',manager&&'İlgili sekmede düzenleme düğmesini kullanın. Önceki sürümler için “Revizyon arşivi”ni açın.');
  if(view==='org'&&unitId!=null){
@@ -151,6 +152,7 @@ export function pageInfo(view,{session,manager,unitId,tab,bridge,enabled=true,co
   guide:info('Kullanım kılavuzu','Görevinize uygun bölümde adımları sırayla izleyin.','Çalışırken yönergeleri görmek için “Kılavuzu ayrı sekmede aç”ı seçin.'),
   tasks:info('Görevlerim',
    manager?'Belediye genelinde onaylanan şartları ve risk kaydı onaylanan hedefleri izleyin.':'Size atanan şartları ve risk çalışması yapacağınız hedefleri kontrol edin.',
+   query('.workspace .actionTasks')&&'İkinci turda “Eylem önerilerim” bölümünden “Şartı aç”ı seçin. İlk turda başka bir katılımcının değerlendirdiği şartı inceleyin.',
    'Taslağa devam etmek için ilgili kaydı açın. İade varsa gerekçeyi okuyup düzeltmeyi yeniden gönderin.'),
   workSettings:info('Çalışma grupları · Atölye yönetimi',
    'Eğitim ve kurumsal çalışma kayıtları ayrıdır. Önce çalışma ortamını kontrol edin.',
@@ -193,11 +195,28 @@ export function pageInfo(view,{session,manager,unitId,tab,bridge,enabled=true,co
   '“Yönetici onayına gönder”i seçin. Eksik katkıyı gerekçesiyle katılımcıya iade edebilirsiniz.',
   manager&&'“Yönetici onayı” altında “Onayla” veya “Düzelt ve onayla”yı seçin. İade için “Gruba geri gönder”i açıp gerekçeyi yazın.');
  if(view==='riskPlan')return info('Risk kontrol eylem planı','Birim planında onaylı risklere eylem ya da gerekçe girin. Stratejik hedefi etkileyen riskleri işaretleyip etkisini açıklayın. Harcama yetkilisi onayladığında bildirim Mali Hizmetlere ulaşır.','İdare planında bildirilen riskleri ilişkilendirin veya yeni stratejik risk tanımlayın. Kurulun değerlendirmesinden sonra üst yönetici planı onaylar.','Risk göstergeleri ile puanları inceleyin. Raporlar bölümünden renkli PDF veya Excel alın. Aynı eylem bir kez izlenir.');
- if(['controlPlan'].includes(view))return info(view==='controlPlan'?'İç kontrol uyum eylem planı':'Risk kontrol eylem planı',
-  'Onaylı eylemleri sorumlu müdürlüğe göre süzün. Çıktı, gösterge ve bitiş tarihini birlikte inceleyin.',
-  'Planlama açıldığında yetkiniz varsa onaylı kaydı seçip “Eylem planını düzenle”yi açın. Eylem ekleyin veya gerekmiyorsa gerekçesini yazın.',
-  manager?'Grup önerisini inceleyin. “Planı kaydet” ile kesinleştirin veya gerekçesiyle iade edin.':'Grup yöneticisi veya yedeği “Öneriyi gönder” ile öneriyi yöneticiye iletir.',
-  'Çıktı için “Excel indir” veya “Yazdır / PDF”yi seçin.',
-  manager&&'Kurumsal çalışmada izleme açıldığında eylemi aylık izlemeye aktarın. “Tanımı kaydet”i seçip aylık dağılımı tamamlayın.');
+ if(view==='controlPlan'){
+  const mode=query('.workForm[data-plan-mode]')?.dataset.planMode;
+  const title='İç kontrol uyum eylem planı';
+  const report='Onaylı eylemleri sorumlu müdürlüğe göre süzün. Çıktı için “Excel indir” veya “Yazdır / PDF”yi seçin.';
+  if(mode==='standard'||space==='corporate')return info(title,
+   'Planlama açıldığında yetkiniz varsa onaylı kaydı seçip “Eylem planını düzenle”yi açın. Eylem ekleyin veya gerekmiyorsa gerekçesini yazın.',
+   manager?'Grup önerisini inceleyin. “Planı kaydet” ile kesinleştirin veya gerekçesiyle iade edin.':'Grup yöneticisi veya yedeği “Öneriyi gönder” ile öneriyi yöneticiye iletir.',
+   report,manager&&'Kurumsal çalışmada izleme açıldığında eylemi aylık izlemeye aktarın. “Tanımı kaydet”i seçip aylık dağılımı tamamlayın.');
+  if(manager)return info(title,
+   'Mevcut durum değerlendirmelerini onayladıktan sonra Atölye yönetiminde “Uyum eylem planı” aşamasını açın.',
+   '“Öneri onayda” durumundaki şartı seçin. “Eylem planını düzenle” ile grup önerisini açıp eksiklikle, sorumlu müdürlükle ve bitiş tarihiyle birlikte inceleyin.',
+   'Gerekirse düzenleyin. “Planı kaydet” ile kesinleştirin veya “Öneriyi gruba iade et” bölümünde gerekçeyi yazıp “İade et”i seçin.',report);
+  if(!query('.roundMember')&&(controlLead||mode==='review'))return info(title,
+   '“Şart bazında görev takibi” bölümünden ilerlemeyi izleyin. Bir şart seçip “Karşılaştır” ile gönderilen önerileri inceleyin.',
+   'Eksik öneride “Katılımcıya iade et” bölümünü açın. Gerekçenizi yazıp “İade et”i seçin. Kendi katkınızı diğer grup sorumlusu inceler.',
+   'Korunacak eylemleri işaretleyin. “Seçilen önerileri birleştir” ile ortak öneriyi düzenleyin. “Öneriyi gönder” ile yöneticiye iletin.',
+   'Yönetici iade ederse gerekçeyi okuyun. “Karşılaştır” altında “İade edilen grup önerisini düzelt”i seçip yeniden gönderin.',report);
+  return info(title,
+   'İkinci turda “Görevim” olarak işaretli bir şart seçin. İlk turda başkasının değerlendirdiği bu şartın onaylı mevcut durumunu ve eksikliğini okuyun.',
+   '“+ Eylem ekle” ile eksikliği giderecek işlemi, sorumlu müdürlüğü, varsa iş birliği yapılacak müdürlükleri, çıktıyı, göstergeyi ve tamamlanma tarihini girin.',
+   'Birden çok eylem ekleyebilirsiniz. Eylem gerekmiyorsa gerekçesini yazın.',
+   '“Taslağı kaydet” ile ara verin. “Gruba gönder” sonrasında öneri kilitlenir. İade gelirse gerekçeye göre düzeltip yeniden gönderin.',report);
+ }
  return pages[view]||info('Çalışma alanı','Üstteki dönem ve müdürlük seçimini kontrol edin.','İşlem adımlarını Kullanım kılavuzundan izleyebilirsiniz.');
 }

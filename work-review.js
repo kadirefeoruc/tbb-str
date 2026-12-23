@@ -1,3 +1,4 @@
+import {actionRound} from './action-round.js?v=action61';
 import {evidenceArchive,evidenceList} from './evidence.js?v=risk55';
 import {conditions} from './conditions.js';
 import {components} from './workshop.js?v=menu60';
@@ -81,6 +82,7 @@ export function workReview(host,ctx){
  const approved=approvedRows(all,kind);
  const leads=k=>manager||!!state.me&&(state.leaders?.[k]===state.me||state.deputies?.[k]===state.me);
  const canReview=r=>leads(part(r));
+ const round=control&&ctx.space==='training'&&state.actionRound;
  const staged=!!state.phases;
  const openStage=name=>!staged||state.phases[kind+name]===true;
  const partLabel=control?'Bileşen':'Stratejik hedef';
@@ -177,10 +179,12 @@ export function workReview(host,ctx){
   try{
    await rpc(op,p);mark(false);delete position.compare;
    area.replaceChildren();const done=block(area);
-   el(done,'h3',({merge:'Ortak değerlendirme yönetici onayına gönderildi.',return:'Kayıt gerekçesiyle geri gönderildi.',approve:'İdare değerlendirmesi onaylandı.',plan:'Eylem planı kaydedildi.',proposePlan:'Eylem önerisi yöneticiye gönderildi.',returnPlan:'Eylem önerisi gruba iade edildi.'})[op]);
+   el(done,'h3',({merge:'Ortak değerlendirme yönetici onayına gönderildi.',return:'Kayıt gerekçesiyle geri gönderildi.',approve:'İdare değerlendirmesi onaylandı.',plan:'Eylem planı kaydedildi.',proposePlan:'Eylem önerisi yöneticiye gönderildi.',returnPlan:'Eylem önerisi gruba iade edildi.',
+    saveAction:'Eylem öneriniz taslak olarak kaydedildi.',submitAction:'Eylem öneriniz grup değerlendirmesine gönderildi.',
+    returnAction:'Öneri gerekçesiyle katılımcıya iade edildi.'})[op]);
    const row=band(done);
    if(mode!=='plan')btn(row,'Onay listesine dön',()=>ctx.go(task));
-   if(mode==='plan'||op==='approve')btn(row,'Eylem planını aç',()=>ctx.go(kind+'Plan',null,undefined,control?{}:{riskFocus:{unit:p.unit??all.find(r=>r.id===p.id)?.unit}}));
+   if(mode==='plan'||op==='approve')btn(row,'Eylem planını aç',()=>ctx.go(kind+'Plan',null,undefined,control?(op==='saveAction'?{filter:p.entry}:{}):{riskFocus:{unit:p.unit??all.find(r=>r.id===p.id)?.unit}}));
   }catch(e){
    notice.textContent=e.message&&e.message!=='Request failed'?e.message:'İşlem tamamlanamadı. Kayıt değişmiş olabilir. Yetkinizi ve güncel sürümü kontrol edin.';
    notice.scrollIntoView({block:'nearest'});
@@ -383,11 +387,12 @@ export function workReview(host,ctx){
   else el(details,'p','Henüz onaylanmış değerlendirme bulunmuyor.');
   report(card,'Degerlendirme',[['Bileşenler',[h,...rows]],['Şartlar',[cols,...items]],['Hesaplama',[[env],[rule],['Puan, ilgili şartlar tamamlanınca hesaplanır.']]]]);
  }
- function editPlan(r){
+ function editPlan(r,merge=null){
   if(!canReview(r)||!openStage('Plan')||!staged)return;
   area.replaceChildren();notice.textContent='';
   const proposal=r.data.planProposal;
-  const plan=proposal||r.data;
+  const plan=merge||proposal||r.data;
+  if(merge)mark(true);
   const actions=structuredClone(plan.actions||[]);
   const card=block(area);
   el(card,'h2',r.code+' · '+(manager?'Eylem planı':'Grup önerisi'));
@@ -408,7 +413,8 @@ export function workReview(host,ctx){
   btn(bar,manager?'Planı kaydet':'Öneriyi gönder',()=>{
    const error=actions.length?actionCheck(actions):!reason.value.trim()&&'En az bir eylem ekleyin veya eylem gerekmiyorsa gerekçe yazın.';
    if(error){notice.textContent=error;notice.scrollIntoView({block:'nearest'});return}
-   save(manager?'plan':'proposePlan',{id:r.id,rev:r.rev,actions,reason:actions.length?'':reason.value.trim()});
+   const refs=merge?{sources:merge.rows.map(s=>s.id),revisions:Object.fromEntries(merge.rows.map(s=>[s.id,s.rev]))}:{};
+   save(manager?'plan':'proposePlan',{id:r.id,rev:r.rev,actions,reason:actions.length?'':reason.value.trim(),...refs});
   });
   if(manager&&proposal&&!proposal.note){
    const box=el(card,'details');el(box,'summary','Öneriyi gruba iade et');
@@ -427,6 +433,12 @@ export function workReview(host,ctx){
   const labels=['Öneri onayda','İade edildi','Plan bekliyor','Planda','Gerekçeli'];
   options.sort((a,b)=>stateOf(a)-stateOf(b));
   const picker=el(header,'div','','wr-plan wr-no-print');
+  if(manager&&round){
+   const missing=(round.progress||[]).filter(p=>p.status==='unassigned');
+   const count=options.filter(r=>stateOf(r)===0).length;
+   el(picker,'p',count+' grup önerisi onay bekliyor · '+options.filter(r=>stateOf(r)>=3).length+' şart için planlama tamamlandı.');
+   if(missing.length)el(picker,'p','Uygun katılımcı bulunamadı. Görevlendirmeleri kontrol edin. '+missing.map(p=>p.code).join(', '),'warning');
+  }
   let selected=options.find(r=>String(r.id)===String(position.planId||ctx.id))??options[0];
   const choices=options.map(r=>[r.id,labels[stateOf(r)]+' · '+r.code+' · '+(control?conditions[r.code]:r.data.processName+' · '+r.data.risk)]);
   field(picker,control?'Onaylı genel şart':'Onaylı risk',selected.id,choices,id=>{
@@ -439,6 +451,16 @@ export function workReview(host,ctx){
    const proposal=selected.data.planProposal;
    if(proposal?.note)el(detail,'p','İade gerekçesi · '+proposal.note,'warning');
    if(selected.data.reason)el(detail,'p','Gerekçe · '+selected.data.reason);
+   if(manager&&round){
+    const progress=round.progress?.find(p=>p.code===selected.code);
+    const contributions=round.rows.filter(a=>a.entry_id===selected.id&&['submitted','included'].includes(a.status));
+    if(selected.data.gap)el(detail,'p','Eksiklik · '+selected.data.gap);
+    if(progress?.username)el(detail,'p','Görevli · '+progress.username+' · '+contributions.length+' katılımcı önerisi');
+    if(proposal?.note||stateOf(selected)===2&&progress?.status!=='unassigned'){
+     el(detail,'p','Grup yöneticisinin ortak önerisi bekleniyor.');return;
+    }
+    if(progress?.status==='unassigned')el(detail,'p','Bu şart için uygun katılımcı yok. Gerekirse yönetici olarak planı tamamlayabilirsiniz.');
+   }
    if(proposal&&!manager&&!proposal.note){
     el(detail,'p','Grubun önerisi yönetici onayında.');
     for(const a of proposal.actions||[])el(detail,'p',actionText(a));
@@ -452,7 +474,10 @@ export function workReview(host,ctx){
   const header=block(area);el(header,'h2',title);
   el(header,'small',env+' · Son onaylı kayıtlar');
   if(!approved.length){el(header,'p',control?'Önce bir genel şart değerlendirmesi onaylanmalı.':'Önce bir risk değerlendirmesi onaylanmalı.');return}
-  planPicker(header);
+  if(round&&!manager){
+   if(!position.actionCode&&ctx.id)position.actionCode=approved.find(r=>r.id===ctx.id)?.code;
+   actionRound(header,ctx,approved,{save,mark,combineActions,edit:(r,rows,actions,reason)=>editPlan(r,{rows,actions,reason})});
+  }else planPicker(header);
   const tools=band(header),content=el(area,'div','','wr-main');
   const actions=approved.flatMap(r=>(r.data.actions||[]).map((a,i)=>({r,a,i})));
   const units=[...new Set(actions.map(({a})=>a.unit))].map(i=>[i,unit(i)]);
