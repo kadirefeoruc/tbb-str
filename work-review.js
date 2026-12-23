@@ -1,6 +1,6 @@
 import {evidenceArchive,evidenceList} from './evidence.js?v=risk55';
 import {conditions} from './conditions.js';
-import {components} from './workshop.js?v=team43';
+import {components} from './workshop.js?v=annual59';
 import {exportTables} from './monthly-export.js?v=risk55';
 import {renderActions,controlCheck,actionCheck} from './control-entry.js?v=risk55';
 import {riskError,responses} from './risk-entry.js?v=risk55';

@@ -1,4 +1,4 @@
-import {workshopPanel} from "./workshop.js?v=team43";
+import {workshopPanel} from "./workshop.js?v=annual59";
 const panel = document.querySelector("#user-admin");
 const content = document.querySelector("#user-admin-content");
 const roleNames = {

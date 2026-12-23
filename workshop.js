@@ -1,6 +1,6 @@
 import {directory} from './directorates.js?v=olcu33';
 import {conditions} from './conditions.js';
-import {unitLabel} from './civic.js?v=org42';
+import {unitLabel} from './civic.js?v=annual59';
 
 export const components={KOS:'Kontrol ortamı',RDS:'Risk değerlendirme',KFS:'Kontrol faaliyetleri',BİS:'Bilgi ve iletişim',İS:'İzleme'};
 const duties={risk:'Birim risk koordinatörü',control:'Birim iç kontrol sorumlusu',backup:'Birim iç kontrol yetkilisi (yedek)'};

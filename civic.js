@@ -1,3 +1,4 @@
+import {isYearDocument,editYearDocuments} from './year-documents.js?v=annual59';
 import {isPageText} from './page-copy.js?v=str41';
 
 const kinds=['Haberler','Duyurular','Projeler','Yayınlar'];
@@ -13,7 +14,7 @@ const samples=[
 ].map(([title,body,link],i)=>({slug:'00000000-0000-4000-8000-00000000000'+i,revision:0,title,body,link,kind:kinds[Math.floor(i/2)],issued:'2026-12-'+(18-i),sample:true}));
 function list(rows){
  const m=new Map(samples.map(x=>[x.slug,x]));
- for(const x of rows)if(!isPageText(x)&&(!m.has(x.slug)||m.get(x.slug).revision<x.revision))m.set(x.slug,x);
+ for(const x of rows)if(!isPageText(x)&&!isYearDocument(x)&&(!m.has(x.slug)||m.get(x.slug).revision<x.revision))m.set(x.slug,x);
  return [...m.values()].sort((a,b)=>b.issued.localeCompare(a.issued));
 }
 const el=(p,tag,text='',cls='')=>{const n=document.createElement(tag);n.textContent=text;n.className=cls;p.append(n);return n};
@@ -51,7 +52,7 @@ export function contactCard(root,d){
  }
  if(d.id===16&&data.director==='Deniz Ersoy'||data.mail.endsWith('.example.org')||data.director===directors[d.id]||data.phone.startsWith('Dahili '))el(c,'small','Eğitim örneği · Temsili isim ve iletişim bilgileri');
 }
-const shortcuts=[['org','Organizasyon','org'],['directory','Müdürlükler','user-admin'],['goals','Stratejik plan','goals'],['performance','Performans programı','program'],['program','Program bütçe','budget'],['catalog','Süreçler','catalog'],['control','İç kontrol','control'],['risk','Risk yönetimi','risk'],['publicActions','Eylem planları','publicActions']];
+const shortcuts=[['org','Organizasyon','org'],['directory','Müdürlükler','user-admin'],['goals','Stratejik plan','goals'],['performance','Performans programı','program'],['annualReport','Faaliyet raporu','report'],['program','Program bütçe','budget'],['catalog','Süreçler','catalog'],['control','İç kontrol','control'],['risk','Risk yönetimi','risk'],['publicActions','Eylem planları','publicActions']];
 export function civicNav(go,view,people){
  const host=document.getElementById('civicNav');host.replaceChildren();
  const brand=btn(host,'',()=>go('home'),'civicBrand');
@@ -93,18 +94,18 @@ export function publicPage({view,root,go,icon,people,goals,results,summary,news,
   const grid=div(root,'publicMetrics');
   const rate=(a,b)=>b?100*a/b:null;
   const amount=v=>(v/1000000).toLocaleString('tr-TR',{maximumFractionDigits:4})+' milyon TL';
-  function card(name,value,when,note,dest,section){
+  function card(name,value,when,note,dest,section,sourcePeriod=period){
    const c=el(grid,'article','','metricBox');el(c,'small',when);el(c,'h3',name);
    const bar=div(c,'civicBar');const pr=el(bar,'progress');pr.max=100;pr.value=value??0;pr.setAttribute('aria-label',name);
    el(bar,'strong',value==null?'—':'%'+(+value.toFixed(1)).toLocaleString('tr'));
-   el(c,'p',note);btn(c,'Ayrıntıları incele →',()=>go(dest,null,section),'plain');
+   el(c,'p',note);btn(c,'Ayrıntıları incele →',()=>go(dest,null,section,dest==='performance'?{year:Number(sourcePeriod?.slice(0,4))||2026}:{}),'plain');
   }
   function published(area,title){
    const data=summary.filter(r=>r.area===area);
    if(!data.length)return false;
    const month=data.map(r=>r.period).sort().at(-1);
    const rows=data.filter(r=>r.period===month),hits=rows.reduce((s,r)=>s+Number(r.hits),0),total=rows.reduce((s,r)=>s+Number(r.published),0);
-   card(title,rate(hits,total),month+' · Yayımlanan sonuçlar',rows.length+' müdürlükte '+total+' göstergeden '+hits+' tanesi hedefini karşıladı. Hedefin gerisinde kalan gösterge sayısı '+(total-hits)+'.','performance',area);
+   card(title,rate(hits,total),month+' · Yayımlanan sonuçlar',rows.length+' müdürlükte '+total+' göstergeden '+hits+' tanesi hedefini karşıladı. Hedefin gerisinde kalan gösterge sayısı '+(total-hits)+'.','performance',area,month);
    return true;
   }
   card('Stratejik plan',strategy.average,report.label||'Kasım 2026 · Temsili',describe(strategy),'goals');
@@ -176,8 +177,13 @@ export async function editorial(root,request,token,mark){
   try{
    const rows=await request('/rest/v1/str_bulletins?select=*&order=revision.desc',{token});
    if(!host.isConnected)return;
-   main.replaceChildren();status.textContent='Taslaklar yalnızca yöneticilere görünür. Onaylanan sürüm ana sayfada yayımlanır.';
-   btn(main,'Yeni yayın',()=>edit(null),'primary');
+   main.replaceChildren();status.textContent='Taslaklar yalnızca yöneticilere görünür. Onaylanan sürüm ilgili sayfada yayımlanır.';
+   const tools=div(main,'tabs');
+   btn(tools,'Yeni yayın',()=>edit(null),'primary');
+   btn(tools,'Yıllık belgeler',()=>{
+    main.replaceChildren();
+    editYearDocuments(main,{rows,request,token,mark,done:load,status});
+   },'plain');
    for(const n of list(rows)){
     const row=div(main,'editRow');el(row,'span',n.kind+' · Revizyon No. '+String(n.revision||1).padStart(2,'0')+' · Yayın '+n.issued+' · '+(n.sample?'Eğitim örneği':n.approved?'Yayında':'Taslak'));
     el(row,'strong',n.title);btn(row,'Düzenle',()=>edit(n),'plain');

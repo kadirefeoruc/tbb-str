@@ -2,8 +2,8 @@ import {controlProgress,progressRows} from './control-progress.js';
 import {assessmentTabs} from './prior-control.js';
 import {evidenceArchive} from './evidence.js?v=risk55';
 import {conditions} from './conditions.js';
-import {components,assignmentText} from './workshop.js?v=team43';
-import {menuGroups,reviewAccess} from './navigation.js?v=public58';
+import {components,assignmentText} from './workshop.js?v=annual59';
+import {menuGroups,reviewAccess} from './navigation.js?v=annual59';
 import {baseItems,available,stateAt,canonicalCode,dueMonth} from './monthly-model.js?v=str41';
 
 function el(parent,tag,text='',cls=''){
@@ -300,13 +300,13 @@ export async function workspace(host,ctx,brief=false){
    if(host.isConnected)renderPlans(content,ctx);
   }else if(view==='riskEntry'){
    if(manager||reviewAccess(state).riskReview){
-    const {workReview}=await import('./work-review.js?v=risk55');
+    const {workReview}=await import('./work-review.js?v=annual59');
     ctx.review=host=>workReview(host,{...ctx,kind:'risk',mode:'review'});
    }
    const {renderRisk}=await import('./risk-entry.js?v=risk55');
    if(host.isConnected)renderRisk(content,{...ctx,mode:view.slice(4).toLowerCase()});
   }else{
-   const {workReview}=await import('./work-review.js?v=risk55');
+   const {workReview}=await import('./work-review.js?v=annual59');
    const kind=view.startsWith('control')?'control':'risk';
    if(host.isConnected)workReview(content,{...ctx,kind,mode:view.slice(kind.length).toLowerCase()});
   }

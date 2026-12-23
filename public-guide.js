@@ -1,7 +1,7 @@
 import {assistantWindow} from './assistant-window.js?v=robot45';
 import {standards} from './standards.js?v=rev26';
 // Bu ders demosu yalnızca ziyaretçinin görebildiği yayımlanmış verilerde arama yapar.
-import {contact,unitLabel,managerLabel} from './civic.js?v=org42';
+import {contact,unitLabel,managerLabel} from './civic.js?v=annual59';
 import {breakdown} from './expenses.js?v=cost25';
 const norm=s=>String(s||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9]+/g,' ').trim();
 const lira=n=>n.toLocaleString('tr-TR',{maximumFractionDigits:2})+' TL';

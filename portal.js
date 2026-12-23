@@ -1,3 +1,4 @@
+import {publicYearPage,preferredYear} from './public-year.js?v=annual59';
 import {periods,showPeriod,newPeriod} from './plan-entry.js?v=risk55';
 import {strategyEditor,mergeStrategy} from './strategy-editor.js?v=risk55';
 import {strategyReports} from './strategy-reports.js?v=risk55';
@@ -7,25 +8,25 @@ const reports={annualReport:'annual',goalReport:'goals',performanceReport:'perfo
 const inputAreas={monthly:'plan',controlMonth:'control',riskMonth:'risk',budgetEntry:'budget',processMonth:'process'};
 const monthlyPages={planning:'planning',queue:'queue',extraTime:'time',report:'report',settings:'roles'};
 const isMonth=v=>Object.hasOwn(inputAreas,v)||Object.hasOwn(monthlyPages,v);
-import {takeRoute,leaveRoute,restoreRoute,refreshControls,preserveScreen,profileTabs} from './page-refresh.js?v=public58';
+import {takeRoute,leaveRoute,restoreRoute,refreshControls,preserveScreen,profileTabs} from './page-refresh.js?v=annual59';
 import {hierarchy} from './hierarchy.js?v=risk55';
 import {orgSlug,superior,groups as orgGroups} from './organization.js?v=org39';
 import {editTree,previewTree,validateChart} from './org-tree.js?v=org42';
 import {previewDoc,editDoc} from './unit-docs.js?v=org42';
 import {buildInstitution,reference,types,firstDay,checkDocument,restoredTree} from './institution.js?v=org42';
 import {revisionPanel} from './revision-panel.js?v=org42';
-import {workspaceViews,menuGroups,reviewAccess,navigation,helpBar} from './navigation.js?v=public58';
-import {workspace} from './workspace.js?v=public58';
+import {workspaceViews,menuGroups,reviewAccess,navigation,helpBar} from './navigation.js?v=annual59';
+import {workspace} from './workspace.js?v=annual59';
 import {catalogRisk} from './flow-risk.js?v=risk55';
 import {riskBridge} from './risk-link.js?v=risk55';
 import {pageModel,identity,editCopy,isPageText} from './page-copy.js?v=str41';
 import {attainment,unitAttainment,unitMeasures,summarize,strategicMeasure,overview} from './budget-progress.js?v=denk31';
-import {publicGuide} from './public-guide.js?v=robot45';
+import {publicGuide} from './public-guide.js?v=annual59';
 import {breakdown} from './expenses.js?v=cost25';
 import {lanes} from './lanes.js?v=fen24';
 import {sequence} from './fen.js?v=role30';
-import {unitLabel,managerLabel,contact,contactCard,civicNav,publicPage,editorial} from './civic.js?v=org42';
-import {components,assignmentText,tasks} from './workshop.js?v=team43';
+import {unitLabel,managerLabel,contact,contactCard,civicNav,publicPage,editorial} from './civic.js?v=annual59';
+import {components,assignmentText,tasks} from './workshop.js?v=annual59';
 import {conditions as rules} from './conditions.js';
 import {directory,deputies,allocation} from './directorates.js?v=olcu33';
 import {goals as baseGoals,objectives as baseObjectives} from './plan-data.js';
@@ -111,9 +112,9 @@ export function createPortal(request){
    button(row,view==='program'?'Bütçe gerçekleşmelerine git':'Performans gerçekleşmelerine git',()=>go(view==='program'?'budgetEntry':'monthly'),'primary');
   }
  }
- function periodPicker(host){
-  if(!live)return;
-  picker(host,'İzleme ayı',live.periods.map(p=>[p,p]),live.period,p=>{
+ function periodPicker(host,data=live){
+  if(!data)return;
+  picker(host,'İzleme ayı',data.periods.map(p=>[p,p]),data.period,p=>{
    if(!canLeave())return;
    period=p;live=periodSummary(registry,goals,p);render()
   });
@@ -128,8 +129,8 @@ export function createPortal(request){
   ]),'unitComparison');
  }
  const tlValue=n=>n==null?'—':fmt(n)+' TL';
- function monthlyPerformance(host,unit=null){
-  const rows=live.rows.performance.filter(r=>(unit===null||r.unit===unit)&&r.count);
+ function monthlyPerformance(host,unit=null,data=live){
+  const rows=data.rows.performance.filter(r=>(unit===null||r.unit===unit)&&r.count);
   if(!rows.length){el(host,'p','Bu dönem için yayımlanmış gösterge yok.');return}
   table(host,['Müdürlük','Gösterge','Dönem hedefi','Gerçekleşme','İlerleme'],rows.map(r=>[
    c=>button(c,people[r.unit].name,()=>go('org',r.unit,'Hedefler')),r.name,
@@ -179,7 +180,7 @@ export function createPortal(request){
  window.addEventListener('pagehide',()=>leaveRoute({panel:!!session,view,unitId,tab,year,space}));
  function resume(){
   if(!pending||pending.panel!==!!session)return;
-  const allowed=session?menuGroups(manager,enabled,workAccess).flatMap(g=>g[2].map(([k])=>k)).concat('annual','guide',...(manager?['planning']:[])):['about','monitor','org','directory','catalog','performance','control','program','goals','risk','publicActions','bulletins','annual'];
+  const allowed=session?menuGroups(manager,enabled,workAccess).flatMap(g=>g[2].map(([k])=>k)).concat('annual','guide',...(manager?['planning']:[])):['about','monitor','org','directory','catalog','performance','control','program','goals','risk','publicActions','bulletins','annual','annualReport'];
   const dest=restoreRoute(pending,allowed,manager,institution.active);
   pending=null;
   if(!dest)return;
@@ -275,7 +276,8 @@ export function createPortal(request){
    if(trail.length>60)trail.shift();
   }
   if(bridge?.dirty||bridge?.creating)bridge.reset?.();
-  if(next==='home'||next==='monitor'){period='auto';live=periodSummary(registry,goals)}year=options.year??2026;track=options.track??'';filter=options.filter??'';
+  if(next==='home'||next==='monitor'){period='auto';live=periodSummary(registry,goals)}
+  year=options.year??(!session&&['performance','annualReport'].includes(next)?preferredYear(next,news,registry):2026);track=options.track??'';filter=options.filter??'';
   if(!session&&pending?.panel&&next!=='home')pending=null;
   refreshUI.clear();refreshState={riskFocus:options.riskFocus};transfer=options.transfer;dirty=editing=false;view=next;unitId=id;tab=section;render();window.scrollTo(0,0);return true;
  }
@@ -286,7 +288,7 @@ export function createPortal(request){
   if(!session)civicNav(go,view,institution.active);
   else document.querySelector('#civicNav').replaceChildren();
   localBack=null;back.hidden=!trail.length&&!editing;
-  pages=[['home','Genel bakış'],['org','Organizasyon'],['goals','Stratejik plan'],['performance','Performans programı'],['program','Program bütçe'],['catalog','Süreçler'],['control','İç kontrol'],['risk','Risk yönetimi'],['publicActions','Eylem planları']];
+  pages=[['home','Genel bakış'],['org','Organizasyon'],['goals','Stratejik plan'],['performance','Performans programı'],['annualReport','Faaliyet raporu'],['program','Program bütçe'],['catalog','Süreçler'],['control','İç kontrol'],['risk','Risk yönetimi'],['publicActions','Eylem planları']];
   pages.push(['guide','Kullanım kılavuzu']);
   if(session)pages=[...menuGroups(manager,enabled,workAccess).flatMap(group=>group[2]),['guide','Kullanım kılavuzu']];
   pick.value=space;
@@ -295,7 +297,7 @@ export function createPortal(request){
   const route=view==='planning'?(tab==='budget'?'program':'performance'):view;
   nav.replaceChildren();setup();crumb.textContent=view==='risk'&&session?'Örnek risk analizi':pages.find(([k])=>k===route)?.[1]||'Yıllık hedefler';
   if(session)navigation(nav,manager,route,visit,icon,enabled,workAccess);else for(const [key,title] of pages){
-   const b=button(nav,'',()=>{hide();go(key)});icon(b,key);el(b,'span',title);b.title=title;b.setAttribute('aria-label',title);
+   const b=button(nav,'',()=>{hide();go(key)});icon(b,key==='annualReport'?'report':key==='performance'?'program':key);el(b,'span',title);b.title=title;b.setAttribute('aria-label',title);
    if(key===view)b.setAttribute('aria-current','page');
   }
   for(const key of special)document.getElementById(key).hidden=key!==view;
@@ -304,6 +306,7 @@ export function createPortal(request){
   stamp.hidden=view==='org'&&unitId!==null;
   const relevant=['catalog','hierarchy'].includes(view)?records:['directory','org','program'].includes(view)?people:view==='bulletins'?news:['home','monitor'].includes(view)?[...people,...news,...records]:[];
   const dates=relevant.map(r=>r.recorded_at||r.issued).filter(Boolean).map(v=>Date.parse(v)).filter(Number.isFinite);
+  if(!session&&['home','about','performance','annualReport'].includes(view))dates.push(Date.parse('2026-12-24'));
   const orgDate=Date.parse(institution.chartVersion.recorded_at);
   if(view==='org'&&Number.isFinite(orgDate))dates.push(orgDate);
   stamp.textContent='Sayfa güncelleme tarihi · '+date(new Date(Math.max(Date.parse(workspaceViews.includes(view)||session&&['control','catalog','flows'].includes(view)?'2026-12-22':['home','monitor','performance','goals','program','org','publicActions','hierarchy'].includes(view)||model.groups.some(g=>g.pages.includes(view))?'2026-12-21':'2026-12-20'),...dates,...model.dates(view).map(v=>Date.parse(v)).filter(Number.isFinite))));
@@ -350,6 +353,14 @@ export function createPortal(request){
   }
   if(!session&&['home','about','monitor','bulletins','directory'].includes(view)){
    publicPage({view,root,go,icon,people:institution.active,goals,results,summary,news,records,report:report(),panel,modal:dialog,tab,sample});return;
+  }
+  if(!session&&['annualReport','performance'].includes(view)){
+   publicYearPage({root,view,year,goals,people,news,registry,results,summary,go,read,table,icon,
+    section:refreshState.publicSection??(['plan','process'].includes(tab)?'monthly':'goals'),
+    setSection:key=>{refreshState.publicSection=key},
+    setYear:y=>{year=y;period='auto';render();root.querySelector('.yearSelect')?.focus({preventScroll:true})},
+    monthly:performanceDetails});
+   return;
   }
   if(session&&Object.hasOwn(reports,view)){
    const host=box(root,'strategyReportHost');
@@ -580,34 +591,33 @@ export function createPortal(request){
    const b=button(key,l,()=>{go('risk',null,undefined,{filter:i})},'key');b.style.setProperty('--tone',tone);el(b,'strong',count);
   });ring.style.background='conic-gradient('+pieces.join(',')+')';
  }
- function extra(){
-  if(view==='annual'){
-   heading('STRATEJİK PLAN',year+' hedefleri','Performans programı · Planlanan değerler');
-   table(box(root),['Kod','Hedef','Gösterge',year],goals.map(g=>[g.code,c=>button(c,g.title,()=>{go('catalog',null,undefined,{track:g.code})}),g.kpi,fmt(g.annual[year])+' '+g.unit]));
-  }
-  if(view==='performance'){
-   const activeMonthly=summary.some(r=>r.area==='plan'||r.area==='process');
-   heading('PERFORMANS PROGRAMI','Birim performansı','İş ilerlemesi, ölçülen göstergelerin hedefe ulaşma yüzdelerinin ortalamasıdır. Tam hedefe ulaşan gösterge sayısı ayrıca verilir.');
-   planner();
-   if(live){
+ function performanceDetails(root,showSample){
+   const inYear=e=>session||String(e.period).startsWith(year+'-');
+   const matching=summary.filter(r=>inYear(r)&&['plan','process'].includes(r.area));
+   const activeMonthly=matching.length>0;
+   const current=session?live:periodSummary({...registry,events:(registry.events||[]).filter(e=>
+    e.action==='publish'&&inYear(e)||e.action==='plan'&&String(e.period)===String(year))},goals,period);
+   if(current){
     const c=box(root);
     el(c,'h2','Performans gerçekleşmeleri');
-    periodPicker(box(c,'planTools'));monthlyPerformance(c);
+    periodPicker(box(c,'planTools'),current);monthlyPerformance(c,null,current);
     return;
    }
-   const data=report();
-   stats(root,[['İş ilerlemesi',pct(data.program.average),'Kasım 2026 · Temsili'],['Göstergeler',data.program.count+' / '+data.program.total,coverage(data.program)],['Hedefe ulaşan',String(data.program.hits),'Kasım 2026 · Temsili']]);
-   const acts=disclosure(root,'Müdürlüklerin program faaliyetleri');
-   for(const d of people){
-    el(acts,'h3',d.name);el(acts,'p',activity(d));
-    if(manager)button(acts,'Faaliyetleri düzenle',()=>openText('act'+d.id+'-0'),'plain');
+   if(showSample){
+    const data=session?report():overview(people,records,measure,goals,[],summary,sample);
+    stats(root,[['İş ilerlemesi',pct(data.program.average),'Kasım 2026 · Temsili'],['Göstergeler',data.program.count+' / '+data.program.total,coverage(data.program)],['Hedefe ulaşan',String(data.program.hits),'Kasım 2026 · Temsili']]);
+    const acts=disclosure(root,'Müdürlüklerin program faaliyetleri');
+    for(const d of people){
+     el(acts,'h3',d.name);el(acts,'p',activity(d));
+     if(manager)button(acts,'Faaliyetleri düzenle',()=>openText('act'+d.id+'-0'),'plain');
+    }
    }
    if(activeMonthly){
 
     const card=box(root),tools=box(card,'tabs'),list=box(card,'');
     el(card,'h2','Yayımlanan aylık sonuçlar');
-    el(card,'p','Aylık yayın yalnızca tam hedefe ulaşanların sayısını içerir. Aşağıdaki yıllık eğitim örneği ayrı gösterilir.');
-    const rows=summary.filter(r=>r.area==='plan'||r.area==='process');
+    el(card,'p','Aylık sonuçlar, yayımlanan göstergelerden kaçının hedefe ulaştığını gösterir.');
+    const rows=matching;
     const areas=[['plan','Performans programı'],['process','Süreç göstergeleri']].filter(([k])=>rows.some(r=>r.area===k));
     const area=picker(tools,'Alan',areas,areas.some(([k])=>k===tab)?tab:areas[0][0],periods);
     const month=picker(tools,'Dönem',[],'',paint);
@@ -619,11 +629,22 @@ export function createPortal(request){
     }
     periods();
    }
+   if(!showSample)return;
    const units=box(root);el(units,'h2','Kasım 2026 · Temsili birim hedefleri');
    table(units,['Müdürlük','İş ilerlemesi','Tam hedefe ulaşan','Gösterge sayısı'],people.map(d=>{
-    const p=scores(d);
+    const p=session?scores(d):summarize(unitMeasures(d,records,measure));
     return [c=>button(c,d.name,()=>go('org',d.id,'Hedefler')),rateCell(p.average,'physical'),coverage(p),p.total];
    }));
+ }
+ function extra(){
+  if(view==='annual'){
+   heading('STRATEJİK PLAN',year+' hedefleri','Performans programı · Planlanan değerler');
+   table(box(root),['Kod','Hedef','Gösterge',year],goals.map(g=>[g.code,c=>button(c,g.title,()=>{go('catalog',null,undefined,{track:g.code})}),g.kpi,fmt(g.annual[year])+' '+g.unit]));
+  }
+  if(view==='performance'){
+   heading('PERFORMANS PROGRAMI','Birim performansı','İş ilerlemesi, ölçülen göstergelerin hedefe ulaşma yüzdelerinin ortalamasıdır. Tam hedefe ulaşan gösterge sayısı ayrıca verilir.');
+   planner();
+   performanceDetails(root,true);
   }
   if(view==='risk'){
    if(session&&enabled)button(root,'Risk analizine geç →',()=>go('riskEntry'),'primary');
@@ -1345,7 +1366,7 @@ export function createPortal(request){
   lastPublic=JSON.stringify(data);
  }
  async function syncPublic(){
-  if(session||syncing||updating||!ready||document.hidden||document.querySelector('dialog[open]:not(.assistantWindow dialog)')||!['home','org','directory','monitor','bulletins','program','performance','goals','publicActions'].includes(view))return;
+  if(session||syncing||updating||!ready||document.hidden||document.querySelector('dialog[open]:not(.assistantWindow dialog)')||!['home','org','directory','monitor','bulletins','program','performance','annualReport','goals','publicActions'].includes(view))return;
   const current=bridge;
   syncing=true;
   try{

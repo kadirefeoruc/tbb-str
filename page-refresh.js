@@ -58,7 +58,7 @@ export function preserveScreen(root,view){
  const values=fields?[...root.querySelectorAll(fields)].map(n=>n.value):[];
  const open=new Set();
  const details=()=>[...root.querySelectorAll('details')].map((d,i)=>[d,d.dataset.processId||[i,d.firstElementChild?.textContent].join(':')]);
- const keep=['catalog','org','performance','goals','program','about','control','annual'].includes(view);
+ const keep=['catalog','org','performance','goals','program','about','control','annual','annualReport'].includes(view);
  if(keep)for(const [d,id] of details())if(d.open)open.add(id);
  const top=window.scrollY;
  return ()=>{
