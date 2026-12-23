@@ -7,15 +7,15 @@ const reports={annualReport:'annual',goalReport:'goals',performanceReport:'perfo
 const inputAreas={monthly:'plan',controlMonth:'control',riskMonth:'risk',budgetEntry:'budget',processMonth:'process'};
 const monthlyPages={planning:'planning',queue:'queue',extraTime:'time',report:'report',settings:'roles'};
 const isMonth=v=>Object.hasOwn(inputAreas,v)||Object.hasOwn(monthlyPages,v);
-import {takeRoute,leaveRoute,restoreRoute,refreshControls,preserveScreen} from './page-refresh.js?v=org42';
+import {takeRoute,leaveRoute,restoreRoute,refreshControls,preserveScreen,profileTabs} from './page-refresh.js?v=checks57';
 import {hierarchy} from './hierarchy.js?v=risk55';
 import {orgSlug,superior,groups as orgGroups} from './organization.js?v=org39';
 import {editTree,previewTree,validateChart} from './org-tree.js?v=org42';
 import {previewDoc,editDoc} from './unit-docs.js?v=org42';
 import {buildInstitution,reference,types,firstDay,checkDocument,restoredTree} from './institution.js?v=org42';
 import {revisionPanel} from './revision-panel.js?v=org42';
-import {workspaceViews,menuGroups,reviewAccess,navigation,helpBar} from './navigation.js?v=guide56';
-import {workspace} from './workspace.js?v=guide56';
+import {workspaceViews,menuGroups,reviewAccess,navigation,helpBar} from './navigation.js?v=checks57';
+import {workspace} from './workspace.js?v=checks57';
 import {catalogRisk} from './flow-risk.js?v=risk55';
 import {riskBridge} from './risk-link.js?v=risk55';
 import {pageModel,identity,editCopy,isPageText} from './page-copy.js?v=str41';
@@ -867,7 +867,7 @@ export function createPortal(request){
    stats(root,[['Dönem planı',tlValue(data.budget),live.label],['Bütçe kullanımı',rateLabel(data.cash),tlValue(data.spent)],['İş ilerlemesi',rateLabel(data.program.average),live.period+' · '+coverage(data.program)],['Stratejik plan',goalList.length+' hedef',linked.length+' bağlı süreç']]);
   }else stats(root,[['Ödenek',money(d.budget),'2026 · Temsili'],['Bütçe kullanımı',rateLabel(attainment(d.spent,d.budget)),money(d.spent)],['İş ilerlemesi',rateLabel(unitAttainment(d,records,measure)),'Kasım 2026 · '+coverage(scores(d))],['Stratejik plan',goalList.length+' hedef',linked.length+' bağlı süreç']]);
   const tabs=box(root,'tabs');
-  for(const label of ['Genel bakış','Alt organizasyon','Personel','Görevler','Yönetmelik','Hizmet standartları','Hedefler','Süreçler','Bütçe','Belgeler',...(session?['Birim planları']:[]),...(manager?['Revizyon arşivi','Yönetim']:[])]){
+  for(const label of profileTabs(!!session,manager)){
    button(tabs,label,()=>go('org',d.id,label),label===tab?'chosen':'plain');
   }
   const selected=Object.keys(types).find(k=>types[k][3]===tab);
@@ -962,6 +962,15 @@ export function createPortal(request){
    documentRef(root,d,'SÜL');
    if(!linked.length)el(root,'p','Bu birimle ilişkilendirilmiş bir süreç bulunmuyor.','block');
    for(const r of linked)service(root,r,d.key);
+  }
+  if(tab==='Kontrol listeleri'&&session){
+   const host=el(root,'div','Kontrol listeleri yükleniyor…','unitCheckHost');
+   const context={unit:d,label:unitLabel(d),linked,space,memory:bridge.checklists};
+   import('./checklists.js?v=checks57').then(({showChecklists})=>{
+    if(!host.isConnected)return;
+    host.replaceChildren();
+    showChecklists(host,context);
+   }).catch(()=>{host.textContent='Kontrol listeleri yüklenemedi. Sayfayı yenileyin.'});
   }
   if(tab==='Bütçe'){
    const card=box(root);
@@ -1423,6 +1432,7 @@ export function createPortal(request){
   unitId=null;editing=dirty=false;view='home';track='';period='auto';
   records=examples();history=[];publications=[];merge();results=[];
   const current={activeUnits:()=>institution.active,unitKeys:()=>institution.active.map(d=>d.key),context:()=>({space,risk:refreshState.riskContext,people:institution.units,records,view,unitId,track,assignment,flow:view==="flows"?current.flow:null}),name:unitName,goals:()=>goals,objectives:()=>objectives,openHierarchy:()=>go('hierarchy'),refresh(rows){if(current===bridge){records=rows;if(!updating&&ready&&!dirty&&!editing&&!workspaceViews.includes(view)&&!isMonth(view)&&!Object.hasOwn(reports,view)&&!special.includes(view))render()}}};
+  if(token)current.checklists=new Map();
   if(token)current.riskBridge=riskBridge({request,token,go,get:()=>({space,enabled,active:current===bridge,people:institution.units})});
   removeGuide?.();removeGuide=session?null:publicGuide(()=>!session&&bridge===current&&ready?{people:institution.active,live:!!live,records,unitId:view==='org'?unitId:null}:null,go);
   bridge=current;load(current);if(!session&&new URLSearchParams(location.search).get('birim')==='fen-isleri')go('org',0);return current;
