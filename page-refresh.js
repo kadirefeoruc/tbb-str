@@ -16,7 +16,7 @@ export function leaveRoute({panel,view,unitId,tab,year,space}){
 }
 export function profileTabs(panel,manager){
  return ['Genel bakış','Alt organizasyon','Personel','Görevler','Yönetmelik','Hizmet standartları','Hedefler','Süreçler',
-  ...(panel?['Kontrol listeleri']:[]),'Bütçe','Belgeler',...(panel?['Birim planları']:[]),...(manager&&panel?['Revizyon arşivi','Yönetim']:[])];
+  'Kontrol listeleri','Bütçe','Belgeler',...(panel?['Birim planları']:[]),...(manager&&panel?['Revizyon arşivi','Yönetim']:[])];
 }
 export function restoreRoute(saved,allowed,manager,units){
  if(!saved||!allowed.includes(saved.view))return null;

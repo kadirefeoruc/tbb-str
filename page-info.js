@@ -69,6 +69,10 @@ export function pageInfo(view,{session,manager,unitId,tab,bridge,enabled=true,co
  if(view==='units')return info('Müdürlükler','İç Denetim Birimi dâhil incelemek istediğiniz birimi seçin.','Üst sekmelerden ekip, görev ve hizmet bilgilerini açın.',manager&&'İlgili sekmede düzenleme düğmesini kullanın. Önceki sürümler için “Revizyon arşivi”ni açın.');
  if(view==='org'&&unitId!=null){
   const part=Object.hasOwn(unitHelp,tab)&&(!['Yönetim','Revizyon arşivi'].includes(tab)||manager)?tab:'Genel bakış';
+  if(part==='Kontrol listeleri'&&!session)return info('Müdürlük · Kontrol listeleri',
+   'Birime özel listelerden veya ortak işlemlerden birini seçin. Her sorunun yanında örnek kanıtı inceleyin.',
+   '“PDF indir” ile seçtiğiniz listenin boş formunu alın. Kâğıt çıktı için “Yazdır”ı seçin.',
+   'Bu sayfada yalnızca örnek formlar yayımlanır. Personelin yanıtları ve notları gösterilmez.');
   const edit=manager&&unitEditors[part];
   return info('Müdürlük · '+part,...unitHelp[part],edit,
    edit&&'“Taslağı kaydet” ile çalışmanızı saklayın. Yayımlamak için “Önizle” ile inceleyin, değişiklik gerekçesini yazıp “Onayla ve yayımla”yı seçin.',

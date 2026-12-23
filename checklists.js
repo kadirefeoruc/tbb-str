@@ -3,7 +3,7 @@ import {operations} from './checklist-operations.js?v=checks57';
 import {serviceControls} from './checklist-services.js?v=checks57';
 import {contributions} from './checklist-contributions.js?v=checks57';
 import {examples} from './flow-model.js?v=olcu33';
-import {checklistPDF,checklistFilename} from './checklist-pdf.js?v=checks57';
+import {checklistPDF,checklistFilename} from './checklist-pdf.js?v=public58';
 
 const controls={...operations,...serviceControls};
 const original=new Map(examples().map(({process_id,data})=>[process_id,{ref:data.ref,name:data.name}]));
@@ -81,19 +81,20 @@ function option(parent,value,label){
  node.value=value;
 }
 
-// The caller owns the map for exactly one sign-in. No file contents,
-// identifying information or answers are sent to shared institutional records.
+// A public visit keeps list choices only. Staff drafts belong to a separate sign-in.
 export function showChecklists(root,{unit,label,linked,space,memory}){
  const groups=listsFor(unit,linked);
+ const preview=space==='public';
  const scope=space+'/'+unit.id;
- if(!memory.has(scope))memory.set(scope,{group:groups.specific.length?'specific':'common',choices:{},drafts:new Map()});
+ if(!memory.has(scope))memory.set(scope,{group:groups.specific.length?'specific':'common',choices:{},drafts:preview?null:new Map()});
  const state=memory.get(scope);
  if(!groups.specific.length)state.group='common';
  const card=element(root,'section','','block unitChecks');
+ if(preview)card.classList.add('ckPreview');
  const head=element(card,'div','','ckHeading');
  element(head,'h2','Kontrol listeleri');
  const tools=element(head,'div','','ckTools');
- const clear=action(tools,'Yeni işlem',()=>{
+ const clear=preview?null:action(tools,'Yeni işlem',()=>{
   if(!confirm('Yalnızca seçili listedeki yanıtlar ve notlar silinecek. Yeni işleme başlansın mı?'))return;
   state.drafts.delete(picker.value);draw();ref.focus();
  });
@@ -112,9 +113,9 @@ export function showChecklists(root,{unit,label,linked,space,memory}){
   },'ckGroup');
  }
  const picker=field(filters,'select','Kontrol listesi');
- const ref=field(filters,'input','İşlem veya dosya numarası');
- ref.placeholder='İşlem / dosya no (isteğe bağlı)';ref.maxLength=60;
- element(card,'small','Yanıtlar yalnızca bu oturumda kalır. Sayfayı yeniden yüklemeden önce PDF’yi indirin. Kişisel veri yazmayın.','ckHint');
+ const ref=preview?null:field(filters,'input','İşlem veya dosya numarası');
+ if(ref){ref.placeholder='İşlem / dosya no (isteğe bağlı)';ref.maxLength=60}
+ element(card,'small',preview?'Örnek kontrol sorularını ve kanıtları inceleyebilir, seçtiğiniz listeyi boş form olarak indirebilirsiniz.':'Yanıtlar yalnızca bu oturumda kalır. Sayfayı yeniden yüklemeden önce PDF’yi indirin. Kişisel veri yazmayın.','ckHint');
  const sheet=element(card,'div','','ckSheet');
  const date=()=>new Date().toLocaleDateString('tr-TR',{timeZone:'Europe/Istanbul'});
  function populate(){
@@ -137,14 +138,14 @@ export function showChecklists(root,{unit,label,linked,space,memory}){
   const list=groups[state.group].find(v=>v.id===picker.value);
   if(!list)return;
   state.choices[state.group]=list.id;
-  if(!state.drafts.has(list.id))state.drafts.set(list.id,{ref:'',rows:list.items.map(()=>({result:'',note:''}))});
-  const draft=state.drafts.get(list.id);
+  if(!preview&&!state.drafts.has(list.id))state.drafts.set(list.id,{ref:'',rows:list.items.map(()=>({result:'',note:''}))});
+  const draft=preview?null:state.drafts.get(list.id);
   message.textContent='';
   download.onclick=()=>{
    message.textContent='';
    try{
     const day=date();
-    const pdf=checklistPDF({list,draft,label,space,date:day,summary:checkSummary(draft.rows)});
+    const pdf=checklistPDF({list,draft,label,space,date:day,summary:preview?null:checkSummary(draft.rows)});
     const a=document.createElement('a');
     a.download=checklistFilename(unit,list,day);
     a.href=URL.createObjectURL(pdf);
@@ -154,14 +155,31 @@ export function showChecklists(root,{unit,label,linked,space,memory}){
     message.textContent='PDF oluşturulamadı. Yazdır seçeneğinden PDF olarak kaydedebilirsiniz.';
    }
   };
-  ref.value=draft.ref;
+  if(ref)ref.value=draft.ref;
   const printInfo=element(sheet,'div','','ckPaper');
-  element(printInfo,'strong',label+' · '+(space==='training'?'Eğitim':'Kurumsal')+' · '+date());
+  element(printInfo,'strong',label+' · '+(preview?'Boş form':space==='training'?'Eğitim':'Kurumsal')+' · '+date());
   const file=element(printInfo,'div');
   const status=element(sheet,'div','','ckStatus');
   element(status,'strong',(list.ref?list.ref+' · ':'')+list.title+(list.partner?' · Birimin katkısı':''));
   const progress=element(status,'span');
   progress.setAttribute('role','status');
+  if(preview){
+   file.textContent='İşlem / dosya no     _________________________';
+   progress.textContent=list.items.length+' kontrol sorusu';
+   const header=element(sheet,'div','','ckRow ckHeader');
+   for(const text of ['Kontrol sorusu','Örnek kanıt'])element(header,'span',text);
+   for(const text of ['Sonuç','Açıklama'])element(header,'span',text,'ckPaper');
+   list.items.forEach(([question,proof],i)=>{
+    const row=element(sheet,'div','','ckRow');
+    const title=element(row,'div','','ckQuestion');
+    element(title,'span',(i+1)+'. '+question);
+    const evidence=element(row,'div','','ckProof');
+    element(evidence,'span','Örnek kanıt · ','ckCaption');
+    evidence.append(proof);
+    for(let col=0;col<2;col++)element(row,'span','________','ckPaper');
+   });
+   return;
+  }
   const update=()=>{
    file.textContent='İşlem / dosya no     '+(draft.ref.trim()||'_________________________');
    progress.textContent=checkSummary(draft.rows);

@@ -7,15 +7,15 @@ const reports={annualReport:'annual',goalReport:'goals',performanceReport:'perfo
 const inputAreas={monthly:'plan',controlMonth:'control',riskMonth:'risk',budgetEntry:'budget',processMonth:'process'};
 const monthlyPages={planning:'planning',queue:'queue',extraTime:'time',report:'report',settings:'roles'};
 const isMonth=v=>Object.hasOwn(inputAreas,v)||Object.hasOwn(monthlyPages,v);
-import {takeRoute,leaveRoute,restoreRoute,refreshControls,preserveScreen,profileTabs} from './page-refresh.js?v=checks57';
+import {takeRoute,leaveRoute,restoreRoute,refreshControls,preserveScreen,profileTabs} from './page-refresh.js?v=public58';
 import {hierarchy} from './hierarchy.js?v=risk55';
 import {orgSlug,superior,groups as orgGroups} from './organization.js?v=org39';
 import {editTree,previewTree,validateChart} from './org-tree.js?v=org42';
 import {previewDoc,editDoc} from './unit-docs.js?v=org42';
 import {buildInstitution,reference,types,firstDay,checkDocument,restoredTree} from './institution.js?v=org42';
 import {revisionPanel} from './revision-panel.js?v=org42';
-import {workspaceViews,menuGroups,reviewAccess,navigation,helpBar} from './navigation.js?v=checks57';
-import {workspace} from './workspace.js?v=checks57';
+import {workspaceViews,menuGroups,reviewAccess,navigation,helpBar} from './navigation.js?v=public58';
+import {workspace} from './workspace.js?v=public58';
 import {catalogRisk} from './flow-risk.js?v=risk55';
 import {riskBridge} from './risk-link.js?v=risk55';
 import {pageModel,identity,editCopy,isPageText} from './page-copy.js?v=str41';
@@ -963,10 +963,11 @@ export function createPortal(request){
    if(!linked.length)el(root,'p','Bu birimle ilişkilendirilmiş bir süreç bulunmuyor.','block');
    for(const r of linked)service(root,r,d.key);
   }
-  if(tab==='Kontrol listeleri'&&session){
+  if(tab==='Kontrol listeleri'){
    const host=el(root,'div','Kontrol listeleri yükleniyor…','unitCheckHost');
-   const context={unit:d,label:unitLabel(d),linked,space,memory:bridge.checklists};
-   import('./checklists.js?v=checks57').then(({showChecklists})=>{
+   const context={unit:d,label:unitLabel(d),linked,space:session?space:'public',
+    memory:session?bridge.checklists:bridge.publicPicks};
+   import('./checklists.js?v=public58').then(({showChecklists})=>{
     if(!host.isConnected)return;
     host.replaceChildren();
     showChecklists(host,context);
@@ -1433,6 +1434,7 @@ export function createPortal(request){
   records=examples();history=[];publications=[];merge();results=[];
   const current={activeUnits:()=>institution.active,unitKeys:()=>institution.active.map(d=>d.key),context:()=>({space,risk:refreshState.riskContext,people:institution.units,records,view,unitId,track,assignment,flow:view==="flows"?current.flow:null}),name:unitName,goals:()=>goals,objectives:()=>objectives,openHierarchy:()=>go('hierarchy'),refresh(rows){if(current===bridge){records=rows;if(!updating&&ready&&!dirty&&!editing&&!workspaceViews.includes(view)&&!isMonth(view)&&!Object.hasOwn(reports,view)&&!special.includes(view))render()}}};
   if(token)current.checklists=new Map();
+  else current.publicPicks=new Map();
   if(token)current.riskBridge=riskBridge({request,token,go,get:()=>({space,enabled,active:current===bridge,people:institution.units})});
   removeGuide?.();removeGuide=session?null:publicGuide(()=>!session&&bridge===current&&ready?{people:institution.active,live:!!live,records,unitId:view==='org'?unitId:null}:null,go);
   bridge=current;load(current);if(!session&&new URLSearchParams(location.search).get('birim')==='fen-isleri')go('org',0);return current;

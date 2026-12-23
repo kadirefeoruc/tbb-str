@@ -14,7 +14,11 @@ export function checklistFilename(unit,list,day){
 // A continuation page repeats the identification and column headings.
 export function checklistPDF({list,draft,label,space,date,summary}){
  const heading=(list.ref?list.ref+' · ':'')+list.title;
- const mode=space==='training'?'Eğitim':'Kurumsal';
+ const mode=space==='public'?'Boş form':space==='training'?'Eğitim':'Kurumsal';
+ if(space==='public'){
+  draft={ref:'',rows:list.items.map(()=>({result:'',note:''}))};
+  summary=list.items.length+' kontrol sorusu';
+ }
  const lines=(s,w,pt,bold=false)=>fitLines(s,w,pt,bold);
  const rows=list.items.map(([question,proof],i)=>{
   const {result,note}=draft.rows[i];
