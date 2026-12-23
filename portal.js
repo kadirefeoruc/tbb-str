@@ -14,8 +14,8 @@ import {editTree,previewTree,validateChart} from './org-tree.js?v=org42';
 import {previewDoc,editDoc} from './unit-docs.js?v=org42';
 import {buildInstitution,reference,types,firstDay,checkDocument,restoredTree} from './institution.js?v=org42';
 import {revisionPanel} from './revision-panel.js?v=org42';
-import {workspaceViews,menuGroups,reviewAccess,navigation,helpBar} from './navigation.js?v=risk55';
-import {workspace} from './workspace.js?v=risk55';
+import {workspaceViews,menuGroups,reviewAccess,navigation,helpBar} from './navigation.js?v=guide56';
+import {workspace} from './workspace.js?v=guide56';
 import {catalogRisk} from './flow-risk.js?v=risk55';
 import {riskBridge} from './risk-link.js?v=risk55';
 import {pageModel,identity,editCopy,isPageText} from './page-copy.js?v=str41';
@@ -233,7 +233,7 @@ export function createPortal(request){
   refreshState={};space=value;transfer=null;draft={};track=filter='';dirty=false;trail.length=0;render();
  });
  pick.parentNode.className='spacePick';
- help.info.before(pick.parentNode);
+ help.group.before(pick.parentNode);
  function visit(key){
   hide();
   go(key);
@@ -435,6 +435,7 @@ export function createPortal(request){
   svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
   svg.innerHTML='<path d="'+patterns[key]+'"/>';svg.classList.add('glyph');parent.prepend(svg);
  }
+ icon(help.manual,'guide');
  const top=document.querySelector('.top>div'),brand=top.querySelector('.brand');
  const toggle=button(top,'',()=>{nav.classList.toggle('open');toggle.setAttribute('aria-expanded',nav.classList.contains('open'))},'topIcon');
  toggle.setAttribute('aria-label','Menüyü aç veya kapat');icon(toggle,'menu');top.prepend(toggle);
@@ -459,6 +460,7 @@ export function createPortal(request){
   el(dialog,'h2',title);dialog.showModal();
  }
  function setup(){
+  help.update();
   tools.replaceChildren();
   const quick=(key,label,fn)=>{const b=button(tools,'',fn,'topIcon');icon(b,key);b.title=label;b.setAttribute('aria-label',label);return b};
   const s=picker(tools,'',[[0,'Plan yılı'],...[2025,2026,2027,2028,2029].map(y=>[y,y+' · Hedefler'])],view==='annual'?year:0,v=>{if(+v){go('annual',null,undefined,{year:+v})}});
@@ -478,7 +480,7 @@ export function createPortal(request){
     button(dialog,'Görevlerim',()=>{dialog.close();go('tasks')});button(dialog,'Onay kutusunu aç',()=>{dialog.close();go('monthly',null,'queue')})}
    else button(dialog,'Yayımlanan eylemleri incele',()=>{dialog.close();go('publicActions')});
   });
-  if(session)quick('guide','Kullanım kılavuzu',()=>go('guide'));
+  if(session)quick('guide','Kullanım kılavuzu',()=>help.manual.hidden?go('guide'):help.manual.click());
  }
  const colors=['#8175ed','#35b9b5','#4b9afa','#ff9b62','#ec6486'];
  const sourceProcesses=examples();

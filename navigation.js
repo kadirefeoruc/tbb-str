@@ -36,10 +36,24 @@ export function navigation(nav,manager,current,visit,icon,enabled=true,access){
   }
  }
 }
+const riskGuidePages=new Map([['riskEntry',7],['riskPlan',17],['riskReport',29]]);
 export function helpBar(root,context,guide){
  const line=document.createElement('div');line.className='pageTools';
+ const group=document.createElement('div');group.className='pageHelp';line.append(group);
  const info=document.createElement('button');info.type='button';info.textContent='Sayfa bilgisi';
- info.setAttribute('aria-haspopup','dialog');line.append(info);
+ info.setAttribute('aria-haspopup','dialog');group.append(info);
+ const manual=document.createElement('a');manual.textContent='Kullanım Kılavuzu';
+ manual.className='riskManual';manual.target='_blank';manual.rel='noopener';manual.hidden=true;
+ group.append(manual);
+ function update(){
+  const {session,view}=context();
+  const page=session&&riskGuidePages.get(view);
+  manual.hidden=!page;
+  if(!page){manual.removeAttribute('href');return}
+  manual.href='./TBB_STR_Risk_Yonetimi_Kullanici_El_Kitabi.pdf#page='+page+'&view=FitH';
+  manual.title='Risk yönetimi ve aylık izleme · PDF · Sayfa '+page+' · Yeni sekmede açılır';
+  manual.setAttribute('aria-label','Kullanım Kılavuzu (PDF, yeni sekmede açılır)');
+ }
  const modal=document.createElement('dialog');modal.className='infoDialog';modal.setAttribute('aria-labelledby','infoTitle');
  document.body.append(modal);root.before(line);
  const add=(tag,text,host=modal)=>{const el=document.createElement(tag);el.textContent=text;host.append(el);return el};
@@ -49,8 +63,8 @@ export function helpBar(root,context,guide){
   const close=add('button','×');close.className='infoClose';close.setAttribute('aria-label','Kapat');close.onclick=()=>modal.close();
   add('small','SAYFA BİLGİSİ');add('h2',data.title).id='infoTitle';
   const list=add('ul','');for(const item of data.bullets)add('li',item,list);
-  if(c.session&&['riskEntry','riskPlan','riskReport'].includes(c.view))add('button','Örnek risk analizi').onclick=()=>{modal.close();c.sample()};
-  if(c.session&&c.view!=='guide')add('button','Kullanım kılavuzu').onclick=()=>{modal.close();guide()};
+  if(c.session&&riskGuidePages.has(c.view))add('button','Örnek risk analizi').onclick=()=>{modal.close();c.sample()};
+  else if(c.session&&c.view!=='guide')add('button','Kullanım kılavuzu').onclick=()=>{modal.close();guide()};
   modal.showModal();
  };
  info.onclick=()=>show(context());
@@ -62,5 +76,5 @@ export function helpBar(root,context,guide){
   sign.before(login);
  }
  modal.onclick=e=>{if(e.target===modal){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()}};
- return {line,info,modal};
+ return {line,group,manual,modal,update};
 }

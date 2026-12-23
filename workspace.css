@@ -16,9 +16,13 @@
 .pageTools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;justify-content:flex-end}
 .pageTools .pageStamp{margin:0 0 0 auto}
 .pageTools .pageBack{margin:0 auto 0 0}
-.pageTools>button:last-child{border:1px solid #d8d9f4;color:#5145b5;background:white;font-size:13px;font-weight:600;display:flex;align-items:center;gap:7px;padding:8px 12px}
-.pageTools>button:last-child:before{content:'i';font:bold 12px Georgia;border:1.5px solid;border-radius:50%;width:15px;height:15px;line-height:15px}
-.pageTools>button:last-child:hover{background:#f5f3ff}
+.pageHelp{display:grid;gap:6px}
+.pageHelp :is(button,a){border:1px solid #d8d9f4;color:#5145b5;background:white;font-size:13px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:7px;padding:8px 12px;border-radius:.45rem;text-decoration:none}
+.pageHelp button:before{content:'i';font:bold 12px Georgia;border:1.5px solid;border-radius:50%;width:15px;height:15px;line-height:15px;text-align:center}
+.pageHelp button:hover{background:#f5f3ff}
+.pageHelp .riskManual{color:white;background:#5548bc;border-color:#5548bc}
+.pageHelp .riskManual:hover{background:#4438a5}
+.pageHelp .riskManual .glyph{width:17px;height:17px}
 .infoDialog{width:min(500px,92vw);padding:24px;border:0;border-radius:16px;color:#263450;box-shadow:0 20px 60px #12244830}
 .infoDialog::backdrop{background:#15224966}
 .infoDialog small{color:#5649bf;letter-spacing:.1em;font-weight:700}
@@ -51,15 +55,14 @@
 .workspace .accept{background:#147458;color:white}
 .workspace .return{background:#a24c0f;color:white}
 .workspace .save{background:#53627c;color:white}
-@media(max-width:760px){.pageTools{gap:6px}.pageTools .pageStamp{order:5;width:100%;font-size:11px}.pageTools>button:last-child{margin-left:auto}.spacePick{flex-wrap:wrap}.spacePick select{max-width:135px}}
+@media(max-width:760px){.pageTools{gap:6px}.pageTools .pageStamp{order:5;width:100%;font-size:11px}.pageTools .pageHelp{margin-left:auto}.spacePick{flex-wrap:wrap}.spacePick select{max-width:135px}}
 #navigation.groupMenu summary .glyph{flex:0 0 18px;width:18px;height:18px}
 #navigation.groupMenu summary span{flex:0 0 auto}
 #navigation.groupMenu summary:focus-visible{outline:2px solid white;outline-offset:-2px}
 .pageTools [hidden]{display:none!important}
-.pageTools>button:last-child:before{text-align:center}
 .infoDialog{max-height:85dvh;overflow:auto}
 .infoDialog h2{padding-right:32px}
-.infoDialog button:focus-visible,.pageTools button:focus-visible{outline:3px solid #2885bf;outline-offset:2px}
+.infoDialog button:focus-visible,.pageTools :is(button,a):focus-visible{outline:3px solid #2885bf;outline-offset:2px}
 #access .loginInfo{float:right;width:auto;padding:7px 11px;color:#5145b5;background:#f5f3ff;border:1px solid #d8d9f4;font-size:13px;font-weight:600}
 .workspace .performance-form{min-width:0}
 .workspace .workForm .tabs button[aria-pressed=true]{background:#5149b5;color:white}
