@@ -52,7 +52,7 @@ export function contactCard(root,d){
  }
  if(d.id===16&&data.director==='Deniz Ersoy'||data.mail.endsWith('.example.org')||data.director===directors[d.id]||data.phone.startsWith('Dahili '))el(c,'small','Eğitim örneği · Temsili isim ve iletişim bilgileri');
 }
-const shortcuts=[['org','Organizasyon','org'],['directory','Müdürlükler','user-admin'],['goals','Stratejik plan','goals'],['performance','Performans programı','program'],['annualReport','Faaliyet raporu','report'],['program','Program bütçe','budget'],['catalog','Süreçler','catalog'],['control','İç kontrol','control'],['risk','Risk yönetimi','risk'],['publicActions','Eylem planları','publicActions']];
+const shortcuts=[['org','Organizasyon','org'],['directory','Müdürlükler','user-admin'],['goals','Stratejik plan','goals'],['performance','Performans programı','program'],['program','Program bütçe','budget'],['catalog','Süreçler','catalog'],['control','İç kontrol','control'],['risk','Risk yönetimi','risk'],['publicActions','Eylem planları','publicActions'],['annualReport','Faaliyet raporu','report']];
 export function civicNav(go,view,people){
  const host=document.getElementById('civicNav');host.replaceChildren();
  const brand=btn(host,'',()=>go('home'),'civicBrand');

@@ -1,7 +1,7 @@
 import {assistantWindow} from './assistant-window.js?v=robot45';
-import { createPortal } from "./portal.js?v=annual59";
+import { createPortal } from "./portal.js?v=menu60";
 import { openFlows } from "./flows.js?v=risk55";
-import { mountUserAdmin, unmountUserAdmin } from "./user-admin.js?v=annual59";
+import { mountUserAdmin, unmountUserAdmin } from "./user-admin.js?v=menu60";
 
 const login = document.querySelector("#login");
 const submit = document.querySelector("#submit");
