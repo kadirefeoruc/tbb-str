@@ -1,0 +1,33 @@
+.orgEditor.orgTree{container-type:inline-size}
+.orgTree .orgTreeBar,.orgTreeMayor{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:12px 0}
+.orgTreeBar strong,.orgTreeGroup h4,.orgTreePreview h4{color:#433a95;font-size:14px}
+.orgTree .orgPair:last-child{margin-bottom:0}
+.orgTree .orgTreeWarning{color:#922c43;background:#fff1f5;border-radius:8px;padding:9px 12px;margin:10px 0 0}
+.orgTree .orgTreeWarning:empty{display:none}
+.orgTree .orgTreeEmpty{color:#4d5b76}
+.orgTreeGroup h4{background:#f2f4ff;padding:9px 11px;border-radius:8px;margin:14px 0 0}
+.orgTreeItem{padding:12px 0;border-bottom:1px solid #e6e9f3}
+.orgTreeItem:last-child{border-bottom:none;padding-bottom:0}
+.orgTree .orgTreeItem .orgUnit{border:0;padding:0}
+.orgTree .orgTreeItem .orgPair{padding:10px;background:#f8faff;border-radius:8px}
+.orgTree .orgUnit small{font-size:12px;font-weight:400;color:#566382}
+.orgTree .orgTools button.orgTreeDeactivate{font-size:12px;min-width:84px}
+.orgTree .orgTools .orgTreeDeactivate:first-child{background:#e1f5ef;color:#175b49}
+.orgTree .orgTools button.orgTreeDeactivate:not(:first-child){background:#fff0f3;color:#a42945}
+.orgTree [hidden]{display:none!important}
+.orgTreePreview{color:#2f3658;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+.orgTreePreview .orgTreeMayor{display:grid;justify-content:center;text-align:center;background:#554bad;color:white;border-radius:10px;padding:14px;gap:3px}
+.orgTreeSections{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px}
+.orgTreeSections section{padding:14px;border:1px solid #dadff1;border-top:3px solid #7367c6;border-radius:10px;background:white}
+.orgTreeSections section h4{margin:0}
+.orgTreeLeaf{border-top:1px solid #e6e9f3;padding-top:8px;margin-top:8px;display:grid}
+.orgTreeLeaf small,.orgTreeSections section>small{color:#615a9b;font-size:12px}
+.orgTreeSections span{font-size:13px;color:#526078}
+@container (max-width:610px){
+ .orgTree .orgPair,.orgTree .orgBranch,.orgTree .orgUnit{grid-template-columns:minmax(0,1fr);gap:7px}
+ .orgTree .orgTools{justify-content:flex-end}
+ .orgTree .orgTools button.plain{min-height:42px;min-width:42px}
+ .orgTree .orgTools button.orgTreeDeactivate{min-width:90px}
+ .orgTree .orgSection{padding:10px}
+ .sideView .orgTree :is(input,select){font-size:16px}
+}

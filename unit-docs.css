@@ -1,0 +1,32 @@
+.udEditor,.udPreview{min-width:0;overflow-wrap:anywhere;text-align:left;color:#263550;line-height:1.5}
+.udEditor .udFields{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));margin:12px 0}
+.udFields .udWide{grid-column:1/-1}
+.udFields label{display:flex;flex-direction:column;gap:5px;min-width:0;font-weight:600;color:#36425d;font-size:.94rem}
+.udEditor .udFields :is(input,select,textarea){display:block;box-sizing:border-box;width:100%;min-width:0;font:inherit;font-weight:400;line-height:1.45;margin:0;background:white;color:#263550;border:1px solid #bbc4dc;border-radius:7px;padding:9px 10px}
+.udEditor textarea{resize:vertical}
+.udEditor :is(input,select,textarea,summary,button):focus-visible{outline:3px solid #7d74dd;outline-offset:2px}
+.udEditor .udHint,.udPreview .udHint{font-size:.92rem;color:#53607b;margin:.4rem 0 1rem}
+.udEditor .udCollection{margin:.7rem 0}
+.udEditor .udHead,.udEditor .udTools{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.udEditor .udHead{justify-content:space-between;padding-block:5px}
+.udEditor .udTools{justify-content:flex-end;padding-top:10px}
+.udEditor .udTools button,.udEditor .udHead button{padding:6px 12px;margin:0;min-height:35px;font-size:.93rem}
+.udEditor .udTools button.udRemove{color:#9c324b;background:#fff2f4}
+.udEditor .udTools button:disabled{opacity:.5}
+.udEditor .udRow{border:1px solid #d7ddef;border-radius:8px;margin:9px 0;padding:0 13px;background:white}
+.udEditor .udRow>summary{font-weight:600;color:#403594;padding:11px 13px;margin:0 -13px;line-height:1.4;cursor:pointer}
+.udEditor .udRow[open]>summary{background:#f1f1ff;border-radius:8px 8px 0 0}
+.udEditor .udRow .udRow[open]>summary{color:#225c61;background:#ecf7f6}
+.udEditor .udFeedback:not(:empty){margin:.7rem 0;border-left:3px solid #a43b3d;padding:10px;color:#8e2a33;background:#fff2f4}
+.udPreview :is(p,dd){white-space:pre-wrap;line-height:1.55;margin:.25rem 0 .75rem}
+.udPreview section+section{border-top:1px solid #dadeeb}
+.udPreview h4{font-size:1rem;color:#463f91;margin:.8rem 0}
+.udPreview dl{display:grid;grid-template-columns:minmax(7rem,30%) 1fr;gap:5px 12px;align-items:baseline}
+.udPreview dt{font-size:.9rem;color:#546182;font-weight:600}
+.udPreview dl+dl{border-top:1px solid #e4e7f2;padding-top:.8rem}
+@media(max-width:570px){
+ .udEditor .udFields,.udPreview dl{grid-template-columns:1fr;gap:4px}
+ .udEditor .udFields{gap:10px}
+ .udEditor .udTools button,.udEditor .udHead button{min-height:42px;min-width:42px}
+ .udEditor .udFields :is(input,select,textarea){font-size:16px}
+}

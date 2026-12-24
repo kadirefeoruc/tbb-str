@@ -1,0 +1,369 @@
+import {controlProgress,progressRows} from './control-progress.js';
+import {assessmentTabs} from './prior-control.js';
+import {evidenceArchive} from './evidence.js?v=risk55';
+import {conditions} from './conditions.js';
+import {components,assignmentText} from './workshop.js?v=route65';
+import {menuGroups,reviewAccess} from './navigation.js?v=action61';
+import {baseItems,available,stateAt,canonicalCode,dueMonth} from './monthly-model.js?v=route65';
+
+function el(parent,tag,text='',cls=''){
+ const n=document.createElement(tag);n.className=cls;n.textContent=text;parent.append(n);return n;
+}
+const box=(parent,cls='block')=>el(parent,'div','',cls);
+function button(parent,title,fn,cls='primary'){
+ const b=el(parent,'button',title,cls);b.type='button';b.onclick=fn;return b;
+}
+function select(parent,title,items){
+ const l=el(parent,'label',title),s=el(l,'select');
+ for(const [v,text] of items)s.add(new Option(text,v));
+ return s;
+}
+const status={draft:'Taslak',returned:'İade edildi',submitted:'Grup incelemesinde',merged:'Yönetici onayında',approved:'Onaylandı',included:'Birleştirildi',rejected:'Gruba iade edildi'};
+export function trainingLead(state,space){
+ return space==='training'&&!!state.me&&Object.keys(components).some(k=>state.leaders?.[k]===state.me);
+}
+export function taskSummary(state,assignment,manager,goals,space){
+ const lead=trainingLead(state,space);
+ const mine=state.rows.filter(r=>r.author===state.me&&!r.sources?.length&&!(lead&&r.kind==='control'));
+ const pending=mine.filter(r=>['draft','returned'].includes(r.status));
+ const canReview=r=>manager||!(space==='training'&&r.kind==='control'&&r.author===state.me)&&[state.leaders,state.deputies].some(m=>m?.[r.code.split(' ')[0]]===state.me);
+ const reviews=state.rows.filter(r=>r.status==='submitted'&&canReview(r)||manager&&r.status==='merged');
+ const codes=Object.keys(conditions).filter(c=>manager||(state.tasks?state.tasks[c]===state.me:c.startsWith(assignment?.part+' ')));
+ const targets=goals.filter(g=>manager||state.assignments[g.code]?.includes(state.me));
+ const sent=manager?state.rows.filter(r=>r.status==='approved'):mine.filter(r=>!pending.includes(r));
+ const count=(kind,keys)=>keys.filter(code=>sent.some(r=>r.kind===kind&&r.code===code)).length;
+ return {pending,reviews,mine,targets,control:count('control',codes)+' / '+codes.length,risk:count('risk',targets.map(g=>g.code))+' / '+targets.length};
+}
+function actionTasks({state,space,manager},tile){
+ const {actionRound:round,me}=state;
+ if(space!=='training'||!round||state.phases?.controlPlan!==true)return [];
+ // The workspace lists the newest assessment first. Keep just that assessment per condition.
+ const approved=new Map();
+ for(const r of state.rows)if(r.kind==='control'&&r.status==='approved'&&!approved.has(r.code))approved.set(r.code,r);
+ const entries=Object.keys(conditions).map(c=>approved.get(c)).filter(Boolean);
+ const proposal=r=>r.data.planProposal;
+ if(manager){
+  const pending=entries.filter(r=>proposal(r)&&!proposal(r).note).length;
+  const done=entries.filter(r=>r.data.actions?.length||r.data.reason?.trim()).length;
+  tile(pending+' öneri onay bekliyor',done+' / '+entries.length+' şart için planlama tamamlandı →');
+  return [];
+ }
+ const assigned=[],reviews=[];
+ for(const r of entries){
+  const rows=(round.rows||[]).filter(a=>a.entry_id===r.id&&a.code===r.code);
+  const own=rows.find(a=>a.author===me),primary=round.tasks?.[r.code]===me;
+  if(round.eligible?.includes(r.code)&&(primary||own)){
+   const locked=round.locked?.includes(r.code)&&!['included','approved'].includes(own?.status);
+   assigned.push({r,primary,stage:locked?'locked':own?.status});
+  }
+  const part=r.code.split(' ')[0];
+  if([state.leaders?.[part],state.deputies?.[part]].includes(me)&&own?.status!=='submitted'){
+   reviews.push(...rows.filter(a=>a.status==='submitted'));
+  }
+ }
+ const tasks=assigned.filter(a=>a.primary),sent=tasks.filter(a=>['submitted','included','approved'].includes(a.stage));
+ const returns=assigned.filter(a=>a.stage==='returned').length;
+ const count=tasks.length?sent.length+' / '+tasks.length+' görev gönderildi':'Atanmış şart yok';
+ if(reviewAccess(state).controlReview){
+  tile(reviews.length+' öneri grupta',tasks.length?count+' →':'Grup değerlendirmesini aç →');
+ }else tile(count,returns?returns+' iade · Düzelt ve gönder →':'2. tur · Eylem önerilerini aç →');
+ return assigned;
+}
+async function monthSummary(host,{request,token,go}){
+ const t=new Date(),ym=t.toLocaleDateString('sv-SE',{timeZone:'Europe/Istanbul'}).slice(0,7);
+ const period=new Date(Date.UTC(+ym.slice(0,4),+ym.slice(5)-2,1)).toISOString().slice(0,7);
+ try{
+  const m=await request('/rest/v1/rpc/str_monthly',{method:'POST',token,body:{cmd:'read',p:{year:period.slice(0,4)}}});
+  if(!host.isConnected||!m.units?.length)return;
+  const latest=stateAt(m.events,period);
+  const plans=new Map(m.events.filter(e=>e.action==='plan'&&e.period===period.slice(0,4)).map(e=>[e.unit+'/'+e.code,e.data]));
+  const all=[...baseItems,...m.custom].filter(i=>available(i,period)&&m.units.includes(i.unit)&&canonicalCode(i.code)===i.code);
+  const scheduled=i=>{const p=plans.get(i.unit+'/'+i.code);return p&&dueMonth(period,p.frequency||'month')};
+  const is=(d,u)=>m.mine.some(x=>x.duty===d&&(x.unit===u||x.unit===-1));
+  const done=i=>latest.get(i.unit+'/'+i.code)?.action;
+  const entries=all.filter(i=>scheduled(i)&&is(i.area==='budget'?'finance':'entry',i.unit)),queue=all.filter(i=>(done(i)==='submit'&&is('director',i.unit))||(done(i)==='approve'&&is('strategy',i.unit))||(done(i)==='accept'&&m.admin));
+  const line=box(host,'taskLine');el(line,'b',period+' · Aylık izleme');
+  if(entries.length)button(line,entries.filter(i=>['submit','approve','accept','publish'].includes(done(i))).length+' / '+entries.length+' iletildi · Veri gir',()=>{const i=entries.find(i=>!done(i)||['return','draft'].includes(done(i)))||entries[0];go(i.area==='budget'?'budgetEntry':'monthly',i.unit,i.area)});
+  const asks=[...latest.values()].filter(e=>e.action==='ask'&&is('president',e.unit));
+  if(asks.length)button(line,asks.length+' ek süre talebi',()=>go('extraTime'));
+  button(line,queue.length+' bekleyen · Onay kutusu',()=>go('monthly',null,'queue'),'plain');
+ }catch{if(host.isConnected)button(host,'Aylık görevleri kontrol et',()=>go('monthly'),'plain')}
+}
+function dashboard(host,ctx,brief){
+ const {state,go,assignment,manager,goals,people}=ctx;
+ const {mine,pending,reviews,targets,risk,control}=taskSummary(state,assignment,manager,goals,ctx.space);
+ const lead=trainingLead(state,ctx.space);
+ const grid=box(host,'taskGrid');
+ function tile(label,big,note,fn){
+  const b=button(grid,'',fn,'taskCard');el(b,'span',label);el(b,'b',big);el(b,'small',note);
+ }
+ function open(r){go(r.kind+'Entry',null,undefined,{track:r.code,filter:r.id})}
+ const returned=pending.filter(r=>r.status==='returned');
+ if(lead){
+  const rows=progressRows(state);
+  tile('İç kontrol · Grup takibi',rows.filter(r=>r.stage==='submitted').length+' bekleyen',rows.length+' şart · Katılımcıları izle →',()=>go('controlEntry'));
+ }else tile('Mevcut durum',control+' şart',manager?'Onaylanan / 79 genel şart →':'Gönderdiğim / bana atanan →',()=>go('controlEntry'));
+ const actions=actionTasks(ctx,(count,note)=>tile('Uyum eylem planı',count,note,()=>go('controlPlan')));
+ tile('Risk analizi',risk+' hedef',manager?'Onaylı riski olan / toplam hedef →':'Risk gönderdiğim / atanan hedef →',()=>go('riskEntry'));
+ tile('Devam eden çalışmalar',pending.length+' kayıt',returned.length+' iade · '+(brief?'Görevlerim →':'Devam et →'),()=>brief?go('tasks'):pending.length?open(returned[0]||pending[0]):go('controlEntry'));
+ if(manager||[state.leaders,state.deputies].some(m=>Object.values(m||{}).includes(state.me)))tile('İnceleme ve onay',reviews.length+' bekleyen','Grup ve yönetici işlemleri →',()=>brief?go('tasks'):go((reviews[0]?.kind||(!manager&&[state.leaders,state.deputies].some(m=>Object.keys(components).some(k=>m?.[k]===state.me))===false?'risk':'control'))+'Review'));
+ if(brief)return;
+ monthSummary(host,ctx);
+ if(assignment)el(host,'p',assignmentText(assignment,ctx.allUnits));
+ if(manager&&ctx.space==='training'&&state.controlProgress?.length)controlProgress(host,ctx);
+ if(!manager&&!lead&&state.tasks){
+  const codes=Object.keys(conditions).filter(c=>state.tasks[c]===state.me);
+  if(codes.length){
+   const list=box(host);el(list,'h2','Bana atanan şartlar');
+   for(const code of codes){
+    const line=box(list,'taskLine'),row=mine.find(r=>r.kind==='control'&&r.code===code);
+    el(line,'b',code+' · '+conditions[code]);
+    el(line,'span',status[row?.status]||'Başlanmadı','flag '+(row?.status||''));
+    button(line,'Şartı aç',()=>go('controlEntry',null,undefined,{track:code,filter:row?.id}),'plain');
+   }
+  }
+ }
+ if(actions.length){
+  const list=box(host,'block actionTasks');el(list,'h2','2. tur · Eylem önerilerim');
+  const labels={...status,included:'Yönetici onayında',locked:'Öneriye kapalı'};
+  for(const {r,stage,primary} of actions){
+   const line=box(list,'taskLine');
+   el(line,'b',(primary?'':'Ek katkı · ')+r.code+' · '+conditions[r.code]);
+   el(line,'span',labels[stage]||'Başlanmadı','flag '+(stage||''));
+   button(line,'Şartı aç',()=>go('controlPlan',null,undefined,{track:r.code,filter:r.id}),'plain');
+  }
+ }
+ if(!manager&&!targets.length&&!reviewAccess(state).riskReview)el(host,'p','Risk çalışması için henüz hedef atanmamış. Grup yöneticinizden görevlendirme isteyin.','muted');
+ if(targets.length){
+  const list=el(host,'details');el(list,'summary','Risk hedefleri ('+targets.length+')');
+  list.open=!!ctx.position.targets;
+  list.ontoggle=()=>{if(list.isConnected)ctx.position.targets=list.open};
+  for(const g of targets)button(box(list,'taskLine'),g.code+' · '+g.title,()=>go('riskEntry',null,undefined,{track:g.code}),'plain');
+ }
+ for(const [label,rows,review] of [['İnceleme ve onay',reviews,true],['İade edilenler',returned],['Taslaklar',pending.filter(r=>r.status==='draft')],['Gönderilenler',mine.filter(r=>!pending.includes(r))]]){
+  if(!rows.length)continue;
+  const list=box(host);el(list,'h2',label+' · '+rows.length);
+  for(const r of rows){
+   const line=box(list,'taskLine');el(line,'b',r.code+' · '+(r.data.risk||conditions[r.code]||'')+(r.kind==='risk'?' · '+(people[r.unit]?.name||'Birim belirtilmedi'):''));
+   el(line,'span',status[r.status],'flag '+r.status);
+   if(r.note)el(line,'small',r.note);
+   if(review)button(line,'İncele',()=>go(r.kind+'Review',null,undefined,{filter:r.id}));
+   else if(pending.includes(r))button(line,'Devam et',()=>open(r));
+   else button(line,'Kayıtları aç',()=>open(r),'plain');
+  }
+ }
+ if(!lead&&!mine.length&&!reviews.length&&!actions.length)el(host,'p','Henüz kayıt yok. Yukarıdan mevcut durum veya risk tespitini seçin.','muted');
+}
+function settings(host,ctx){
+ const {state,go,rpc,mark}=ctx;
+ let phaseDirty=false,teamDirty=false;
+ const markChange=()=>mark(phaseDirty||teamDirty);
+ const stages=box(host,'block workSettings');el(stages,'h2','Atölye yönetimi');
+ if(state.phases){
+  el(stages,'p','İşaretli aşamalar açıktır. Aşamayı kapattığınızda kayıtlar korunur ve yalnızca okunabilir.');
+  const grid=box(stages,'phaseGrid'),fields={};
+  for(const [title,rows] of [
+   ['İç kontrol',[['controlEntry','Mevcut durum analizi'],['controlReview','Grup değerlendirmesi'],['controlApprove','Yönetici onayı'],['controlPlan','Uyum eylem planı']]],
+   ['Kurumsal risk',[['riskEntry','Risk tespiti'],['riskReview','Grup değerlendirmesi'],['riskApprove','Yönetici onayı'],['riskPlan',ctx.space==='training'?'Birim risk eylem planı':'Risk kontrol eylem planı']]],
+   ['İzleme',[['monitor','Eylemlerin izlenmesi']]]]){
+   const panel=box(grid,'phasePanel');el(panel,'b',title);
+   for(const [name,label] of rows){
+    const l=el(panel,'label'),cb=el(l,'input');fields[name]=cb;
+    cb.type='checkbox';cb.name=name;cb.checked=!!state.phases[name];l.append(label);
+   }
+  }
+  const line=box(stages,'taskLine');
+  const savePhases=button(line,'Aşamaları kaydet',async()=>{
+   const phases={...state.phases,...Object.fromEntries(Object.entries(fields).map(([key,n])=>[key,n.checked]))};
+   stages.inert=true;
+   try{
+    await rpc('phases',{phases});state.phases=phases;phaseDirty=false;markChange();
+    savePhases.disabled=true;note.textContent='Aşamalar kaydedildi.';
+   }catch{note.textContent='Aşamalar kaydedilemedi. Oturumu kontrol edin.'}
+   finally{stages.inert=false}
+  });
+  const note=el(line,'small');note.setAttribute('role','status');
+  savePhases.disabled=true;
+  grid.onchange=()=>{
+   phaseDirty=Object.entries(fields).some(([key,n])=>n.checked!==state.phases[key]);
+   savePhases.disabled=!phaseDirty;note.textContent=phaseDirty?'Kaydedilmemiş değişiklik var.':'';markChange();
+  };
+ }else el(stages,'p','Aşama yönetimi için sunucu güncellemesi gerekiyor.','warning');
+ const top=box(host,'block workSettings');el(top,'h2','Çalışma grupları');
+ const list=select(top,'Bileşen veya hedef',[...Object.entries(components),...ctx.goals.map(g=>[g.code,g.code+' · '+g.title])]);
+ if([...list.options].some(o=>o.value===ctx.position.group))list.value=ctx.position.group;
+ const form=box(top,'');
+ let prev=list.value;
+ list.onchange=()=>{if(teamDirty&&!confirm('Kaydedilmemiş grup seçimleri kapatılsın mı?')){list.value=prev;return}prev=list.value;teamDirty=false;markChange();paint()};
+ function paint(){
+  form.replaceChildren();
+  const part=list.value,control=!!components[part];
+  ctx.position.group=part;
+  const inTeam=u=>control?u.part===part:state.assignments[part]?.includes(u.id);
+  const candidates=[...state.users].sort((a,b)=>Number(!!inTeam(b))-Number(!!inTeam(a))).map(u=>[u.id,u.username+(inTeam(u)?' · Grup üyesi':'')]);
+  const leads=box(form,'workLeads');
+  const leader=select(leads,'Grup yöneticisi',[['','Doğrudan yönetici incelemesi'],...candidates]);
+  leader.value=state.leaders[part]||'';
+  const deputy=state.deputies?select(leads,'Yedek grup yöneticisi',[['','Seçilmedi'],...candidates]):null;
+  if(deputy){deputy.value=state.deputies[part]||'';deputy.disabled=!leader.value;
+   leader.onchange=()=>{deputy.disabled=!leader.value;if(deputy.disabled)deputy.value=''};}
+  if(control){
+   const n=Object.keys(conditions).filter(k=>k.startsWith(part+' ')).length;
+   el(form,'p',components[part]+' · '+n+' genel şart. '+(ctx.space==='training'?'Şartlar grup yöneticisi dışındaki üyelere dağıtılır. Grup yöneticisi ilerlemeyi izler, gelen yanıtları inceler ve ortak değerlendirmeyi yöneticiye gönderir.':state.tasks?'Şartlar bileşen üyeleri arasında otomatik paylaşılır. Her üye aynı bileşendeki diğer şartlara da katkı verebilir.':'Üyeleri Kullanıcılar ekranından belirleyin.'));
+   button(form,'Kullanıcılar ve bileşen atamaları',()=>go('user-admin'),'plain');
+  }else el(form,'p','Bu hedefin süreçlerindeki riskleri çalışacak kişileri seçin. Grup yöneticisi ve yedeği önerileri birleştirir. Son onayı yönetici verir.');
+  const group=box(form,'assignGrid');
+  for(const u of state.users.filter(u=>!control||inTeam(u))){
+   const l=el(group,'label'),cb=el(l,'input');cb.type='checkbox';cb.value=u.id;cb.checked=!!inTeam(u);cb.disabled=control;
+   const words=el(l,'span',u.username);
+   if(control&&state.tasks)el(words,'small',trainingLead({...state,me:u.id},ctx.space)?'Grup yöneticisi · İzleme ve inceleme':Object.keys(conditions).filter(c=>state.tasks[c]===u.id&&c.startsWith(part+' ')).join(' · ')||'Ek katkı');
+   else if(ctx.people[u.unit]?.name)el(words,'small',ctx.people[u.unit].name);
+  }
+  if(!group.children.length)el(group,'small','Atanmış katılımcı yok.');
+  form.onchange=()=>{teamDirty=true;markChange();msg.textContent=''};
+  button(form,'Görevlendirmeyi kaydet',async()=>{
+   const users=[...group.querySelectorAll('input:checked')].map(c=>c.value);
+   if(deputy?.value&&(!leader.value||deputy.value===leader.value)){msg.textContent='Grup yöneticisi ve yedeği için farklı iki kişi seçin.';return}
+   top.inert=true;
+   try{
+    await rpc('assign',{part,leader:leader.value||null,users:control?[]:users,deputy:deputy?.value||null});
+    state.leaders[part]=leader.value||null;
+    if(deputy)state.deputies[part]=deputy.value||null;
+    if(!control)state.assignments[part]=users;
+    teamDirty=false;markChange();msg.textContent='Görevlendirme kaydedildi.';
+    if(control&&ctx.space==='training'){
+     try{
+      const updated=await rpc('list');
+      if(!form.isConnected)return;
+      Object.assign(state,{tasks:updated.tasks,leaders:updated.leaders,deputies:updated.deputies,controlProgress:updated.controlProgress});
+      paint();form.querySelector('[role=status]').textContent='Görevlendirme kaydedildi. Şart dağılımı güncellendi.';
+     }catch{msg.textContent='Görevlendirme kaydedildi. Yeni dağılımı görmek için sayfayı yenileyin.'}
+    }
+   }catch{msg.textContent='Kaydedilemedi. Oturumu ve yetkinizi kontrol edin.'}
+   finally{top.inert=false}
+  });
+  const msg=el(form,'p');msg.setAttribute('role','status');
+ }
+ paint();
+ if(ctx.space!=='training')return;
+ const session=box(host);el(session,'h2','Eğitim oturumu '+state.session);
+ el(session,'p','Yeni oturumda iç kontrol ve risk çalışmaları boş başlar. Görevlendirmeler korunur. Önceki oturumlar arşivlenir. Aylık izleme kayıtları değişmez.');
+ if(state.session>1){
+  const archive=select(session,'Arşiv',[['','Oturum seçin'],...Array.from({length:state.session-1},(_,i)=>[i+1,'Oturum '+(i+1)])]);
+  const results=box(session,'');
+  archive.onchange=async()=>{
+   ctx.position.archive=archive.value;
+   results.replaceChildren();if(!archive.value)return;
+   const v=archive.value;
+   try{
+    const past=await rpc('list',{session:+v});if(v!==archive.value)return;
+    evidenceArchive(results,ctx,+v);
+    for(const r of past.rows){
+     const d=el(results,'details');el(d,'summary',r.code+' · '+r.username+' · '+status[r.status]);el(d,'p',r.data.text||r.data.risk);
+     for(const a of r.data.actions||[])el(d,'p',a.text+' · '+a.due);
+    }
+    if(!past.rows.length)el(results,'p','Bu oturumda kayıt yok.');
+   }catch{el(results,'p','Arşiv alınamadı.')}
+  };
+  if(ctx.position.archive&&[...archive.options].some(o=>o.value===ctx.position.archive)){
+   archive.value=ctx.position.archive;archive.onchange();
+  }
+ }
+ const reset=button(session,'Yeni eğitim başlat',async()=>{
+  if(teamDirty||phaseDirty){alert('Önce değişikliklerinizi kaydedin.');return}
+  if(!confirm('Tüm kullanıcıların mevcut eğitim oturumu arşivlenecek. Yeni oturum başlatılsın mı?'))return;
+  reset.disabled=true;try{await rpc('reset',{});ctx.clearDraft();go('workSettings')}catch{reset.disabled=false;alert('Oturum değiştirilemedi. Sayfayı yenileyin.')}
+ },'return');
+}
+
+
+export async function workspace(host,ctx,brief=false){
+ const {view,go,manager,space,request,token,assignment}=ctx;
+ const call=(op,p={})=>{
+  if(!host.isConnected)throw Error('Ekran kapatıldı.');
+  return request('/rest/v1/rpc/str_workspace',{token,method:'POST',body:{op,p:{...p,mode:space}}});
+ };
+ const home=brief||view==='tasks';
+ const group=menuGroups(manager).find(([, ,links])=>links.some(([key])=>key===view));
+ if(!group)return;
+ if(!brief)el(host,'h1',group[2].find(([key])=>key===view)[1]);
+ const panel=box(host,'workContent');
+ if(!ctx.enabled){
+  if(!home)return;
+  const line=box(panel,'block');
+  if(assignment)el(line,'b',assignmentText(assignment,ctx.allUnits));
+  const bar=box(line,'tabs');
+  if(assignment)button(bar,'Müdürlüğüm',()=>go('org',assignment.unit));
+  button(bar,'Şartları incele',()=>go('control'));
+  button(bar,'Örnek risk analizi',()=>go('risk'),'plain');
+  button(bar,'Performans gerçekleşmeleri',()=>go('monthly'),'plain');
+  if(brief)button(bar,'Görevlerim →',()=>go('tasks'),'plain');
+  else{
+   monthSummary(line,ctx);
+   el(line,'p','Ortak değerlendirme ve grup onayı şu anda kullanılamıyor. Şart kataloğundaki geçici notları oturumu kapatmadan indirin.','warning');
+   button(line,'Bağlantıyı yeniden kontrol et',ctx.retry,'plain');
+  }
+  return;
+ }
+ panel.textContent='Çalışmalar yükleniyor…';
+ try{
+  const state=ctx.initial||await call('list');
+  if(!host.isConnected)return;
+  if(!state||!Array.isArray(state.rows)||!state.me||!state.session)throw Error('Eksik veri');
+  // Store navigation coordinates only, never form contents or server rows.
+  const cache=ctx.refreshState??{},key=[view,space,state.session,state.me].join('/');
+  if(cache.work?.key!==key)cache.work={key};
+  ctx.position=cache.work;
+  ctx.onState?.(state);ctx.state=state;ctx.rpc=(op,p={})=>call(op,{session:state.session,...p});
+  panel.replaceChildren();
+  if(!brief)el(panel,'small',space==='training'?'Eğitim · Oturum '+state.session:'Kurumsal çalışma','muted');
+  if(home){dashboard(panel,ctx,brief)}
+  if(home||view==='workSettings'||view.startsWith('risk')){
+   if(view==='workSettings'&&manager)settings(panel,ctx);
+   const {loadRisk,accessPanel,alertPanel}=await import('./risk-link.js?v=route65');
+   if(!host.isConnected)return;
+   try{await loadRisk(ctx)}catch{
+    if(host.isConnected&&!home)el(panel,'p','Risk planları yüklenemedi. Sayfayı yenileyin.','warning');
+    if(view!=='riskEntry')return;
+   }
+   if(!host.isConnected)return;
+   if(home||view==='workSettings'){
+    if(home)alertPanel(panel,ctx);
+    else if(manager)accessPanel(panel,ctx);
+    return;
+   }
+   alertPanel(panel,ctx);
+  }
+  const content=box(panel,'workForm');
+  if(view==='controlPlan'){
+   const mode=manager?'manager':reviewAccess(state).controlReview?'review':'member';
+   content.setAttribute('data-plan-mode',space==='training'&&state.actionRound?mode:'standard');
+  }
+  if(view==='controlEntry'){
+   if(trainingLead(state,space)){
+    assessmentTabs(content,ctx,node=>controlProgress(node,ctx));return;
+   }
+   const {controlEntry}=await import('./control-entry.js?v=risk55');
+   if(host.isConnected)assessmentTabs(content,ctx,node=>controlEntry(node,{...ctx,mode:space}));
+  }else if(view==='riskPlan'||view==='riskReport'){
+   const {renderPlans}=await import('./risk-plans.js?v=route65');
+   if(host.isConnected)renderPlans(content,ctx);
+  }else if(view==='riskEntry'){
+   if(manager||reviewAccess(state).riskReview){
+    const {workReview}=await import('./work-review.js?v=route65');
+    ctx.review=host=>workReview(host,{...ctx,kind:'risk',mode:'review'});
+   }
+   const {renderRisk}=await import('./risk-entry.js?v=route65');
+   if(host.isConnected)renderRisk(content,{...ctx,mode:view.slice(4).toLowerCase()});
+  }else{
+   const {workReview}=await import('./work-review.js?v=route65');
+   const kind=view.startsWith('control')?'control':'risk';
+   if(host.isConnected)workReview(content,{...ctx,kind,mode:view.slice(kind.length).toLowerCase()});
+  }
+ }catch{
+  if(!host.isConnected)return;
+  panel.replaceChildren();
+  el(panel,'p','Çalışma kayıtlarına erişilemedi. Bağlantınızı ve oturumunuzu kontrol edin.','warning');
+  button(panel,'Tekrar dene',()=>go(view),'plain');
+ }
+}

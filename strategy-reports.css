@@ -1,0 +1,30 @@
+.strategyReports{min-width:0}
+.strategyReports .block{margin:1rem 0}
+.strategyReports .srTools{display:flex;align-items:end;gap:.8rem 1rem;flex-wrap:wrap}
+.strategyReports .srTools label{display:grid;gap:.28rem;min-width:7rem;max-width:100%;font-size:.87rem;color:#42516b;font-weight:600}
+.strategyReports .srTools select{min-width:0;max-width:100%;height:2.55rem;background:#fff;color:#263450;font-size:.97rem;border:1px solid #b5c1d5;border-radius:.5rem;padding:.35rem .65rem}
+.strategyReports .srTools button.plain{background:#f0effd;color:#493e9c;padding:.56rem .9rem;border-radius:.55rem}
+.strategyReports .srCards{display:grid;gap:.7rem;grid-template-columns:repeat(3,minmax(0,1fr));margin:1rem 0}
+.strategyReports .srCards>div{background:#f3f4fc;padding:.8rem 1rem;border-radius:.7rem;display:grid;gap:.3rem;color:#47537a}
+.strategyReports .srCards strong{font-size:1.32rem;color:#433795;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.strategyReports .srNotes{padding-left:1.1rem;color:#525d74;font-size:.92rem}
+.strategyReports .srNotes li{margin:.3em 0}
+.strategyReports .srScroll{max-width:100%;overflow:auto;max-height:65vh}
+.strategyReports .srScroll th{position:sticky;top:0;vertical-align:middle;z-index:1;background:#eceefb}
+.strategyReports .srScroll :is(td,th){vertical-align:middle;min-width:6rem;overflow-wrap:anywhere}
+.strategyReports .srScroll td{white-space:pre-line}
+.strategyReports .srScroll td:first-child{min-width:10rem}
+.strategyReports .srScroll .srNumber{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.strategyReports .srScroll .srAlert{background:#fff2de;color:#8a4200;font-weight:700}
+#portal .strategyReports .srLink{min-width:13rem;background:transparent;padding:.2rem;color:#4b409c;text-align:left;max-width:100%;font-size:inherit;font-weight:650;white-space:normal;overflow-wrap:anywhere}
+#portal .strategyReports .srLink:hover{text-decoration:underline}
+.strategyReports .srDialog{max-width:95vw;width:950px;max-height:90vh;padding:1.3rem;border:0;border-radius:1.1rem;color:#223054;overflow:auto}
+.strategyReports .srDialog .srTools{justify-content:space-between;align-items:center}
+.strategyReports .srDialog::backdrop{background:#202c4f73}
+@media(max-width:640px){
+ .strategyReports .srTools label{min-width:0;flex:1 1 45%}
+ .strategyReports .srCards{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .strategyReports .srCards>div:last-child{grid-column:1/-1}
+ .strategyReports .srTools{gap:.55rem}
+ .strategyReports .srDialog{padding:.75rem}
+}

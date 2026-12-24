@@ -1,0 +1,59 @@
+.risk-insights{display:grid;gap:14px;min-width:0;color:#23314d;font-size:14px;line-height:1.45;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.risk-insights :is(.ri-card,.ri-stats>div){padding:16px 18px;min-width:0;border:1px solid #e1e6f4;border-radius:12px;background:white}
+.risk-insights .ri-heading h3,#portal .risk-insights .ri-heading h3{font-size:16px;margin:0;line-height:1.35}
+.risk-insights .ri-heading+*{margin-top:10px}
+.risk-insights small,#portal .risk-insights small{font-size:12.5px;color:#51617b;line-height:1.4}
+.risk-insights .ri-heading small,.risk-insights .ri-table small{display:block;margin-top:4px}
+.risk-insights .ri-stats,.risk-insights .ri-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.risk-insights .ri-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,370px),1fr))}
+.risk-insights .ri-stats>div{display:grid;align-content:start;gap:4px}
+.risk-insights .ri-stats strong{font-size:24px;line-height:1.2;color:#4b43b1}
+.risk-insights .ri-stats>div:nth-child(even) strong{color:#a63025}
+.risk-insights .ri-line{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
+.risk-insights .ri-line>*{margin:0}
+.risk-insights .ri-toggle{display:flex;gap:3px;background:#f0f2fb;padding:4px;border-radius:9px}
+.risk-insights button{cursor:pointer;font:inherit;line-height:1.35;min-width:0}
+.risk-insights .ri-toggle button{font-size:13px;font-weight:650;padding:7px 12px;background:transparent;color:#4a5371;border:0;border-radius:6px}
+.risk-insights .ri-toggle button[aria-pressed=true]{color:white;background:#5147b4}
+.risk-insights .ri-matrix-box{display:grid;grid-template-columns:minmax(250px,.85fr) minmax(330px,1.45fr);gap:clamp(12px,2vw,32px);align-items:center;margin-top:16px}
+.risk-insights .ri-chart{display:grid;gap:10px;align-items:center}
+.risk-insights .ri-donut{width:125px;aspect-ratio:1;display:grid;place-items:center;border-radius:50%;justify-self:center;background:#ebedf8}
+.risk-insights .ri-donut>div{display:grid;align-content:center;justify-items:center;border-radius:50%;width:75%;height:75%;background:#fff;color:#4b5371;font-size:12px}
+.risk-insights .ri-donut b{font-size:28px;line-height:1.15;color:#5146b0}
+.risk-insights .ri-legend button{display:grid;align-items:center;grid-template-columns:10px minmax(90px,1fr) 47px 30px 55px;gap:6px;background:white;color:#273653;border:none;width:100%;padding:6px;font-size:13px;text-align:left}
+.risk-insights .ri-legend button :is(strong,span:last-child){text-align:right}
+.risk-insights .ri-legend button i{background:var(--level);width:10px;height:10px;border-radius:50%}
+.risk-insights .ri-legend button:is([aria-pressed=true],:enabled:hover){background:#f0efff}
+.risk-insights .ri-map{display:grid;grid-template-columns:1.35fr repeat(5,minmax(0,1fr));gap:3px;border-radius:9px;overflow:hidden}
+.risk-insights .ri-map>span,.risk-insights .ri-map button{display:grid;place-content:center;min-height:49px;padding:6px;border-radius:3px;white-space:pre-line;text-align:center}
+.risk-insights .ri-map>span{display:block;align-content:center;background:#152d55;color:#fff;font-size:12px;font-weight:600}
+.risk-insights .ri-map button,.risk-insights .ri-score{background:var(--level);color:#15283d;border:0;font-size:16px;font-weight:750}
+.risk-insights :is(.ri-map button,.ri-score)[data-level=A]{color:white}
+.risk-insights :is(.ri-map button,.ri-score)[data-level=B]{color:#161830;background:#ff6941}
+.risk-insights .ri-score{display:inline-block;border-radius:6px;padding:4px 8px;white-space:nowrap;font-size:13px}
+.risk-insights :is(.ri-map,.ri-legend) button:disabled{cursor:default;opacity:1;filter:none}
+.risk-insights .ri-map button:is([aria-pressed=true],:enabled:hover,:focus-visible){box-shadow:inset 0 0 0 2px white,inset 0 0 0 5px #142242}
+.risk-insights .ri-selection:not(:empty){padding-top:16px}
+.risk-insights .ri-link{color:#4a3fad;font-weight:650;background:none;padding:3px 0;text-align:left;white-space:normal;border:0}
+.risk-insights .ri-link:hover{text-decoration:underline}
+.risk-insights .ri-table{overflow-x:auto;max-height:360px}
+.risk-insights .ri-table table{width:100%;min-width:560px;border-collapse:collapse;font-size:13px}
+.risk-insights .ri-table :is(td,th){text-align:left;padding:9px;white-space:normal;border-bottom:1px solid #e4e8f3}
+.risk-insights .ri-table th{position:sticky;top:0;background:#f2f4fb;color:#243450;z-index:1}
+.risk-insights .ri-table td:first-child{max-width:420px}
+.risk-insights .ri-brief{background:#f6f5ff;border-color:#dad6fa}
+.risk-insights .ri-brief p{margin:7px 0 0}
+.risk-insights .ri-compare{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:16px}
+.risk-insights .ri-compare strong{display:block;margin:3px 0 7px;font-size:17px}
+.risk-insights .ri-track{height:8px;background:#e9edf5;border-radius:6px;overflow:hidden}
+.risk-insights .ri-track i{display:block;height:100%;background:var(--level,#655aca);border-radius:6px}
+.risk-insights .ri-compare .ri-track:first-of-type{margin-bottom:4px;opacity:.56}
+.risk-insights .ri-bars{max-height:270px;overflow:auto;padding-right:5px}
+.risk-insights .ri-bars>div{display:grid;align-items:center;grid-template-columns:minmax(0,1.25fr) minmax(70px,1fr) auto;gap:14px;margin:8px 0;font-size:13px}
+.risk-insights .ri-bars strong{min-width:2ch;text-align:right}
+.risk-insights .ri-trend{display:flex;align-items:center;gap:10px}
+.risk-insights .ri-trend .ri-track{flex:1 1 54px}
+.risk-insights td:nth-child(3) .ri-track{--level:#14776b}
+@media(max-width:1020px){.risk-insights .ri-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.risk-insights .ri-matrix-box{grid-template-columns:minmax(0,1fr)}.risk-insights .ri-chart{grid-template-columns:minmax(140px,.75fr) minmax(0,1fr)}}
+@media(max-width:650px){.risk-insights .ri-chart{grid-template-columns:minmax(0,1fr)}.risk-insights .ri-map>span>span{display:none}.risk-insights .ri-map>span,.risk-insights .ri-map button{padding:3px;font-size:12px}.risk-insights :is(.ri-card,.ri-stats>div){padding:10px}.risk-insights .ri-legend button{grid-template-columns:10px 1fr 39px 25px 44px;gap:4px;font-size:12px}.risk-insights .ri-stats{font-size:13px}.risk-insights .ri-stats strong{font-size:20px}}
+@media print{.risk-insights,.risk-insights *{print-color-adjust:exact;-webkit-print-color-adjust:exact}.risk-insights .ri-table,.risk-insights .ri-bars{max-height:none;overflow:visible}.risk-insights .ri-card{break-inside:avoid}.risk-insights .ri-toggle{display:none}}

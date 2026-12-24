@@ -1,0 +1,104 @@
+.fenFrame{overflow:auto;max-height:76vh;border:1px solid #d9dff5;border-radius:14px;margin:16px 0;background:white}
+.fenFrame svg{display:block;max-width:none;margin:auto}
+.fenHead{position:sticky;top:0;display:flex;margin:auto;background:#514ca0;color:white;z-index:1}
+.fenHead strong{flex:1;text-align:center;padding:13px 4px;font-size:inherit;color:white;border-right:1px solid #ffffff40}
+.fenTree{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:21px 0;position:relative}
+.fenTree:before{content:'';position:absolute;top:10px;left:12%;right:12%;border-top:2px solid #c5c6ed}
+.fenTree article{position:relative;border-left:2px solid #c5c6ed;padding-left:10px}
+.fenTree article:before{position:absolute;content:'';height:12px;left:48%;top:-11px;border-left:2px solid #c5c6ed}
+.fenTree h3,.fenBoss{background:#5751ac;color:white!important;border-radius:10px;margin:0!important;padding:14px;text-align:center;font-size:15px!important}
+.fenBoss{width:fit-content;margin:auto!important;box-shadow:0 12px 0 -5px #c5c6ed}
+.fenTree section{padding:12px;background:#f2f4ff;margin-top:12px;border-radius:10px;overflow-wrap:anywhere}
+.fenTree small{display:block;margin-top:6px}
+@media(max-width:960px){.fenTree{grid-template-columns:1fr 1fr}.fenTree:before,.fenTree article:before{display:none}}
+@media(max-width:560px){.fenTree{grid-template-columns:1fr}}
+
+.fenHead{font-size:14px;overflow-wrap:anywhere}.fenFrame.fit{max-height:none}
+#portal .expense{margin:20px 0 28px}
+#portal .expense .scroll{border-radius:12px;border:1px solid #dfe3f4;max-height:none}
+#portal .expense :is(th,td):not(:first-child){text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+#portal .expense td:first-child{background:#eff8f5;color:#19564a;font-weight:600}
+#portal .expense tbody tr:last-child td{background:#50489e;color:white;font-weight:700}
+#portal .expense progress{width:clamp(60px,10vw,160px);height:10px;margin-right:14px;accent-color:#5751ac}
+#portal .expense td span{display:inline-block;min-width:44px}
+@media(max-width:680px){#portal .expense progress{display:none}#portal .expense :is(td,th){font-size:12px;padding:10px 4px;min-width:0;white-space:normal;overflow-wrap:anywhere}#portal .expense td:first-child{min-width:0}}
+.recordStamp{display:block;color:#514c89!important;font-size:.83rem;line-height:1.55;margin:6px 0 14px;font-weight:600}
+.pageStamp{font-size:.8rem;color:#555d79;display:block;text-align:right;margin:8px 0 12px}
+#portal .recordIndex{display:flex;align-items:center;gap:14px;border-bottom:1px solid #dfe3f2;flex-wrap:wrap;padding:10px 0}
+#portal .recordIndex .recordStamp{margin:0}
+.publicSite footer.wrap{padding-bottom:90px}
+#portal .serviceStandards table{table-layout:fixed}
+#portal .serviceStandards th{background:#514b9d;color:white;white-space:normal}
+#portal .serviceStandards :is(th,td){overflow-wrap:anywhere;vertical-align:middle}
+#portal .serviceStandards :is(th,td):first-child{min-width:0;width:8%;text-align:center}
+#portal .serviceStandards th:nth-child(2){width:33%}
+#portal .serviceStandards th:last-child{width:19%}
+#portal .serviceStandards td:last-child{text-align:center;color:#40388c;font-weight:700}
+#portal .serviceStandards tbody tr:nth-child(even){background:#f4f5ff}
+#portal .serviceStandards .scroll{max-height:none;border-radius:12px}
+#portal .serviceStandards address{white-space:pre-line;overflow-wrap:anywhere;font-style:normal;line-height:1.8}
+@media(max-width:700px){#portal .serviceStandards table{min-width:670px}}
+#portal .unitLink{flex-wrap:wrap;gap:5px}
+#portal .unitLink small:last-child{flex-basis:100%;white-space:normal;color:#62677d;font-size:12px;font-weight:500}
+#portal summary .recordStamp{font-size:12px;margin:4px 0 0}
+.pageStamp[hidden]{display:none}
+#portal .budgetComparison td{vertical-align:middle}
+#portal .budgetComparison td:not(:first-child){font-variant-numeric:tabular-nums}
+#portal .budgetComparison td small{color:#59617c;line-height:1.45;margin-top:5px}
+#portal .budgetComparison .budgetRate{min-width:154px}
+#portal .budgetComparison .rateLine{display:flex;align-items:center;gap:8px}
+#portal .rateLine strong{font-size:.95rem;min-width:54px;text-align:right}
+#portal .rateLine progress{width:100%;min-width:55px;height:9px;flex:1}
+#portal .physical{--budgetColor:#087869;color:#066457}
+#portal .financial{--budgetColor:#7264d2;color:#51459d}
+#portal .rateLine progress::-webkit-progress-value{background:var(--budgetColor)}
+#portal .rateLine progress::-moz-progress-bar{background:var(--budgetColor)}
+#portal .budgetComparison .scroll{max-height:none}
+#portal .budgetComparison td button{text-align:left}
+#portal .budgetComparison th{white-space:normal}
+#portal .budgetComparison{container-type:inline-size}
+@container (max-width: 850px){
+ #portal .budgetComparison :is(table,tbody){display:block}
+ #portal .budgetComparison thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ #portal .budgetComparison tbody tr{display:grid;grid-template-columns:1fr 1fr;border:1px solid #dedff2;border-radius:12px;margin:10px 0;padding:8px}
+ #portal .budgetComparison tbody tr td{display:block;padding:7px;min-width:0;border:none}
+ #portal .budgetComparison td:first-child,#portal .unitComparison td:nth-child(2),#portal .unitComparison td:nth-child(5){grid-column:1/-1}
+ #portal .budgetComparison td:not(:first-child):before{content:attr(data-label);display:block;font-size:12px;color:#555d79;margin-bottom:5px}
+ #portal .budgetComparison .rateLine{display:grid;gap:6px}
+ #portal .rateLine strong{text-align:left}
+}
+#portal .goalComparison .budgetRate{vertical-align:top;padding-top:1.25rem}
+#portal .staffTeam{width:100%;padding:13px 8px;background:#554fab;color:white;min-height:92px;line-height:1.35;font-weight:700;border-radius:12px}
+#portal .staffTeam:hover{background:#413b92}
+#portal .staffTeam small{color:#efedff;font-weight:500}
+#portal .staffUnit{width:100%;display:block;background:transparent;padding:0;color:#293650;text-align:left;font-size:15px;line-height:1.4}
+#portal .staffUnit small{font-weight:400}
+#portal .staffUnit span{display:block;color:#51469f;font-size:13px;margin-top:8px}
+#portal .staffUnit:hover span{text-decoration:underline}
+.teamRoster details{margin:10px 0;border:1px solid #dce0f3;border-radius:14px;overflow:hidden}
+.teamRoster summary{padding:15px;background:#f3f5ff;cursor:pointer;color:#443c98;line-height:1.45}
+.teamRoster summary :is(span,small){display:block;font-size:14px;font-weight:400;color:#344260;overflow-wrap:anywhere}
+.teamRoster summary small{color:#565c73;margin:2px 0 8px}
+.teamRoster summary strong{font-size:17px}
+.teamRoster .jobDescription{padding:16px;line-height:1.55}
+.teamRoster .jobDescription p{margin:4px 0 12px}
+@media(max-width:960px){#portal .fenTree{grid-template-columns:1fr 1fr!important}}
+@media(max-width:560px){#portal .fenTree{grid-template-columns:1fr!important}}
+#portal .copyHeading{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:6px 0 12px}
+#portal .copyHeading h1{margin:0;overflow-wrap:anywhere}
+#portal .pageIntro,.civicIdentity p{white-space:pre-line;overflow-wrap:anywhere}
+#portal .civicIdentity{display:grid;grid-template-columns:1fr 1fr;gap:20px 32px;margin:20px 0;background:linear-gradient(115deg,#fff,#f5f6ff);border-top:4px solid #6d64c9}
+#portal .civicIdentity :is(div:nth-child(3),small){grid-column:1/-1}
+#portal .civicIdentity h2{font-size:1.15rem;color:#494293;margin:0 0 8px}
+#portal .civicIdentity p{margin:0;line-height:1.65}
+#portal .civicIdentity ul{display:flex;gap:8px;flex-wrap:wrap;padding:0;margin:10px 0 0;list-style:none}
+#portal .civicIdentity li{padding:7px 12px;border-radius:9px;background:#e9ebfc;color:#36386c;font-size:14px;font-weight:600;overflow-wrap:anywhere}
+#portal .civicIdentity small{color:#565d77}
+.copyEditor,.copyEditor form,.copyEditor label{display:grid;gap:12px;min-width:0}
+.copyEditor label{gap:6px;font-weight:600}
+.copyEditor :is(select,textarea){width:100%;min-width:0;max-width:100%;background:white;color:#283650;border:1px solid #bec4e2;padding:10px;border-radius:8px;font:400 15px/1.5 system-ui}
+.copyEditor .tabs{display:flex;gap:10px;flex-wrap:wrap}
+.copyEditor textarea{resize:vertical}
+.copyEditor [role=status]{font-weight:600;color:#3c398b}
+.copyEditor small{color:#535b74}
+@media(max-width:660px){#portal .civicIdentity{grid-template-columns:1fr}}

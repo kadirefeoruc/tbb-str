@@ -1,0 +1,108 @@
+/* Shared screen density. Preserve print sizes, chart geometry and touch targets. */
+@media screen {
+ :root{font-size:90%;--bar:56px;--side:56px;--gap:clamp(10px,1vw,16px)}
+ body{line-height:1.45}
+ main.wrap{padding-block:14px}
+ .pageStamp{margin:2px 0 8px;font-size:12px}
+ .glyph,#navigation .glyph{width:18px;height:18px}
+ .quick .glyph{width:16px;height:16px}
+ #navigation.wrap{padding:9px 7px;gap:3px}
+ #navigation.wrap button{min-height:39px;gap:17px;padding:9px 12px;border-radius:8px;font-size:13px;white-space:normal;text-align:left;line-height:1.3}
+ #navigation.wrap button .glyph{flex:0 0 18px}
+ .top .brand svg{width:30px;height:30px}
+ .crumb{font-size:13px;line-height:1.25}
+ #portal h1{font-size:clamp(21px,1.85vw,28px);line-height:1.22}
+ #portal h2,.card h2{font-size:1.18rem;line-height:1.35;margin-bottom:.7rem}
+ .card h3,#portal h3{font-size:1.05rem}
+ .sheet,.card,.block,#portal>details,.gauge{border-radius:12px}
+ .gauge{min-height:100px;padding:12px}
+ .gaugeText b{font-size:clamp(13px,1vw,16px);overflow-wrap:anywhere}
+ #portal .gaugeText small{font-size:12px}
+ .arc{width:clamp(56px,5vw,86px)}
+ .arc strong{font-size:clamp(14px,1.05vw,18px)}
+ .monthly .m-areas button strong{font-size:1.5rem}
+ .plan table,#portal table,.sideView table{font-size:.93rem;line-height:1.4}
+ #portal :where(table:not(.riskGrid)) :is(th,td),.plan :is(th,td),.sideView :is(th,td){padding:.6rem .65rem}
+ #portal th,.plan th{font-size:.89rem}
+ #portal small,.recordStamp,.monthly label{font-size:max(.85rem,12px)}
+ #flows .row{row-gap:6px}
+ #flows :is(button,select,input){font-size:.92rem}
+ #flows summary,.plan summary{line-height:1.45}
+ #portal .townIntro h1{font-size:clamp(25px,2.8vw,39px)}
+ .townIntro p{font-size:15px}
+ .shortcuts svg.glyph{width:27px;height:27px}
+ .shortcuts button{font-size:13px;gap:7px;overflow-wrap:anywhere}
+ #portal .metricBox h3,#portal .deptBtn h3{font-size:17px}
+ .metricBox p,.newsItem{font-size:14px;line-height:1.5}
+ .newsItem{padding:13px 14px}
+ .civicBar strong{font-size:19px}
+ #user-admin-content>[data-admin-status]:empty{display:none}
+ #user-admin-content>[data-reload]{margin:8px 0}
+ #user-admin-content>details,.plan details{margin-top:.7rem;padding-top:.7rem}
+ #user-admin .accounts{border:1px solid var(--line);border-radius:9px}
+ #user-admin .accounts table{min-width:850px;font-size:13px}
+ #user-admin .accounts :is(th,td){text-align:left;vertical-align:middle;padding:9px 10px}
+ #user-admin .accounts th{font-size:12.5px;font-weight:650}
+ #user-admin .accounts th small{display:block;font-size:11.5px;font-weight:500;color:#535e7e}
+ #user-admin .accounts td:first-child{font-weight:600;max-width:17em;overflow-wrap:anywhere}
+ #user-admin .accounts td:nth-child(3){max-width:14em}
+ #user-admin .accounts td:is(:nth-child(2),:nth-child(4),:nth-child(5),:last-child){white-space:nowrap;font-variant-numeric:tabular-nums}
+ #user-admin .accounts :is(select,input,button){font:inherit;font-size:12.5px;border-radius:6px;padding:5px 7px;margin:0;vertical-align:middle;height:32px}
+ #user-admin .accounts :is(select,input){color:#253352;border:1px solid #bbc4db;background:white}
+ #user-admin .accounts input{width:5.5em}
+ #user-admin .accounts button{font-weight:550;background:#eeedff;color:#483fad}
+ #user-admin .accounts button+button,#user-admin .accounts .saveField{margin-left:5px}
+ #user-admin .accounts .saveField{width:32px;position:relative}
+ .saveField span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .saveField svg{display:block;width:16px;height:16px}
+ #user-admin .accounts .removeAccount{background:#fff1f3;color:#a32840}
+ #user-admin .accounts button:hover{background:#dfdcff}
+ #user-admin .accounts .removeAccount:hover{background:#ffdee4}
+ #user-admin .accounts button:disabled{opacity:.6}
+}
+@media screen and (min-width:761px){
+ .top .brand{font-size:15px;gap:8px}
+ .top>div.wrap{gap:12px}
+ .quick select,.top #logout,.top #signin{font-size:13px;padding:7px 11px}
+ .card,.block,#portal>details{padding:1.1rem}
+ .sheet{padding:clamp(13px,1.25vw,21px)}
+ .loginForm input{font-size:15px;padding:11px}
+ #civicNav{padding-block:12px}
+ #civicNav .civicBrand{font-size:18px}
+ .civicBrand svg{width:37px;height:37px}
+ #civicNav nav button,#civicNav summary{font-size:14px;padding:9px 8px}
+ .shortcuts{padding-block:15px}
+}
+@media screen and (min-width:981px){
+ .quick .topIcon:first-of-type{font-size:13px;padding:7px 12px}
+}
+@media screen and (max-width:760px){
+ :root{font-size:93.75%}
+ .shortcuts svg.glyph{width:23px;height:23px}
+ .shortcuts button{font-size:12px}
+ #navigation.wrap button{min-height:44px}
+}
+@media screen and (max-width:980px){
+ #user-admin .accounts{max-height:none;border:0}
+ #user-admin .accounts :is(table,tbody){display:block;min-width:0;width:100%}
+ #user-admin .accounts thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ #user-admin .accounts tr{display:block;padding:8px 11px;margin-bottom:12px;border:1px solid var(--line);border-radius:10px}
+ #user-admin .accounts tr td:nth-child(n){display:flex;align-items:center;flex-wrap:wrap;gap:5px;max-width:none;text-align:left;padding:6px 0;white-space:normal;border-color:var(--line)}
+ #user-admin .accounts td[data-field]::before{content:attr(data-field);margin-right:auto;font-size:12px;color:#535e7e}
+ #user-admin .accounts tr td:first-child{font-size:15px;color:#423a99}
+ #user-admin .accounts tr td:last-child{border:0}
+ #user-admin .accounts :is(button,select,input){height:40px;font-size:14px}
+ #user-admin .accounts .saveField{width:40px;padding:11px;margin:0}
+ #user-admin .accounts input{font-size:16px}
+}
+@media screen {
+ #navigation.wrap button span{flex:0 0 172px}
+}
+@media screen and (min-width:355px) and (max-width:400px){
+ .quick select{max-width:94px}
+}
+@media screen and (max-width:354px){
+ .quick select{max-width:82px;padding-inline:3px}
+ .top .brand svg{width:24px;height:24px}
+ .quick .topIcon:first-of-type{padding:5px}
+}
