@@ -23,7 +23,7 @@ export function unitAttainment(d,records,measure){
 }
 export function strategicMeasure(g,results,period){
  const model=period==='model';
- const row=results.find(r=>r.report_year+'-'+r.quarter===period&&r.code==='PG'+g.code.slice(1)+'.1');
+ const row=results.find(r=>r.report_year+'-'+r.quarter===period&&r.code===(g.performanceCode??'PG'+g.code.slice(1)+'.1'));
  const target=model?g.annual[2026]:row?.period_target,value=model?g.value:row?.realized;
  return {value,target,score:attainment(value,target,g.lower)};
 }

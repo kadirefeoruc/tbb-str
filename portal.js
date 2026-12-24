@@ -1,9 +1,9 @@
-import {publicYearPage,preferredYear} from './public-year.js?v=route66';
+import {publicYearPage,preferredYear} from './public-year.js?v=plan69';
 import {periods,showPeriod,newPeriod} from './plan-entry.js?v=risk55';
-import {strategyEditor,mergeStrategy} from './strategy-editor.js?v=route66';
-import {strategyReports} from './strategy-reports.js?v=route66';
-import {periodSummary} from './strategy-summary.js?v=route66';
-import {strategyRows} from './strategy-model.js?v=route66';
+import {strategyEditor,mergeStrategy} from './strategy-editor.js?v=plan69';
+import {strategyReports} from './strategy-reports.js?v=plan69';
+import {periodSummary} from './strategy-summary.js?v=plan69';
+import {strategyRows} from './strategy-model.js?v=plan69';
 const reports={annualReport:'annual',goalReport:'goals',performanceReport:'performance',budgetReport:'budget',comparison:'comparison'};
 const inputAreas={monthly:'plan',controlMonth:'control',riskMonth:'risk',budgetEntry:'budget',processMonth:'process'};
 const monthlyPages={planning:'planning',queue:'queue',extraTime:'time',report:'report',settings:'roles'};
@@ -13,23 +13,23 @@ import {hierarchy} from './hierarchy.js?v=route66';
 import {orgSlug,superior,groups as orgGroups} from './organization.js?v=org39';
 import {editTree,previewTree,validateChart} from './org-tree.js?v=org42';
 import {previewDoc,editDoc} from './unit-docs.js?v=route65';
-import {buildInstitution,reference,types,firstDay,checkDocument,restoredTree} from './institution.js?v=route66';
+import {buildInstitution,reference,types,firstDay,checkDocument,restoredTree} from './institution.js?v=plan69';
 import {revisionPanel} from './revision-panel.js?v=org42';
 import {workspaceViews,menuGroups,reviewAccess,navigation,helpBar} from './navigation.js?v=action61';
-import {workspace} from './workspace.js?v=workshop67';
+import {workspace} from './workspace.js?v=plan69';
 import {catalogRisk} from './flow-risk.js?v=route66';
 import {riskBridge} from './risk-link.js?v=workshop67';
 import {pageModel,identity,editCopy,isPageText} from './page-copy.js?v=str41';
-import {attainment,unitAttainment,unitMeasures,summarize,strategicMeasure,overview} from './budget-progress.js?v=denk31';
+import {attainment,unitAttainment,unitMeasures,summarize,strategicMeasure,overview} from './budget-progress.js?v=plan69';
 import {publicGuide} from './public-guide.js?v=menu60';
 import {breakdown} from './expenses.js?v=cost25';
 import {lanes} from './lanes.js?v=route66';
 import {sequence} from './fen.js?v=route65';
 import {unitLabel,managerLabel,contact,contactCard,civicNav,publicPage,editorial} from './civic.js?v=menu60';
-import {components,assignmentText,tasks} from './workshop.js?v=route66';
+import {components,assignmentText,tasks} from './workshop.js?v=plan69';
 import {conditions as rules} from './conditions.js';
-import {directory,deputies,allocation} from './directorates.js?v=route66';
-import {goals as baseGoals,objectives as baseObjectives} from './plan-data.js';
+import {directory,deputies,allocation} from './directorates.js?v=plan69';
+import {goals as baseGoals,objectives as baseObjectives} from './plan-data.js?v=plan69';
 import {examples,latest,measure,categories} from './flow-model.js?v=route66';
 import {draw} from './flow-drawing.js?v=route66';
 
@@ -377,7 +377,7 @@ export function createPortal(request){
   if(isMonth(view)||view==='publicActions'){
    const host=box(root,'monthly-host');
    host.textContent='İzleme ekranı yükleniyor.';
-   return import('./monthly.js?v=route66').then(module=>{
+   return import('./monthly.js?v=plan69').then(module=>{
     if(!host.isConnected)return;
     host.replaceChildren();
     if(view!=='publicActions'&&session)return module.monthly(host,request,session,people,records,manager,{
@@ -1217,7 +1217,8 @@ export function createPortal(request){
    const list=goals.filter(g=>g.code.startsWith('H'+(i+1)+'.'));
    goalTable(card,list);
    const details=disclosure(card,'Yıllık hedef değerleri');
-   table(details,['Kod',2025,2026,2027,2028,2029],list.map(g=>[g.code,...Object.values(g.annual).map(v=>fmt(v)+' '+g.unit)]));
+   el(details,'p','2024 başlangıç değerleri ve Kasım 2026 sonuçları eğitim için temsilidir. Hedef ilerlemesi sonuç göstergesinden hesaplanır.');
+   table(details,['Kod','Tür','Gösterge','Birim','2024 baz',2025,2026,2027,2028,2029,'Kasım 2026'],list.flatMap(g=>(g.indicators||[{...g,type:'Sonuç'}]).map(m=>[m.code,m.type,m.kpi,m.unit,m.baseline==null?'—':fmt(m.baseline),...Object.values(m.annual).map(v=>fmt(v)),m.value==null?'—':fmt(m.value)])));
   }
  }
  function rateLabel(value){

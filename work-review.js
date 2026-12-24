@@ -1,10 +1,10 @@
 import {actionRound} from './action-round.js?v=metrics63';
 import {evidenceArchive,evidenceList} from './evidence.js?v=risk55';
 import {conditions} from './conditions.js';
-import {components} from './workshop.js?v=route66';
+import {components} from './workshop.js?v=plan69';
 import {exportTables} from './monthly-export.js?v=risk55';
 import {renderActions,controlCheck,actionCheck} from './control-entry.js?v=metrics63';
-import {riskError,responses} from './risk-entry.js?v=workshop67';
+import {riskError,responses} from './risk-entry.js?v=plan69';
 
 const normal=s=>String(s??'').trim().replace(/\s+/g,' ').toLocaleLowerCase('tr');
 const date=s=>s?new Date(s).toLocaleDateString('tr-TR',{timeZone:'Europe/Istanbul'}):'—';

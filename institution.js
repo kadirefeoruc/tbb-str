@@ -1,4 +1,4 @@
-import {directory,deputies} from './directorates.js?v=route66';
+import {directory,deputies} from './directorates.js?v=plan69';
 import {initialChart,chartError} from './organization.js?v=org39';
 import {upgradeChart,padChart,validateChart} from './org-tree.js?v=org42';
 import {seedDoc,docError} from './unit-docs.js?v=route65';

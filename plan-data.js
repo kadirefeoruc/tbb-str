@@ -1,190 +1,75 @@
-// Education reference from migration 005. November values are simulated.
-export const goals = [
- {
-  "code": "H1.1",
-  "title": "Kaldırımları zamanında onarmak",
-  "kpi": "İlk bildirimden sonra 48 saatte tamamlanan kaldırım onarımları (%)",
-  "annual": {
-   "2025": 80,
-   "2026": 85,
-   "2027": 87,
-   "2028": 90,
-   "2029": 92
-  }
- },
- {
-  "code": "H1.2",
-  "title": "Mahalleler arası farkı azaltmak",
-  "kpi": "Kuzey ve diğer mahallelerin zamanında onarım oranları arasındaki fark (en çok, yüzde puan)",
-  "annual": {
-   "2025": 25,
-   "2026": 22,
-   "2027": 18,
-   "2028": 12,
-   "2029": 5
-  }
- },
- {
-  "code": "H1.3",
-  "title": "Engelsiz ulaşımı artırmak",
-  "kpi": "Yıl içinde erişilebilir hale getirilen yaya yolu uzunluğu (km)",
-  "annual": {
-   "2025": 3,
-   "2026": 4,
-   "2027": 5,
-   "2028": 6,
-   "2029": 7
-  }
- },
- {
-  "code": "H1.4",
-  "title": "Parkları güvenli tutmak",
-  "kpi": "72 saat içinde giderilen oyun ve aydınlatma ekipmanı arızaları (%)",
-  "annual": {
-   "2025": 70,
-   "2026": 75,
-   "2027": 82,
-   "2028": 88,
-   "2029": 95
-  }
- },
- {
-  "code": "H2.1",
-  "title": "Düzenli sokak temizliği sağlamak",
-  "kpi": "Programlanan günde temizlenen sokakların planlanan sokaklara oranı (%)",
-  "annual": {
-   "2025": 85,
-   "2026": 88,
-   "2027": 91,
-   "2028": 94,
-   "2029": 97
-  }
- },
- {
-  "code": "H2.2",
-  "title": "Atıkların ayrı toplanmasını yaygınlaştırmak",
-  "kpi": "Düzenli ambalaj atığı toplama hizmeti verilen mahalle sayısı",
-  "annual": {
-   "2025": 16,
-   "2026": 20,
-   "2027": 24,
-   "2028": 28,
-   "2029": 32
-  }
- },
- {
-  "code": "H2.3",
-  "title": "Yeşil alanları geliştirmek",
-  "kpi": "Yıl içinde halkın kullanımına açılan yeni yeşil alan (m²)",
-  "annual": {
-   "2025": 8000,
-   "2026": 9000,
-   "2027": 10000,
-   "2028": 12000,
-   "2029": 14000
-  }
- },
- {
-  "code": "H3.1",
-  "title": "Sosyal yardım kararlarını hızlandırmak",
-  "kpi": "On iş günü içinde karara bağlanan sosyal yardım başvuruları (%)",
-  "annual": {
-   "2025": 85,
-   "2026": 90,
-   "2027": 90,
-   "2028": 93,
-   "2029": 95
-  }
- },
- {
-  "code": "H3.2",
-  "title": "Kültür etkinliklerini yaygınlaştırmak",
-  "kpi": "Yılda en az dört ücretsiz kültür etkinliği düzenlenen mahalle sayısı",
-  "annual": {
-   "2025": 12,
-   "2026": 16,
-   "2027": 20,
-   "2028": 26,
-   "2029": 32
-  }
- },
- {
-  "code": "H3.3",
-  "title": "Salon tahsislerini kolaylaştırmak",
-  "kpi": "Beş iş günü içinde yanıtlanan salon tahsis talepleri (%)",
-  "annual": {
-   "2025": 75,
-   "2026": 80,
-   "2027": 85,
-   "2028": 90,
-   "2029": 95
-  }
- },
- {
-  "code": "H3.4",
-  "title": "Vatandaşa geri dönüşü hızlandırmak",
-  "kpi": "İş tamamlandıktan sonra bir iş günü içinde sonucu bildirilen başvurular (%)",
-  "annual": {
-   "2025": 75,
-   "2026": 80,
-   "2027": 87,
-   "2028": 92,
-   "2029": 97
-  }
- },
- {
-  "code": "H4.1",
-  "title": "Yapı denetimlerini artırmak",
-  "kpi": "Yıllık program kapsamında yerinde incelenen mevcut yapı sayısı",
-  "annual": {
-   "2025": 180,
-   "2026": 210,
-   "2027": 240,
-   "2028": 270,
-   "2029": 300
-  }
- },
- {
-  "code": "H4.2",
-  "title": "İş yeri denetimlerini sonuçlandırmak",
-  "kpi": "Verilen düzeltme süresi dolduktan sonra 10 iş gününde yeniden denetlenen iş yerleri (%)",
-  "annual": {
-   "2025": 70,
-   "2026": 80,
-   "2027": 90,
-   "2028": 95,
-   "2029": 100
-  }
- },
- {
-  "code": "H4.3",
-  "title": "Kiralama kararlarını zamanında almak",
-  "kpi": "Bitişinden en az 90 gün önce incelemeye alınan kira sözleşmeleri (%)",
-  "annual": {
-   "2025": 65,
-   "2026": 75,
-   "2027": 80,
-   "2028": 90,
-   "2029": 95
-  }
- },
- {
-  "code": "H4.4",
-  "title": "Kira gelirlerini düzenli tahsil etmek",
-  "kpi": "Yıl içinde vadesi gelen kira bedellerinin yıl sonuna kadar tahsil edilen kısmı (%)",
-  "annual": {
-   "2025": 84,
-   "2026": 87,
-   "2027": 90,
-   "2028": 93,
-   "2029": 96
-  }
- }
+// Training municipality. 2024 baselines, 2025–29 targets and simulated November 2026 results.
+export const objectives=['Kentsel altyapının güvenliğini, erişilebilirliğini ve hizmet kalitesini artırmak','Çevresel sürdürülebilirliği ve kentsel yaşam kalitesini geliştirmek','Sosyal belediyeciliği güçlendirmek ve toplumsal katılımı artırmak','Kent düzenini ve güvenliğini sağlamak, belediye varlıklarının yönetim etkinliğini artırmak'];
+// Keep existing PG identifiers for the same time series, including department aliases.
+const rows=[
+['H1.1','Yaya ulaşım altyapısının hizmet kalitesine ilişkin vatandaş memnuniyetini %65’ten %85’e yükseltmek',
+ [2,'Yaya altyapısından memnun olanların oranı','%',65,69,73,77,81,85,71],
+ [3,'Yenilenen kaldırım uzunluğu','km',10,12,14,16,18,20,12.8],
+ [1,'İlk bildirimden sonra 48 saatte tamamlanan kaldırım onarımları','%',76,80,85,87,90,92,78]],
+['H1.2','Mahalleler arasında altyapı hizmetlerinden yararlanma oranı farkını %50 azaltmak',
+ [1,'En yüksek ve en düşük erişim oranına sahip mahalleler arasındaki fark','puan',30,27,24,21,18,15,26],
+ [2,'Altyapı açığı giderilen öncelikli mahalle sayısı','mahalle',2,3,4,5,6,7,3],
+ [3,'Öncelikli mahallelerde süresinde tamamlanan altyapı işleri','%',60,65,70,75,80,85,68]],
+['H1.3','Erişilebilirlik standartlarına uygun yaya ulaşım altyapısının oranını %45’ten %80’e yükseltmek',
+ [2,'Standartlara uygun yaya yollarının toplam uzunluğa oranı','%',45,52,59,66,73,80,57],
+ [1,'Yıl içinde erişilebilir hâle getirilen yaya yolu uzunluğu','km',2,3,4,5,6,7,3.9],
+ [3,'İlk kontrolde erişilebilirlik şartlarını sağlayan yeni güzergâhlar','%',70,75,80,85,90,95,82]],
+['H1.4','Park ve kamusal açık alanların güvenlik standartlarına uygunluk oranını %70’ten %95’e yükseltmek',
+ [2,'Güvenlik kriterlerini sağlayan park ve açık alanların oranı','%',70,75,80,85,90,95,77],
+ [3,'Güvenlik denetimi yapılan farklı alan sayısı','alan',60,70,80,90,100,110,76],
+ [1,'72 saatte giderilen oyun ve aydınlatma ekipmanı arızaları','%',65,70,75,82,88,95,72]],
+['H2.1','Kentsel temizlik hizmetlerinden duyulan vatandaş memnuniyetini %68’den %90’a yükseltmek',
+ [2,'Temizlik hizmetlerinden memnun olanların oranı','%',68,72,76,81,86,90,74],
+ [3,'Tamamlanan sokak temizliği turu sayısı','tur',6000,6300,6600,6900,7200,7500,6140],
+ [1,'Programlanan günde temizlenen sokakların oranı','%',82,85,88,91,94,97,89]],
+['H2.2','Belediye sınırları içinde oluşan evsel atıkların geri kazanım oranını %15’ten %35’e yükseltmek',
+ [2,'Geri kazanılan evsel atığın toplam evsel atığa oranı','%',15,19,23,27,31,35,20],
+ [1,'Düzenli ambalaj atığı toplama hizmeti verilen mahalle sayısı','mahalle',12,16,20,24,28,32,21],
+ [3,'Ayrı toplanan atığın ayrıştırma tesisince kabul oranı','%',75,78,81,84,87,90,79]],
+['H2.3','Kişi başına düşen aktif yeşil alan miktarını %30 artırmak',
+ [2,'Kişi başına aktif yeşil alan','m²/kişi',5,5.3,5.6,5.9,6.2,6.5,5.5],
+ [1,'Yıl içinde halkın kullanımına açılan yeni yeşil alan','m²',8000,9000,10000,11000,12500,14000,9400],
+ [3,'Bakım standardını karşılayan aktif yeşil alanların payı','%',68,72,76,80,85,90,74]],
+['H3.1','Sosyal desteğe ihtiyaç duyduğu tespit edilen hanelerin sosyal yardımlardan yararlanma oranını %65’ten %90’a yükseltmek',
+ [2,'İhtiyaç sahibi haneler içinde yardım alanların oranı','%',65,70,75,80,85,90,72],
+ [3,'Sosyal incelemesi tamamlanan farklı hane sayısı','hane',3000,3300,3600,3900,4200,4500,3350],
+ [1,'On iş gününde karara bağlanan sosyal yardım başvuruları','%',79,85,90,92,94,95,82]],
+['H3.2','Belediyenin kültürel ve sanatsal faaliyetlerine katılan yıllık tekil katılımcı sayısını %40 artırmak',
+ [2,'Kültür ve sanat etkinliklerine katılan farklı kişi sayısı','kişi',20000,21600,23200,24800,26400,28000,21850],
+ [1,'Yılda en az dört ücretsiz kültür etkinliği düzenlenen mahalle sayısı','mahalle',10,13,16,21,26,32,15],
+ [3,'Etkinliklerden memnun kalan katılımcıların oranı','%',72,75,78,81,85,90,81]],
+['H3.3','Belediyeye ait kültürel ve sosyal tesislerin kapasite kullanım oranını %55’ten %80’e yükseltmek',
+ [2,'Kullanılan tesis saatlerinin kullanıma açık toplam saate oranı','%',55,60,65,70,75,80,61],
+ [3,'Kültürel ve sosyal tesislerde tamamlanan tahsis sayısı','tahsis',420,450,480,510,540,570,448],
+ [1,'Beş iş günü içinde yanıtlanan salon tahsis talepleri','%',70,75,80,85,90,95,83]],
+['H3.4','Vatandaş talep ve şikâyetlerinin çözüm sürecine ilişkin memnuniyet oranını %60’tan %85’e yükseltmek',
+ [2,'Başvurusunun çözüm sürecinden memnun olanların oranı','%',60,65,70,75,80,85,67],
+ [3,'Çözüme ulaştırılan başvuru sayısı','başvuru',16000,17000,18000,19000,20000,21000,17110],
+ [1,'İş bittikten sonra bir iş gününde sonucu bildirilen başvurular','%',70,75,80,87,92,97,84]],
+['H4.1','Afet ve yapı güvenliği açısından risk değerlendirmesi tamamlanan mevcut yapıların oranını %30’dan %80’e yükseltmek',
+ [2,'Risk değerlendirmesi tamamlanan yapıların toplam yapı stokuna oranı','%',30,40,50,60,70,80,46],
+ [1,'Yıllık program kapsamında yerinde incelenen mevcut yapı sayısı','yapı',150,180,210,240,270,300,204],
+ [3,'Teknik kontrolden ilk seferde geçen değerlendirme raporları','%',70,75,80,85,90,95,78]],
+['H4.2','Denetlenen iş yerlerinin ruhsat, hijyen ve faaliyet standartlarına uygunluk oranını %70’ten %90’a yükseltmek',
+ [2,'Geçerli tüm koşulları sağlayan denetlenmiş iş yerlerinin oranı','%',70,74,78,82,86,90,76],
+ [3,'Yıl içinde denetlenen farklı iş yeri sayısı','iş yeri',900,980,1060,1140,1220,1300,1002],
+ [1,'Düzeltme süresi bitince on iş gününde yeniden denetlenen iş yerleri','%',70,75,80,85,95,100,78]],
+['H4.3','Ekonomik olarak değerlendirilebilir belediye taşınmazları içinde atıl olanların oranını %30’dan %10’a düşürmek',
+ [2,'Ekonomik olarak değerlendirilebilir taşınmazların atıl kalma oranı','%',30,26,22,18,14,10,25],
+ [3,'Yıl içinde kullanıma veya kiraya verilen atıl taşınmaz sayısı','taşınmaz',6,8,10,12,14,16,8],
+ [1,'Bitişinden en az 90 gün önce incelemeye alınan kira sözleşmeleri','%',68,70,75,82,90,95,70]],
+['H4.4','Belediye taşınmazlarından kaynaklanan kira gelirlerinin tahsilat oranını %82’den %96’ya yükseltmek',
+ [1,'Yıl içinde vadesi gelen kira bedellerinin tahsilat oranı','%',82,84,87,90,93,96,86],
+ [2,'Tahsilat durumu kontrol edilen kira sözleşmesi sayısı','sözleşme',180,190,200,210,220,230,195],
+ [3,'Vadesinde tahsil edilen kira bedellerinin oranı','%',62,68,73,78,83,88,71]]
 ];
-export const objectives=['Yaya yollarını ve parkları güvenli ve erişilebilir kılmak','Mahalle temizliğini ve çevre kalitesini iyileştirmek','Sosyal destek ve kültür hizmetlerine erişimi artırmak','Kent düzenini ve belediye varlıklarını korumak'];
-const sample=[78,26,3.9,72,89,21,9400,82,15,83,84,204,78,70,86];
-goals.forEach((g,i)=>{
- g.value=sample[i];
- g.unit=['%','puan','km','%','%','mahalle','m²','%','mahalle','%','%','yapı','%','%','%'][i];
- g.lower=g.code==='H1.2';
+export const goals=rows.map(([code,title,...metrics])=>{
+ const indicators=metrics.map(([id,kpi,unit,baseline,...v],n)=>({
+  code:'PG'+code.slice(1)+'.'+id,kpi,unit,baseline,type:['Sonuç','Çıktı','Kalite'][n],
+  annual:Object.fromEntries(v.slice(0,5).map((x,i)=>[2025+i,x])),value:v[5],
+  lower:!n&&['H1.2','H4.3'].includes(code),
+  mode:unit==='%'?'percent':['puan','mahalle','m²/kişi','kişi','hane','alan','iş yeri','sözleşme'].includes(unit)?'last':'sum'
+ }));
+ const {kpi,unit,annual,value,lower}=indicators[0];
+ return {code,title:'2029 yılı sonuna kadar '+title+'.',kpi,unit,annual,value,lower,performanceCode:indicators[0].code,indicators};
 });

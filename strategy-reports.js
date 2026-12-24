@@ -1,7 +1,7 @@
-import {strategyRows} from './strategy-model.js?v=route66';
+import {strategyRows} from './strategy-model.js?v=plan69';
 import {strategyFile,displayValue as fmt} from './strategy-exports.js?v=route66';
-import {activityEditor,activityKey} from './strategy-editor.js?v=route66';
-import {value,modes,canonicalCode} from './monthly-model.js?v=route66';
+import {activityEditor,activityKey} from './strategy-editor.js?v=plan69';
+import {value,modes,canonicalCode} from './monthly-model.js?v=plan69';
 
 const titles={goals:'Stratejik plan izleme',performance:'Performans programı izleme',budget:'Bütçe izleme',comparison:'Performans ve bütçe karşılaştırması',annual:'Faaliyet raporu'};
 const months='Ocak Şubat Mart Nisan Mayıs Haziran Temmuz Ağustos Eylül Ekim Kasım Aralık'.split(' ');

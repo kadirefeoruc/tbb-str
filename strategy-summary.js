@@ -1,5 +1,5 @@
-import {strategyRows} from './strategy-model.js?v=route66';
-import {summarize} from './budget-progress.js?v=denk31';
+import {strategyRows} from './strategy-model.js?v=plan69';
+import {summarize} from './budget-progress.js?v=plan69';
 
 // Never insert sample data into a real period. A panel may use accepted results,
 // while the public portal receives only the published numeric observations.

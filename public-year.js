@@ -1,5 +1,5 @@
-import {attainment} from './budget-progress.js?v=denk31';
-import {publicYear} from './public-year-model.js?v=route66';
+import {attainment} from './budget-progress.js?v=plan69';
+import {publicYear} from './public-year-model.js?v=plan69';
 import {yearDocuments} from './year-documents.js?v=annual59';
 import {strategyFile} from './strategy-exports.js?v=route66';
 
@@ -28,7 +28,8 @@ export function preferredYear(view,news,registry){
 
 // Construct both the page and the printable version from the same public fields.
 // The archive of quarterly observations is separate from the annual calculation.
-export function yearSnapshot({view,year,news=[],registry={},results=[],goals,people}){
+import {goals as referenceGoals} from './plan-data.js?v=plan69';
+export function yearSnapshot({view,year,news=[],registry={},results=[],goals=referenceGoals,people}){
  const report=view==='annualReport',docs=yearDocuments(news,year);
  const quarters=results.filter(r=>+r.report_year===year&&[1,2,3,4].includes(+r.quarter))
   .sort((a,b)=>a.quarter-b.quarter||String(a.code).localeCompare(b.code,'tr',{numeric:true}));
@@ -88,7 +89,10 @@ export function yearSnapshot({view,year,news=[],registry={},results=[],goals,peo
   label=docs.performance?'Yayımlanan program':'Yıllık hedefler';
   if(model.goals.some(r=>r.source==='Stratejik plan'))notes.push('Program hedefi yayımlanmayan göstergelerde stratejik planın '+year+' hedefi gösterilir.');
   sections.push(group('İdare hedefleri',['Stratejik hedef','Performans göstergesi','Sorumlu müdürlük',year+' hedefi','Kaynak'],[24,31,18,13,14],
-   model.goals.map(r=>[goalName(r),r.name,unit(r),target(r),r.source])));
+   model.goals.flatMap(r=>{
+    const g=goals.find(g=>g.code===r.code);
+    return [[goalName(r),r.name,unit(r),target(r),r.source],...(g?.indicators?.slice(1)||[]).map(m=>[r.code+' · '+m.type,m.kpi,unit(r),target({...r,target:m.annual[year],measure:m.unit,lower:m.lower}),'Stratejik plan'])];
+   })));
   if(indicators.length)sections.push(group('Birim göstergeleri',['Müdürlük','Kod','Gösterge',year+' hedefi','Kaynak'],[18,16,37,14,15],
    indicators.map(r=>[unit(r),r.code,r.name,target(r),r.source])));
  }

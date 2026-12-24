@@ -1,5 +1,5 @@
 import {renderActions,actionCheck} from './control-entry.js?v=risk55';
-import {renderRisk,responses} from './risk-entry.js?v=workshop67';
+import {renderRisk,responses} from './risk-entry.js?v=plan69';
 import {loadRisk,roleFor} from './risk-link.js?v=workshop67';
 import {renderInsights,exportRiskReport} from './risk-insights.js?v=route66';
 
@@ -162,12 +162,13 @@ export function renderPlans(host,c){
    if(admin){
     const box=el(root,'details','','rpItem');box.open=true;
     el(box,'summary','2. tur · Stratejik hedefler ve risk önerileri');
-    el(box,'p','2026 yıllık hedefi ve kasım ayı temsili sonuçları. Sapma, gerçekleşen değerden hedef çıkarılarak hesaplanır. H1.2 için düşük değer daha iyidir.');
+    el(box,'p','2026 yıllık hedefi ve kasım ayı temsili sonuçları. Sapma, gerçekleşen değerden hedef çıkarılarak hesaplanır. H1.2 ve H4.3 için düşük değer daha iyidir.');
     for(const g of goals.filter(g=>lab.goals.includes(g.code))){
      const item=el(box,'details','','rpItem');
      const target=g.annual?.[2026],v=g.value,diff=Number.isFinite(v)?Number((v-target).toFixed(2)):NaN,fmt=n=>Number(n).toLocaleString('tr-TR');
      el(item,'summary',g.code+' · '+g.title+' · '+(Number.isFinite(diff)?'Hedef '+fmt(target)+' / Gerçekleşen '+fmt(v)+' '+g.unit+' / Sapma '+(diff>0?'+':'')+fmt(diff)+(g.unit==='%'?' yüzde puan':' '+g.unit):'Veri yok'));
-     el(item,'p',g.kpi);
+     el(item,'p','Sonuç · '+g.kpi);
+     for(const m of g.indicators?.slice(1)||[])el(item,'p',m.type+' · '+m.kpi+' · Hedef '+fmt(m.annual[2026])+' / Kasım '+fmt(m.value)+' '+m.unit);
      if(enabled){
       const idea=el(el(item,'label','Neden, risk olayı ve hedefe etkisi'),'textarea');
       idea.value=ideaDrafts.get(g.code)||'';

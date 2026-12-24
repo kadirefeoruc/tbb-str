@@ -1,5 +1,5 @@
 import {outputs} from './outcomes.js?v=route66';
-import {goals} from './plan-data.js';
+import {goals} from './plan-data.js?v=plan69';
 import {teams,mission,duty} from './fen.js?v=route65';
 import {units,examples} from './flow-model.js?v=route66';
 
@@ -63,7 +63,7 @@ for(const d of directory){
   const metric=r.data.metrics.find(m=>m.type===type);
   const factor=type==='Verimlilik'&&metric.unit==='saat'?60:1;
   const link=strategic[r.data.ref];
-  const target=link?goals.find(g=>g.code===link[0]).annual[2026]*link[1]:targets[i]/factor;
+  const target=link?goals.find(g=>g.code===link[0]).indicators.find(m=>m.code.endsWith(".1")).annual[2026]*link[1]:targets[i]/factor;
   return {ref:r.data.ref,type,target,lower:i===1,unit:metric.unit,baseUnit:metric.baseUnit,code:'BH-'+d.ref+'-'+(i+1),proof:outputs[d.id*5+i][1]};
  });
  d.kpis=d.registered.map((k,i)=>{

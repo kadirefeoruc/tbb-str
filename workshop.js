@@ -1,4 +1,4 @@
-import {directory} from './directorates.js?v=route66';
+import {directory} from './directorates.js?v=plan69';
 import {conditions} from './conditions.js';
 import {unitLabel} from './civic.js?v=menu60';
 

@@ -416,6 +416,7 @@ export function renderRisk(host,ctx){
       el(line,'b',g.code+' · ');line.append(g.kpi||g.title);
       if(g.annual?.[ctx.year]!=null)el(line,'small',ctx.year+' hedefi · '+g.annual[ctx.year]);
      }
+     for(const m of goal?.indicators?.slice(1)||[])el(kpi,'small',m.type+' · '+m.kpi+' · '+ctx.year+' hedefi '+m.annual[ctx.year]+' '+m.unit);
      if(n?.record)el(kpi,'small','Süreç kaydı · '+n.record);
      kpi.hidden=!kpi.childElementCount;
     }

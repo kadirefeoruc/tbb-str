@@ -1,5 +1,5 @@
 // Annual plan definitions are separate from the approved, dated measurements.
-import {baseItems,canonicalCode} from './monthly-model.js?v=route66';
+import {baseItems,canonicalCode} from './monthly-model.js?v=plan69';
 
 const years=[2025,2026,2027,2028,2029];
 const activityFields=[

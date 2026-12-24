@@ -3,9 +3,9 @@ import {controlProgress,progressRows} from './control-progress.js';
 import {assessmentTabs} from './prior-control.js';
 import {evidenceArchive} from './evidence.js?v=risk55';
 import {conditions} from './conditions.js';
-import {components,assignmentText} from './workshop.js?v=route66';
+import {components,assignmentText} from './workshop.js?v=plan69';
 import {menuGroups,reviewAccess} from './navigation.js?v=action61';
-import {baseItems,available,stateAt,canonicalCode,dueMonth} from './monthly-model.js?v=route66';
+import {baseItems,available,stateAt,canonicalCode,dueMonth} from './monthly-model.js?v=plan69';
 
 function el(parent,tag,text='',cls=''){
  const n=document.createElement(tag);n.className=cls;n.textContent=text;parent.append(n);return n;
@@ -379,17 +379,17 @@ export async function workspace(host,ctx,brief=false){
    const {controlEntry}=await import('./control-entry.js?v=risk55');
    if(host.isConnected)assessmentTabs(content,ctx,node=>controlEntry(node,{...ctx,mode:space}));
   }else if(view==='riskPlan'||view==='riskReport'){
-   const {renderPlans}=await import('./risk-plans.js?v=workshop67');
+   const {renderPlans}=await import('./risk-plans.js?v=plan69');
    if(host.isConnected)renderPlans(content,ctx);
   }else if(view==='riskEntry'){
    if(manager||reviewAccess(state).riskReview){
-    const {workReview}=await import('./work-review.js?v=workshop67');
+    const {workReview}=await import('./work-review.js?v=plan69');
     ctx.review=host=>workReview(host,{...ctx,kind:'risk',mode:'review'});
    }
-   const {renderRisk}=await import('./risk-entry.js?v=workshop67');
+   const {renderRisk}=await import('./risk-entry.js?v=plan69');
    if(host.isConnected)renderRisk(content,{...ctx,mode:view.slice(4).toLowerCase()});
   }else{
-   const {workReview}=await import('./work-review.js?v=workshop67');
+   const {workReview}=await import('./work-review.js?v=plan69');
    const kind=view.startsWith('control')?'control':'risk';
    if(host.isConnected)workReview(content,{...ctx,kind,mode:view.slice(kind.length).toLowerCase()});
   }

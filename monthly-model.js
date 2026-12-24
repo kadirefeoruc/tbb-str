@@ -1,6 +1,6 @@
-import {directory} from './directorates.js?v=route66';
+import {directory} from './directorates.js?v=plan69';
 import {examples, measure} from './flow-model.js?v=route66';
-import {goals} from './plan-data.js';
+import {goals} from './plan-data.js?v=plan69';
 export const areas={plan:'Performans programı',control:'İç kontrol uyum eylemleri',risk:'Risk kontrol eylemleri',process:'Süreç göstergeleri'};
 // Budget lines are institution-defined, not part of the historical 496-item catalogue.
 export const trackingAreas={...areas,budget:'Bütçe gerçekleşmeleri'};
@@ -24,8 +24,9 @@ const refs=['KFS 10.2','KFS 9.1','KFS 7.3','KFS 11.3','KFS 9.1','KOS 3.4','BİS 
 export function catalogue(){
  const items=[];
  for(const [i,g] of goals.entries()){
-  const mode=g.unit==='%'?'percent':g.unit==='mahalle'||g.unit==='puan'?'last':'sum';
-  items.push({code:'PG'+g.code.slice(1)+'.1',unit:owners[i],area:'plan',mode,name:g.kpi,measure:g.unit,lower:g.lower,goals:[g.code],annual:g.annual});
+  for(const m of [...g.indicators].sort((a,b)=>a.code.localeCompare(b.code))){
+   items.push({code:m.code,unit:owners[i],area:'plan',mode:m.mode,name:m.kpi,measure:m.unit,lower:m.lower,goals:[g.code],annual:m.annual});
+  }
  }
  const rows=examples();
  for(const d of directory){
