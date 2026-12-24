@@ -1,5 +1,5 @@
 import {conditions} from './conditions.js';
-import {actionCheck,renderActions} from './control-entry.js?v=risk55';
+import {actionCheck,renderActions} from './control-entry.js?v=metrics63';
 
 const status={empty:'Başlanmadı',draft:'Taslak',returned:'İade edildi',submitted:'Grupta',
  included:'Yönetici onayında',approved:'Onaylandı',unassigned:'Atama bekliyor',closed:'Kapalı'};
@@ -93,7 +93,7 @@ export function actionRound(host,ctx,approved,helpers){
    field(section,'Sorumlu müdürlük',unit(a.unit));
    if(a.partners?.length)field(section,'İş birliği',a.partners.map(unit).join(', '));
    field(section,'Beklenen çıktı',a.output);
-   field(section,'Performans göstergesi',a.indicator);
+   field(section,'Performans göstergeleri ve hedef değerleri',a.indicator);
    field(section,'Tamamlanma tarihi',a.due?.split('-').reverse().join('.'));
   }
   if(data.reason)field(parent,'Eylem önerilmeme gerekçesi',data.reason);
@@ -125,7 +125,7 @@ export function actionRound(host,ctx,approved,helpers){
    const alert=el(content,'p');alert.setAttribute('role','alert');
    function changed(){mark(true);alert.textContent='';reason.parentElement.hidden=!!actions.length}
    reason.oninput=changed;reason.parentElement.hidden=!!actions.length;
-   renderActions(form,actions,{people:units,unit:r.unit},changed);
+   renderActions(form,actions,{people:units,unit:r.unit,multiIndicators:true},changed);
    function persist(op){
     const why=actions.length?'':reason.value.trim();
     if(op==='submitAction'){
