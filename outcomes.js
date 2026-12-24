@@ -1,4 +1,4 @@
-import {services} from './services.js?v=route65';
+import {services} from './services.js?v=route66';
 // Outcome, year-to-date share in the training scenario. One row per process.
 // The numerator and denominator refer to a simulated 100-observation sample.
 export const outcomes=`

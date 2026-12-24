@@ -1,9 +1,9 @@
 // Public projection shared by the annual pages and their printable copies.
 // Only the glossary and the numeric observations needed in these views leave this module.
-import {strategyRows} from './strategy-model.js?v=route65';
+import {strategyRows} from './strategy-model.js?v=route66';
 import {attainment} from './budget-progress.js?v=denk31';
 import {goals as referenceGoals} from './plan-data.js';
-import {directory} from './directorates.js?v=route65';
+import {directory} from './directorates.js?v=route66';
 
 const key=r=>r.unit+'/'+r.code;
 const text=v=>typeof v==='string'?v.trim():'';

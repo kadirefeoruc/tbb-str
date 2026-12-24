@@ -88,13 +88,15 @@ export function panels(p,display,risks){
   const cols=columns.length<=6?columns:columns.filter(k=>group.some(n=>n.unit===k));
   const dense=group.length>9||cols.length>3;
   const c=configure(group,cols,display,dense);
-  const need=c.header+c.steps.reduce((h,s)=>h+s.h,0)+Math.max(0,group.length-1)*13+18;
+  const bodies=c.header+c.steps.reduce((h,s)=>h+s.h,0);
+  const need=bodies+Math.max(0,group.length-1)*13+18;
   if(need>height*1.27&&group.length>1){
    const half=Math.ceil(group.length/2);
    layout(group.slice(0,half));layout(group.slice(half));return;
   }
-  if(need>height){
-   const ratio=(height-group.length*10)/(need-(group.length-1)*13-18);
+  // Keep room for the arrowhead after a 90° turn, including on 14-step routes.
+  const ratio=Math.min(1,(height-(group.length+.25)*10.8)/bodies);
+  if(ratio<1){
    c.header*=ratio;c.headFont*=ratio;
    for(const n of c.steps){n.h*=ratio;n.size*=ratio;n.leading*=ratio}
   }
@@ -153,12 +155,14 @@ function draw({steps,header,titles,headFont,colWidth,columns},edges,index,risks)
   const route=[];
   if(b.index===a.index+1){
    const mid=(a.bottom+b.top)/2;
-   route.push([a.cx,a.bottom]);
+   // The wave of the document symbol sits above its bounding box. Start
+   // just inside the fill, which is painted over the shaft in every format.
+   route.push([a.cx,a.bottom-(a.k===3?5.25:0)]);
    if(a.lane!==b.lane)route.push([a.cx,mid],[b.cx,mid]);
    route.push([b.cx,b.top]);
    if(e.label){
     const dx=b.cx>a.cx?-1:1;
-    tag(e.label,a.cx+dx*18,mid,pen,Math.min(9,a.size));
+    tag(e.label,a.cx+dx*18,mid,pen,Math.min(9,a.size,(space-1.5)/1.3));
    }
   }else{
    const side=forward?-1:1;
@@ -195,5 +199,5 @@ function draw({steps,header,titles,headFont,colWidth,columns},edges,index,risks)
   shape('rect',t.x,t.y-t.size*.65,t.w,t.size*1.3,white);
   text(t.s,t.x,t.y,t.w,t.size,t.color);
  }
- return {width,height,ops};
+ return {width,height,ops,stepCount:steps.length};
 }

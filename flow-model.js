@@ -1,6 +1,6 @@
-import {buildRoute} from './process-route.js?v=route65';
-import {outcomes,outputs,resultNames,metricTitle} from './outcomes.js?v=route65';
-import {services,samples} from './services.js?v=route65';
+import {buildRoute} from './process-route.js?v=route66';
+import {outcomes,outputs,resultNames,metricTitle} from './outcomes.js?v=route66';
+import {services,samples} from './services.js?v=route66';
 export const categories=['Stratejik','Temel','Destek','Finansal','Operasyonel'];
 export const units=['Fen İşleri','Destek Hizmetleri','Park ve Bahçeler','Temizlik İşleri','Mali Hizmetler','İnsan Kaynakları ve Eğitim','Yazı İşleri','Bilgi İşlem','Basın Yayın ve Halkla İlişkiler','Sosyal Yardım İşleri','İmar ve Şehircilik','Emlak ve İstimlak','Kültür ve Sosyal İşler','Ruhsat ve Denetim','Zabıta','Hukuk İşleri'];
 export const kinds=['Başlangıç','Faaliyet','Karar','Belge','Bitiş'];
@@ -62,7 +62,7 @@ export function examples(){
   metrics.push(metric('Sonuç',resultNames[i],+percentage,'%',100,'gözlem'));
   // Preserve the two identifiers used by earlier saved versions.
   const id=i===10?1:i>0&&i<10?i+1:i;
-  return {process_id:'20270000-0000-4000-8000-'+String(id).padStart(12,'0'),revision:0,recorded_at:'2026-12-24',
+  return {process_id:'20270000-0000-4000-8000-'+String(id).padStart(12,'0'),revision:0,recorded_at:'2026-12-25',
    data:{name,category:categories[+category],targets:goals.split(' ').map(x=>'H'+x),units:[...new Set([owner,...nodes.map(n=>n.unit)])],
     ref:'SÜ-'+String(i+1).padStart(3,'0'),owner,nodes,edges,metrics}};
  });

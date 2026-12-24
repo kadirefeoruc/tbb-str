@@ -1,6 +1,6 @@
-import {core} from './process-core.js?v=route65';
-import {admin} from './process-admin.js?v=route65';
-import {urban} from './process-urban.js?v=route65';
+import {core} from './process-core.js?v=route66';
+import {admin} from './process-admin.js?v=route66';
+import {urban} from './process-urban.js?v=route66';
 
 // Stable slot order keeps registered monthly indicators and saved process IDs aligned.
 export const services=[...core,...admin,...urban];

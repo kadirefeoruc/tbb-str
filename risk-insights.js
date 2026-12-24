@@ -1,5 +1,5 @@
 import {insightModel,riskBrief,levels,ranges,colors,num,percent,band} from './risk-insights-model.js?v=risk55';
-export {riskReportFile,exportRiskReport} from './risk-insights-export.js?v=route65';
+export {riskReportFile,exportRiskReport} from './risk-insights-export.js?v=route66';
 
 function el(host,tag,label='',cl=''){
  const n=document.createElement(tag);

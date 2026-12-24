@@ -1,4 +1,4 @@
-import {strategyRows} from './strategy-model.js?v=route65';
+import {strategyRows} from './strategy-model.js?v=route66';
 import {summarize} from './budget-progress.js?v=denk31';
 
 // Never insert sample data into a real period. A panel may use accepted results,

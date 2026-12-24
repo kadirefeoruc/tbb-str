@@ -1,7 +1,7 @@
 import {attainment} from './budget-progress.js?v=denk31';
-import {publicYear} from './public-year-model.js?v=route65';
+import {publicYear} from './public-year-model.js?v=route66';
 import {yearDocuments} from './year-documents.js?v=annual59';
-import {strategyFile} from './strategy-exports.js?v=route65';
+import {strategyFile} from './strategy-exports.js?v=route66';
 
 const years=[2025,2026,2027,2028,2029];
 const topics=[

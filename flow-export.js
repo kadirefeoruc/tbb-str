@@ -1,5 +1,5 @@
 import {sequence} from './fen.js?v=route65';
-import {kinds} from './flow-model.js?v=route65';
+import {kinds} from './flow-model.js?v=route66';
 import {workbook} from './monthly-export.js?v=risk55';
 
 export function sections(groups,view,goals,display){

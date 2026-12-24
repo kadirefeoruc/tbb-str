@@ -1,5 +1,5 @@
 import {insightModel,levels,ranges,colors,num,percent,band} from './risk-insights-model.js?v=risk55';
-import {pdfDocument,wrap} from './flow-export.js?v=route65';
+import {pdfDocument,wrap} from './flow-export.js?v=route66';
 import {excel} from './risk-insights-xlsx.js?v=risk55';
 
 const mark='TBB STR Belediyesi';

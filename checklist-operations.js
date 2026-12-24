@@ -34,8 +34,8 @@ export const operations = {
  // Destek Hizmetleri
  'SÜ-006': [
   ['Talep miktarından kullanılabilir depo stoku düşüldü mü?', 'İhtiyaç hesabı ve stok kartı'],
-  ['Tekliflerde aynı teknik özellik ve teslim koşulları esas alındı mı?', 'Teklif karşılaştırma cetveli'],
-  ['Alım onayından önce serbest ödenek doğrulandı mı?', 'Ödenek kontrol cetveli'],
+  ['Alım onayından önce serbest ödenek doğrulandı mı?', 'Ödenek kontrol kaydı'],
+  ['İmzalanan sözleşme, onaylanan teklifle ve şartnameyle uyumlu mu?', 'İhale kararı, şartname ve imzalı sözleşme'],
   ['Kabul komisyonu malın miktar ve niteliğini sözleşmeyle karşılaştırdı mı?', 'Sözleşme ve muayene kabul tutanağı']
  ],
  'SÜ-007': [
@@ -89,7 +89,7 @@ export const operations = {
  ],
  'SÜ-015': [
   ['Arızalı armatürün konumu ve devresi doğrulandı mı?', 'Aydınlatma krokisi ve arıza kaydı'],
-  ['Müdahale öncesinde yetkili ekip enerjinin kesildiğini doğruladı mı?', 'Enerji kesme ve kontrol kaydı'],
+  ['Yetkili ekip müdahale öncesinde beslemeyi kilitleyip gerilimsizliği doğruladı mı?', 'Enerji kesme ve kontrol kaydı'],
   ['Devreye alma öncesinde elektriksel koruma test edildi mi?', 'Elektrik güvenliği test tutanağı'],
   ['Arıza 72 saat içinde giderilip aydınlık düzeyi doğrulandı mı?', 'Saatli arıza kaydı ve aydınlık ölçüm föyü']
  ],

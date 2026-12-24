@@ -1,10 +1,10 @@
 import {actionRound} from './action-round.js?v=metrics63';
 import {evidenceArchive,evidenceList} from './evidence.js?v=risk55';
 import {conditions} from './conditions.js';
-import {components} from './workshop.js?v=route65';
+import {components} from './workshop.js?v=route66';
 import {exportTables} from './monthly-export.js?v=risk55';
 import {renderActions,controlCheck,actionCheck} from './control-entry.js?v=metrics63';
-import {riskError,responses} from './risk-entry.js?v=route65';
+import {riskError,responses} from './risk-entry.js?v=route66';
 
 const normal=s=>String(s??'').trim().replace(/\s+/g,' ').toLocaleLowerCase('tr');
 const date=s=>s?new Date(s).toLocaleDateString('tr-TR',{timeZone:'Europe/Istanbul'}):'—';
@@ -202,7 +202,7 @@ export function workReview(host,ctx){
    save('return',{id:r.id,rev:r.rev,note:note.value.trim()});
   },'reject');
  }
- async function refreshComparison(code){
+ async function refreshComparison(code,pid){
   if(busy||dirty&&!confirm('Kaydedilmemiş iade gerekçelerinden vazgeçilsin mi?'))return;
   busy=true;area.inert=true;notice.textContent='Güncel yanıtlar alınıyor…';
   try{
@@ -210,9 +210,11 @@ export function workReview(host,ctx){
    if(!root.isConnected)return;
    if(latest?.session!==state.session||latest.me!==state.me||!Array.isArray(latest.rows)||
       latest.currentSession!=null&&latest.currentSession!==state.session)throw Error();
+   const riskState=!control&&ctx.riskRpc?await ctx.riskRpc('state'):ctx.riskState;
+   if(!root.isConnected)return;
    const updated=document.createElement('div');
    mark(false);delete position.compare;
-   workReview(updated,{...ctx,state:latest,id:null,position,compareCode:code});
+   workReview(updated,{...ctx,state:latest,riskState,id:null,position,compareCode:code,comparePid:pid});
    root.replaceWith(...updated.childNodes);
   }catch{
    notice.textContent='Güncel yanıtlar alınamadı. Sayfayı yenileyip tekrar deneyin.';
@@ -231,15 +233,21 @@ export function workReview(host,ctx){
    el(head,'strong',rows.length+' katılımcı yanıtı'+(rows.length===1?' · Bu şart için şu anda tek yanıt incelemede.':''));
    btn(band(head),'Yanıtları yenile',()=>refreshComparison(initial.code),'plain');
   }
+  if(!control){
+   const stat=ctx.riskState?.lab?.coverage?.find(s=>s.pid===initial.data.process&&s.goal===initial.code);
+   el(head,'strong',rows.length+' risk kaydı incelemede'+(stat?' · '+stat.sent+' / '+stat.expected+' katılımcı gönderdi':''));
+   btn(band(head),'Yanıtları yenile',()=>refreshComparison(initial.code,initial.data.process),'plain');
+  }
   el(head,'p',control?'Aynı şart için gelen katkıları seçin. Sonraki adımda idare için tek bir metin ve ortak puan belirleyin.':'Aynı hedef, süreç, birim ve faaliyetteki aynı risk için gelen katkıları seçin. Farklı riskler ayrı değerlendirilir.');
   const old=control&&approved.find(r=>r.code===initial.code);
   if(old)el(head,'p','Bu şart için onaylı bir kayıt var. Yeni onay önceki değerlendirmenin yerini alır. Korunacak bilgileri aşağıdan seçin.');
   const selected=[],picked=[];
-  const cards=control?el(area,'div'):area;
-  if(control)cards.style.cssText='display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));align-items:start';
+  const cards=el(area,'div');
+  cards.style.cssText='display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));align-items:start';
   for(const r of [...rows,...(old?[old]:[])]){
    const card=block(cards),isOld=r===old;
-   if(control){card.style.cssText='min-width:0;overflow-wrap:anywhere';el(card,'strong',isOld?'Önceki onay':'Yanıt '+(selected.length+1)+' / '+rows.length)}
+   card.style.cssText='min-width:0;overflow-wrap:anywhere';
+   el(card,'strong',isOld?'Önceki onay':'Yanıt '+(selected.length+1)+' / '+rows.length);
    const on=check(card,[isOld?'Önceki onay':r.username,date(r.updated),'Rev. '+r.rev].join(' · '),isOld||control||r===initial);
    const d=r.data;
    selected.push({r,on,isOld});
@@ -343,6 +351,17 @@ export function workReview(host,ctx){
    });
   }else el(header,'b',choices[0][1]);
   el(header,'p',incoming.length+' katkı grupta · '+pending.length+' kayıt yönetici onayında · '+approved.filter(r=>canReview(r)&&chosen(r)).length+' onaylı '+(control?'şart':'risk'));
+  if(!control&&ctx.space==='training'&&ctx.riskState?.lab?.coverage?.length){
+   const jobs=ctx.riskState.lab.coverage.filter(j=>leads(j.goal)&&(!filter||j.goal===filter));
+   const recs=new Map(ctx.records?.map(r=>[r.process_id,r.data]));
+   const complete=jobs.filter(j=>j.sent===j.expected).length;
+   const summary=el(header,'details');
+   el(summary,'summary','Süreç takibi · '+complete+' / '+jobs.length+' süreçte tüm katılımcılar yanıt verdi');
+   el(summary,'p','Aynı kişinin birden fazla riski tek katılım sayılır. Taslaklar ve iade edilen kayıtlar sayılmaz.');
+   const label=j=>recs.get(j.pid)?.ref||'';
+   table(summary,['Süreç','Hedef','Yanıt veren / atanan'],jobs.sort((a,b)=>a.sent-b.sent||label(a).localeCompare(label(b))).map(j=>
+    [[label(j),recs.get(j.pid)?.name].filter(Boolean).join(' · ')||'Süreç bulunamadı',j.goal,j.sent+' / '+j.expected]));
+  }
   if(control&&ctx.space==='training'&&!manager&&choices.some(([k])=>state.leaders?.[k]===state.me)){
    btn(header,'Grup takibine git',()=>ctx.go('controlEntry'),'plain');
   }
@@ -551,7 +570,7 @@ export function workReview(host,ctx){
   paint();
  }
  if(mode==='plan')plan();else if(mode==='results')results();else{
-  const selected=sources.find(r=>ctx.compareCode?r.code===ctx.compareCode:r.id===(position.compare||ctx.id));
+  const selected=sources.find(r=>ctx.compareCode?r.code===ctx.compareCode&&(control||r.data.process===ctx.comparePid):r.id===(position.compare||ctx.id));
   if(selected&&!locked(selected)&&openStage('Review'))compare(sources.filter(r=>reviewKey(r)===reviewKey(selected)),selected.id);
   else queue();
  }

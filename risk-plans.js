@@ -1,7 +1,7 @@
 import {renderActions,actionCheck} from './control-entry.js?v=risk55';
-import {renderRisk,responses} from './risk-entry.js?v=route65';
-import {loadRisk,roleFor} from './risk-link.js?v=route65';
-import {renderInsights,exportRiskReport} from './risk-insights.js?v=route65';
+import {renderRisk,responses} from './risk-entry.js?v=route66';
+import {loadRisk,roleFor} from './risk-link.js?v=route66';
+import {renderInsights,exportRiskReport} from './risk-insights.js?v=route66';
 
 const statuses={draft:'Taslak',waiting:'Harcama yetkilisi onayında',board:'İç Kontrol İzleme ve Yönlendirme Kurulunda',mayor:'Belediye Başkanı onayında',returned:'Düzeltme bekliyor',approved:'Onaylandı'};
 const verbs={labSettings:'Atölye ayarları',labIdea:'Stratejik risk önerisi',labSkip:'Birimde izleme kararı',save:'Kaydetme',submit:'Onaya sunma',approve:'Onay',return:'İade',revise:'Revizyon',consult:'Mali Hizmetlerin görüş talebi',reply:'Birim görüşü',recommend:'Kurul görüşü'};

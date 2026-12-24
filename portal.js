@@ -1,37 +1,37 @@
-import {publicYearPage,preferredYear} from './public-year.js?v=route65';
+import {publicYearPage,preferredYear} from './public-year.js?v=route66';
 import {periods,showPeriod,newPeriod} from './plan-entry.js?v=risk55';
-import {strategyEditor,mergeStrategy} from './strategy-editor.js?v=route65';
-import {strategyReports} from './strategy-reports.js?v=route65';
-import {periodSummary} from './strategy-summary.js?v=route65';
-import {strategyRows} from './strategy-model.js?v=route65';
+import {strategyEditor,mergeStrategy} from './strategy-editor.js?v=route66';
+import {strategyReports} from './strategy-reports.js?v=route66';
+import {periodSummary} from './strategy-summary.js?v=route66';
+import {strategyRows} from './strategy-model.js?v=route66';
 const reports={annualReport:'annual',goalReport:'goals',performanceReport:'performance',budgetReport:'budget',comparison:'comparison'};
 const inputAreas={monthly:'plan',controlMonth:'control',riskMonth:'risk',budgetEntry:'budget',processMonth:'process'};
 const monthlyPages={planning:'planning',queue:'queue',extraTime:'time',report:'report',settings:'roles'};
 const isMonth=v=>Object.hasOwn(inputAreas,v)||Object.hasOwn(monthlyPages,v);
 import {takeRoute,leaveRoute,restoreRoute,refreshControls,preserveScreen,profileTabs} from './page-refresh.js?v=annual59';
-import {hierarchy} from './hierarchy.js?v=route65';
+import {hierarchy} from './hierarchy.js?v=route66';
 import {orgSlug,superior,groups as orgGroups} from './organization.js?v=org39';
 import {editTree,previewTree,validateChart} from './org-tree.js?v=org42';
 import {previewDoc,editDoc} from './unit-docs.js?v=route65';
-import {buildInstitution,reference,types,firstDay,checkDocument,restoredTree} from './institution.js?v=route65';
+import {buildInstitution,reference,types,firstDay,checkDocument,restoredTree} from './institution.js?v=route66';
 import {revisionPanel} from './revision-panel.js?v=org42';
 import {workspaceViews,menuGroups,reviewAccess,navigation,helpBar} from './navigation.js?v=action61';
-import {workspace} from './workspace.js?v=route65';
-import {catalogRisk} from './flow-risk.js?v=route65';
-import {riskBridge} from './risk-link.js?v=route65';
+import {workspace} from './workspace.js?v=route66';
+import {catalogRisk} from './flow-risk.js?v=route66';
+import {riskBridge} from './risk-link.js?v=route66';
 import {pageModel,identity,editCopy,isPageText} from './page-copy.js?v=str41';
 import {attainment,unitAttainment,unitMeasures,summarize,strategicMeasure,overview} from './budget-progress.js?v=denk31';
 import {publicGuide} from './public-guide.js?v=menu60';
 import {breakdown} from './expenses.js?v=cost25';
-import {lanes} from './lanes.js?v=route65';
+import {lanes} from './lanes.js?v=route66';
 import {sequence} from './fen.js?v=route65';
 import {unitLabel,managerLabel,contact,contactCard,civicNav,publicPage,editorial} from './civic.js?v=menu60';
-import {components,assignmentText,tasks} from './workshop.js?v=route65';
+import {components,assignmentText,tasks} from './workshop.js?v=route66';
 import {conditions as rules} from './conditions.js';
-import {directory,deputies,allocation} from './directorates.js?v=route65';
+import {directory,deputies,allocation} from './directorates.js?v=route66';
 import {goals as baseGoals,objectives as baseObjectives} from './plan-data.js';
-import {examples,latest,measure,categories} from './flow-model.js?v=route65';
-import {draw} from './flow-drawing.js?v=route65';
+import {examples,latest,measure,categories} from './flow-model.js?v=route66';
+import {draw} from './flow-drawing.js?v=route66';
 
 function el(parent,tag,text='',cls=''){
  const item=document.createElement(tag);
@@ -377,7 +377,7 @@ export function createPortal(request){
   if(isMonth(view)||view==='publicActions'){
    const host=box(root,'monthly-host');
    host.textContent='İzleme ekranı yükleniyor.';
-   return import('./monthly.js?v=route65').then(module=>{
+   return import('./monthly.js?v=route66').then(module=>{
     if(!host.isConnected)return;
     host.replaceChildren();
     if(view!=='publicActions'&&session)return module.monthly(host,request,session,people,records,manager,{
@@ -962,7 +962,13 @@ export function createPortal(request){
     if(t.roles.length)table(card,['Alt birim','Pozisyon','Görev ve kontrol','Dayanak kayıt'],t.roles);
    }
    if(session&&d.sensitive){el(card,'h3','Hassas görev önlemi');el(card,'p',d.sensitive)}
-   if(linked.length)table(card,['Süreç','Birimin faaliyetleri'],linked.map(({data:p})=>[p.name,sequence(p).filter(n=>n.k===1&&n.unit===d.key).map(n=>n.label).join(' → ')]));
+   if(linked.length)table(card,['Süreç','Birimin faaliyetleri'],linked.map(({data:p})=>{
+    const steps=sequence(p).filter(n=>n.k===1&&n.unit===d.key);
+    const correction=n=>p.edges.some(e=>e.b===n.id&&e.label==='Hayır');
+    const normal=steps.filter(n=>!correction(n)).map(n=>n.label).join(' → ');
+    const fixes=steps.filter(correction).map(n=>n.label);
+    return [p.name,[normal,fixes.length?'Düzeltme gerektiğinde '+fixes.join(' / '):''].filter(Boolean).join(' · ')];
+   }));
   }
   if(tab==='Yönetmelik'){
    const card=box(root);el(card,'h2',d.id===16?'İç denetim yönergesi':'Görev ve çalışma yönetmeliği');documentRef(card,d,'YÖN');
@@ -988,7 +994,7 @@ export function createPortal(request){
    const host=el(root,'div','Kontrol listeleri yükleniyor…','unitCheckHost');
    const context={unit:d,label:unitLabel(d),linked,space:session?space:'public',
     memory:session?bridge.checklists:bridge.publicPicks};
-   import('./checklists.js?v=route65').then(({showChecklists})=>{
+   import('./checklists.js?v=route66').then(({showChecklists})=>{
     if(!host.isConnected)return;
     host.replaceChildren();
     showChecklists(host,context);

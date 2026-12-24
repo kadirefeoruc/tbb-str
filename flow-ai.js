@@ -1,6 +1,6 @@
 import {sequence} from './fen.js?v=route65';
-import {units,categories,validate,latest} from './flow-model.js?v=route65';
-import {lanes} from './lanes.js?v=route65';
+import {units,categories,validate,latest} from './flow-model.js?v=route66';
+import {lanes} from './lanes.js?v=route66';
 
 export function compile(f,old,goals){
  if(!f?.name?.trim()||!categories.includes(f.category)||!units[f.owner]||!f.targets.every(c=>goals.some(g=>g[0]===c)))throw Error('Birim, kategori veya hedef eşleştirmesi yapılamadı.');

@@ -1,4 +1,4 @@
-import {staleRisk,stepKey} from './flow-risk.js?v=route65';
+import {staleRisk,stepKey} from './flow-risk.js?v=route66';
 export const duties={lead:'Birim koordinatörü',head:'Harcama yetkilisi',finance:'Mali Hizmetler',board:'İç Kontrol İzleme ve Yönlendirme Kurulu',mayor:'Belediye Başkanı'};
 export function roleFor(ctx,role,unit=-1){
  return ctx.space==='training'&&ctx.manager||ctx.riskState?.roles?.some(r=>r.role===role&&r.unit===unit&&r.user===ctx.state.me);

@@ -1,6 +1,6 @@
 // Tek birim ve gösterge için kesinleşen her ölçüm ayda bir kez sayılır.
 // PG, BH ve süreç kodları aynı ölçüme farklı ölçü birimleriyle başvurabilir.
-import {baseItems,canonicalCode,canonicalFactor,dueMonth,available,round,value,aggregate} from './monthly-model.js?v=route65';
+import {baseItems,canonicalCode,canonicalFactor,dueMonth,available,round,value,aggregate} from './monthly-model.js?v=route66';
 import {attainment} from './budget-progress.js?v=denk31';
 import {goals as referenceGoals} from './plan-data.js';
 

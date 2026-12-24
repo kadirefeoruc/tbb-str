@@ -1,5 +1,5 @@
-import {directory} from './directorates.js?v=route65';
-import {examples, measure} from './flow-model.js?v=route65';
+import {directory} from './directorates.js?v=route66';
+import {examples, measure} from './flow-model.js?v=route66';
 import {goals} from './plan-data.js';
 export const areas={plan:'Performans programı',control:'İç kontrol uyum eylemleri',risk:'Risk kontrol eylemleri',process:'Süreç göstergeleri'};
 // Budget lines are institution-defined, not part of the historical 496-item catalogue.

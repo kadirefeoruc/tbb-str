@@ -1,9 +1,9 @@
 import {commonChecklists} from './checklist-common.js?v=checks57';
-import {operations} from './checklist-operations.js?v=route65';
-import {serviceControls} from './checklist-services.js?v=route65';
+import {operations} from './checklist-operations.js?v=route66';
+import {serviceControls} from './checklist-services.js?v=route66';
 import {contributions} from './checklist-contributions.js?v=checks57';
-import {examples} from './flow-model.js?v=route65';
-import {checklistPDF,checklistFilename} from './checklist-pdf.js?v=route65';
+import {examples} from './flow-model.js?v=route66';
+import {checklistPDF,checklistFilename} from './checklist-pdf.js?v=route66';
 
 const controls={...operations,...serviceControls};
 const original=new Map(examples().map(({process_id,data})=>[process_id,{ref:data.ref,name:data.name}]));

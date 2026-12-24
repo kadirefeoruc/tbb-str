@@ -1,4 +1,4 @@
-import {stepKey} from './flow-risk.js?v=route65';
+import {stepKey} from './flow-risk.js?v=route66';
 // Risk list, links and prompts. Every calculation uses the records available in this session only.
 export const categories=['Operasyonel','Stratejik','Mali','Suiistimal','Teknoloji','Mevzuat','Diğer'];
 export const effectiveness=['Etkili','Kısmen etkili','Etkisiz','Kontrol yok','Değerlendirilmedi'];

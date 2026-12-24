@@ -1,7 +1,7 @@
-import {includeRisk,withFlowRisks} from './flow-risk.js?v=route65';
-import {units,categories} from './flow-model.js?v=route65';
+import {includeRisk,withFlowRisks} from './flow-risk.js?v=route66';
+import {units,categories} from './flow-model.js?v=route66';
 import {sequence} from './fen.js?v=route65';
-import {hierarchyFile} from './hierarchy-export.js?v=route65';
+import {hierarchyFile} from './hierarchy-export.js?v=route66';
 
 const views=['Hedef','Birim','Kategori','Süreç'];
 const names=['Stratejik hedef','Müdürlük','Süreç kategorisi','Süreç'];

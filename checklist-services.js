@@ -4,7 +4,7 @@ export const serviceControls = {
  'SÜ-041': [
   ['Başvuru konusu ve konumu ekiplerin sahayı bulabileceği kadar açık mı?', 'Çağrı merkezi başvuru kaydı'],
   ['Aynı konudaki açık talepler kontrol edilerek tek iş emriyle ilişkilendirildi mi?', 'Konum bazlı iş emri dökümü'],
-  ['Yönlendirme sırasında ilk başvuru zamanı korundu mu?', 'Başvuru hareket geçmişi'],
+  ['Ekip değiştiğinde aynı iş emri ve ilk başvuru saati korundu mu?', 'Başvuru hareket geçmişi'],
   ['Birimin yanıtı talebin sonucunu veya bekleme gerekçesini açıklıyor mu?', 'Birim yanıtı ve başvuru kaydı']
  ],
  'SÜ-042': [
@@ -51,9 +51,9 @@ export const serviceControls = {
   ['Teslim edilemeyen paketlerin iade veya yeniden teslim durumu kayıtlı mı?', 'Dağıtım dönüş çizelgesi']
  ],
  'SÜ-049': [
-  ['Ödeme listesi geçerli yardım kararlarıyla eşleşiyor mu?', 'Komisyon kararı ve ödeme listesi'],
+  ['Ödeme emri ve liste, yardım kararlarına uygun olarak yetkili tarafından onaylandı mı?', 'Komisyon kararı, imzalı ödeme emri ve liste'],
   ['Aynı destek dönemi için mükerrer ödeme kontrolü yapıldı mı?', 'Ödeme tekrar kontrol raporu'],
-  ['Bankanın gerçekleştirdiği ödemeler onaylı tutarlarla uyuşuyor mu?', 'Banka mutabakat özeti'],
+  ['Mali Hizmetlerin ilettiği dekontlar hak sahibi ve tutar bazında doğrulandı mı?', 'Banka mutabakat özeti'],
   ['Bankadan dönen ödemeler tamamlanan ödemelerden ayrıldı mı?', 'İade ve düzeltme listesi']
  ],
  'SÜ-050': [
@@ -107,10 +107,10 @@ export const serviceControls = {
   ['İhale sonucu yetkili makamın kararıyla birlikte sicile işlendi mi?', 'İhale kararı ve taşınmaz sicili']
  ],
  'SÜ-058': [
-  ['Tahakkuklar sözleşmedeki kira dönemi ve artış koşullarıyla uyumlu mu?', 'Kira tahakkuk çizelgesi'],
-  ['Tahsilatlar doğru sözleşme ve döneme işlendi mi?', 'Sözleşme bazlı tahsilat dökümü'],
-  ['Kalan alacak Mali Hizmetler kayıtlarıyla karşılaştırıldı mı?', 'Bakiye mutabakatı'],
-  ['Mutabakat sonrası vadesi geçmiş borçlar takibe alındı mı?', 'Güncel alacak cetveli ve takip kaydı']
+  ['Vade ve artış oranı imzalı sözleşmeyle karşılaştırıldı mı?', 'Sözleşme ve artış hesabı'],
+  ['Kira cetveli ilgili dönem öncesinde Mali Hizmetlere gönderildi mi?', 'Kira cetveli ve teslim kaydı'],
+  ['Mali Hizmetler tahakkuku kira cetveliyle karşılaştırdı mı?', 'Dönem mutabakat tutanağı'],
+  ['Kayıt farkları ve gecikmeler dayanaklarıyla ilgili birime iletildi mi?', 'Fark ve gecikme bildirimleri']
  ],
  'SÜ-059': [
   ['Edinim ihtiyacı onaylı plandaki kamu kullanımıyla ilişkilendirildi mi?', 'İhtiyaç gerekçesi ve plan paftası'],

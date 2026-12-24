@@ -1,8 +1,8 @@
 import {sequence} from './fen.js?v=route65';
-import {riskGrade} from './flow-risk.js?v=route65';
-import {panels} from './hierarchy-layout.js?v=route65';
+import {riskGrade} from './flow-risk.js?v=route66';
+import {panels} from './hierarchy-layout.js?v=route66';
 import {hierarchyWorkbook} from './hierarchy-xlsx.js?v=risk55';
-import {hierarchyPDF} from './hierarchy-pdf.js?v=route65';
+import {hierarchyPDF} from './hierarchy-pdf.js?v=route66';
 
 const town='TBB STR Belediyesi',title='Kurumsal süreç envanteri';
 const tips='Bir süreç, bağlı olduğu her hedef veya birim altında yer alabilir. Envanter toplamında her süreç bir kez sayılır.';

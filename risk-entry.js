@@ -1,5 +1,6 @@
-import {categories,effectiveness,labels as states,gradeLabels as levels,band,isStep,score as scores,riskGoals,allowedGoals,filterRows,statistics,initialDraft,riskPrompt} from './risk-analysis.js?v=route65';
-import {staleRisk,stepKey,stepSnapshot} from './flow-risk.js?v=route65';
+import {myRiskTasks} from './risk-tasks.js?v=route66';
+import {categories,effectiveness,labels as states,gradeLabels as levels,band,isStep,score as scores,riskGoals,allowedGoals,filterRows,statistics,initialDraft,riskPrompt} from './risk-analysis.js?v=route66';
+import {staleRisk,stepKey,stepSnapshot} from './flow-risk.js?v=route66';
 import {evidenceEditor} from './evidence.js?v=risk55';
 import {renderActions,actionCheck} from './control-entry.js?v=risk55';
 import {exportTables} from './monthly-export.js?v=risk55';
@@ -133,23 +134,31 @@ export function renderRisk(host,ctx){
   else if(!allowed.length)el(wrap,'p','Yeni kayıt için yöneticinizin size bir hedef ataması gerekir.','m-sample');
   const scope=box(wrap,'raScope');
   const fields=box(wrap,'raFilters');
-  const lab=ctx.riskState?.lab;
+  const lab=space==='training'&&ctx.riskState?.lab;
+  const mineJobs=()=>myRiskTasks(state,lab,records);
+  const ownGoals=new Map(mineJobs().map(j=>[j.pid,j.goal]));
+  let updateTasks=()=>{};
   if(lab){
-   const assigned=lab.jobs.filter(j=>j.person===state.me).sort((a,b)=>a.unit-b.unit||a.pid.localeCompare(b.pid));
    const tasks=el(wrap,'details','','block');
-   tasks.open=!!assigned.length&&writable&&!filters.process;
-   el(tasks,'summary','1. tur · Süreç görevlerim ('+assigned.length+') · 2. tur '+(lab.strategic?'açık':'kapalı'));
-   if(!assigned.length)el(tasks,'p','Grup incelemesi hedef bazında, birim planları müdürlük bazında yürütülür.');
-   if(assigned.length)el(tasks,'p','Her süreç iki katılımcıya atandı. Ana faaliyet seçili gelir. İncelediğiniz risk başka bir adımla ilgiliyse faaliyeti değiştirin.');
-   for(const job of assigned){
-    const rec=records.find(r=>r.process_id===job.pid);if(!rec)continue;
-    const line=tools(tasks);
-    el(line,'span',rec.data.owner+' · '+rec.data.ref+' · '+rec.data.name+' · '+job.goal);
-    const mine=all.filter(r=>r.author===state.me&&r.data.process===job.pid);
-    el(line,'small',mine.map(r=>states[r.status]).join(', ')||'Başlanmadı');
-    const existing=mine.find(canEdit);
-    if(writable&&member(job.goal))btn(line,existing?'Devam et':'Risk oluştur',()=>edit(existing||null,false,job),'plain');
-   }
+   tasks.open=!!mineJobs().length&&writable&&!filters.process;
+   const caption=el(tasks,'summary'),lines=box(tasks,'');
+   updateTasks=()=>{
+    const assigned=mineJobs();
+    tasks.hidden=!assigned.length;
+    if(!assigned.length)return;
+    caption.textContent='1. tur · Süreç görevlerim · '+assigned.filter(j=>j.sent).length+' / '+assigned.length+' gönderildi';
+    lines.replaceChildren();
+    el(lines,'p','Her süreci iki kişi inceler. Süreç ve ana hedef atanmıştır. Riski gördüğünüz birimi ve adımı seçin.');
+    for(const job of assigned){
+     const line=tools(lines),p=job.flow;
+     if(!p){el(line,'span',job.goal+' · Atanan süreç yüklenemedi. Sayfayı yenileyin.');continue}
+     el(line,'span',[p.owner,p.ref,p.name,job.goal].join(' · '));
+     el(line,'small',job.rows.map(r=>states[r.status]).join(', ')||'Başlanmadı');
+     const existing=job.pending;
+     if(writable&&member(job.goal))btn(line,existing?'Devam et':job.sent?'Ek risk oluştur':'Risk oluştur',()=>edit(existing||null,false,job),'plain');
+    }
+   };
+   updateTasks();
    if(lab.strategic)btn(wrap,'2. tur · Stratejik risk önerileri',()=>ctx.go('riskPlan',null,undefined,{riskFocus:{scope:'admin'}}),'plain');
    if(lab.appetite)el(wrap,'small','Risk iştahı '+lab.appetite+' · Sınırı aşan kalıntı riskler için eylem gerekli.');
   }
@@ -304,7 +313,13 @@ export function renderRisk(host,ctx){
   }
   function edit(row,copy=false,job=null){
    if(!writable||!allowed.length)return;
-   const d=row?structuredClone(row.data):initialDraft(job?{goal:job.goal,process:job.pid,unit:job.unit,activity:records.find(r=>r.process_id===job.pid)?.data.nodes.find(n=>n.id===3&&n.k===1&&n.unit===activeUnits.find(u=>u.id===job.unit)?.key)?.id}:{...filterChoices(),goal:filters.goal||ctx.code},records,allowed,activeUnits);
+   const focus=filterChoices();
+   if(!job)job=mineJobs().find(j=>j.pid===(row?row.data.process:focus.process)&&(!row||row.code===j.goal));
+   const focusedStep=!row&&focus.process===job?.pid&&focus.activity!=null;
+   const primary=job?.flow?.nodes.find(n=>n.id===3&&n.k===1&&n.unit===activeUnits.find(u=>u.id===job.unit)?.key);
+   const start=job?(focusedStep?{...focus,goal:job.goal}:{goal:job.goal,process:job.pid,unit:job.unit,activity:primary?.id})
+     :{...focus,goal:filters.goal||ctx.code};
+   const d=row?structuredClone(row.data):initialDraft(start,records,allowed,activeUnits);
    d.controlEffect??='Değerlendirilmedi';d.category??='Operasyonel';d.additionalGoals??=[];d.actions??=[];
    if(copy){
     d.actions=[];d.reason='';d.urgent=false;delete d.planProposal;
@@ -329,13 +344,14 @@ export function renderRisk(host,ctx){
     d.activity=null;
    }
    const refs=box(body,'raPair');
+   if(job)el(body,'small','Bu görevde süreç ve ana hedef sabittir. Diğer hedefleri ayrıca ilişkilendirebilirsiniz.');
    const goalPicker=select(refs,'Stratejik hedef',allowed.map(g=>[g.code,g.code+' · '+g.title]),d.goal,v=>{
-    if(v===d.goal)return;
+    if(job||v===d.goal)return;
     const same=flowFor(d)?.data.targets.includes(v);
     Object.assign(d,{goal:v,...(!same?{process:'',unit:null,activity:null,additionalGoals:[]}:{})});sync();changedField();
    });
    const procedure=select(refs,'Süreç',[],d.process,v=>{
-    if(v===d.process)return;
+    if(job||v===d.process)return;
     Object.assign(d,{process:v,unit:null,activity:null,additionalGoals:[]});sync();changedField();
    });
    const dep=select(refs,'Birim',[],d.unit,v=>{
@@ -361,13 +377,14 @@ export function renderRisk(host,ctx){
    }
    function sync(){
     const goal=allowed.find(g=>g.code===d.goal);
-    const processes=goal?records.filter(r=>r.data.targets.includes(goal.code)):[];
+    const processes=goal?records.filter(r=>r.data.targets.includes(goal.code)&&(!ownGoals.has(r.process_id)||ownGoals.get(r.process_id)===goal.code)):[];
     const flow=processes.find(r=>r.process_id===d.process),p=flow?.data;
     const units=p?activeUnits.filter(u=>p.units.includes(u.key)&&p.nodes.some(n=>isStep(n)&&n.unit===u.key)):[];
     const selected=units.find(u=>u.id===d.unit);
     const nodes=selected?p.nodes.filter(n=>isStep(n)&&n.unit===selected.key):[];
     const n=nodes.find(x=>x.id===d.activity);
     options(procedure,processes.map(r=>[r.process_id,r.data.ref+' · '+r.data.name]),d.process);
+    if(job)goalPicker.disabled=procedure.disabled=true;
     options(dep,units.map(u=>[u.id,u.name]),d.unit);
     options(activity,nodes.map(n=>[n.id,(n.k===2?'Karar · ':'')+n.label]),d.activity);
     Object.assign(d,{processName:p?.name||'',processRef:p?.ref||'',unitName:selected?.name||'',activityName:n?.label||''});
@@ -535,6 +552,7 @@ export function renderRisk(host,ctx){
       if(i<0)rows.unshift(saved);else rows[i]=saved;
      }
      if(!panel.isConnected)return;
+     updateTasks();
      if(v===version){dirty=false;status.textContent='Taslak kaydedildi · Revizyon '+saved.rev}
      if(send){active=false;close(true);reviewPane?.replaceChildren();paint('Risk değerlendirmesi grup yöneticisine gönderildi.')}
      return saved;
