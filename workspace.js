@@ -133,7 +133,7 @@ function dashboard(host,ctx,brief){
    button(line,'Şartı aç',()=>go('controlPlan',null,undefined,{track:r.code,filter:r.id}),'plain');
   }
  }
- if(!manager&&!targets.length)el(host,'p','Risk çalışması için henüz hedef atanmamış. Grup yöneticinizden görevlendirme isteyin.','muted');
+ if(!manager&&!targets.length&&!reviewAccess(state).riskReview)el(host,'p','Risk çalışması için henüz hedef atanmamış. Grup yöneticinizden görevlendirme isteyin.','muted');
  if(targets.length){
   const list=el(host,'details');el(list,'summary','Risk hedefleri ('+targets.length+')');
   list.open=!!ctx.position.targets;
@@ -164,7 +164,7 @@ function settings(host,ctx){
   const grid=box(stages,'phaseGrid'),fields={};
   for(const [title,rows] of [
    ['İç kontrol',[['controlEntry','Mevcut durum analizi'],['controlReview','Grup değerlendirmesi'],['controlApprove','Yönetici onayı'],['controlPlan','Uyum eylem planı']]],
-   ['Kurumsal risk',[['riskEntry','Risk tespiti'],['riskReview','Grup değerlendirmesi'],['riskApprove','Yönetici onayı'],['riskPlan','Risk kontrol eylem planı']]],
+   ['Kurumsal risk',[['riskEntry','Risk tespiti'],['riskReview','Grup değerlendirmesi'],['riskApprove','Yönetici onayı'],['riskPlan',ctx.space==='training'?'Birim risk eylem planı':'Risk kontrol eylem planı']]],
    ['İzleme',[['monitor','Eylemlerin izlenmesi']]]]){
    const panel=box(grid,'phasePanel');el(panel,'b',title);
    for(const [name,label] of rows){
@@ -320,7 +320,7 @@ export async function workspace(host,ctx,brief=false){
   if(home){dashboard(panel,ctx,brief)}
   if(home||view==='workSettings'||view.startsWith('risk')){
    if(view==='workSettings'&&manager)settings(panel,ctx);
-   const {loadRisk,accessPanel,alertPanel}=await import('./risk-link.js?v=risk55');
+   const {loadRisk,accessPanel,alertPanel}=await import('./risk-link.js?v=lab64');
    if(!host.isConnected)return;
    try{await loadRisk(ctx)}catch{
     if(host.isConnected&&!home)el(panel,'p','Risk planları yüklenemedi. Sayfayı yenileyin.','warning');
@@ -346,14 +346,14 @@ export async function workspace(host,ctx,brief=false){
    const {controlEntry}=await import('./control-entry.js?v=risk55');
    if(host.isConnected)assessmentTabs(content,ctx,node=>controlEntry(node,{...ctx,mode:space}));
   }else if(view==='riskPlan'||view==='riskReport'){
-   const {renderPlans}=await import('./risk-plans.js?v=risk55');
+   const {renderPlans}=await import('./risk-plans.js?v=lab64');
    if(host.isConnected)renderPlans(content,ctx);
   }else if(view==='riskEntry'){
    if(manager||reviewAccess(state).riskReview){
     const {workReview}=await import('./work-review.js?v=action61');
     ctx.review=host=>workReview(host,{...ctx,kind:'risk',mode:'review'});
    }
-   const {renderRisk}=await import('./risk-entry.js?v=risk55');
+   const {renderRisk}=await import('./risk-entry.js?v=lab64');
    if(host.isConnected)renderRisk(content,{...ctx,mode:view.slice(4).toLowerCase()});
   }else{
    const {workReview}=await import('./work-review.js?v=action61');

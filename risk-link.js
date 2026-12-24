@@ -72,6 +72,24 @@ export function accessPanel(host,c){
    finally{section.inert=false}
   }
   if(c.space==='training'){
+   const lab=c.riskState.lab;
+   if(lab){
+    el(section,'h3','Risk atölyesi · Oturum '+c.state.session);
+    el(section,'p','1. tur için Atölye yönetiminde risk tespiti, grup değerlendirmesi, yönetici onayı ve birim planını sırayla açın.');
+    const line=el(section,'div','','rpBar');
+    const phase=select(line,'2. tur · İdare planı',[['0','Kapalı'],['1','Açık']]);
+    phase.value=lab.strategic?'1':'0';
+    const limit=select(line,'Risk iştahı',[['','Belirlenmedi'],...Array.from({length:25},(_,i)=>[String(i+1),String(i+1)])]);
+    limit.value=lab.appetite??'';
+    button(line,'Risk ayarlarını kaydet',()=>change('labSettings',{strategic:phase.value==='1',appetite:limit.value?Number(limit.value):null}));
+    el(section,'small','Kalıntı puanı seçilen sınırı aşarsa onaya sunmadan önce eylem girilir. Kritik risk eşiği 12 olarak kalır.');
+    const jobs=el(section,'details');
+    el(jobs,'summary','Süreç görevlendirmeleri · '+new Set(lab.jobs.map(j=>j.pid)).size+' süreç');
+    for(const r of c.records){
+     const group=lab.jobs.filter(j=>j.pid===r.process_id);
+     if(group.length)el(jobs,'p',r.data.owner+' · '+r.data.name+' · '+group[0].goal+' · '+group.map(j=>users.find(x=>x.id===j.person)?.username||'Pasif').join(', '));
+    }
+   }
    const line=el(section,'p');
    el(line,'strong','Bu oturumda risk analizi desteği '+(c.riskState.allowAI?'açık. ':'kapalı. '));
    button(line,c.riskState.allowAI?'TBBSTR desteğini kapat':'TBBSTR desteğini aç',()=>change('ai',{allow:!c.riskState.allowAI}));

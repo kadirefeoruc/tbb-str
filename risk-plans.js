@@ -1,10 +1,10 @@
 import {renderActions,actionCheck} from './control-entry.js?v=risk55';
-import {renderRisk,responses} from './risk-entry.js?v=risk55';
-import {loadRisk,roleFor} from './risk-link.js?v=risk55';
+import {renderRisk,responses} from './risk-entry.js?v=lab64';
+import {loadRisk,roleFor} from './risk-link.js?v=lab64';
 import {renderInsights,exportRiskReport} from './risk-insights.js?v=risk55';
 
 const statuses={draft:'Taslak',waiting:'Harcama yetkilisi onayında',board:'İç Kontrol İzleme ve Yönlendirme Kurulunda',mayor:'Belediye Başkanı onayında',returned:'Düzeltme bekliyor',approved:'Onaylandı'};
-const verbs={save:'Kaydetme',submit:'Onaya sunma',approve:'Onay',return:'İade',revise:'Revizyon',consult:'Mali Hizmetlerin görüş talebi',reply:'Birim görüşü',recommend:'Kurul görüşü'};
+const verbs={labSettings:'Atölye ayarları',labIdea:'Stratejik risk önerisi',labSkip:'Birimde izleme kararı',save:'Kaydetme',submit:'Onaya sunma',approve:'Onay',return:'İade',revise:'Revizyon',consult:'Mali Hizmetlerin görüş talebi',reply:'Birim görüşü',recommend:'Kurul görüşü'};
 const when=v=>v?new Date(v).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul'}):'';
 const el=(p,t,x='',cls='')=>{const n=document.createElement(t);if(cls)n.className=cls;n.textContent=x??'';p.append(n);return n};
 const bar=p=>el(p,'div','','rpBar');
@@ -65,6 +65,7 @@ export function renderPlans(host,c){
  const first=c.riskState.roles?.find(r=>r.user===c.state.me&&r.unit>=0)?.unit??approved()[0]?.unit??c.riskState.books.find(b=>b.unit>=0)?.unit??options[0]?.[0]??0;
  let selected=c.focus?.unit>=0?Number(c.focus.unit):first;
  let unit=c.focus?.scope==='admin'||c.focus?.unit===-1?-1:selected;
+ const ideaDrafts=new Map();
  let tab=report?c.focus?.report||'matrix':'plan',busy=false;
  const root=el(host,'section','','rpDesk monthly');
  function draw(message=''){
@@ -73,9 +74,11 @@ export function renderPlans(host,c){
   const title=admin?'İdare risk kontrol eylem planı':name(unit)+' · Birim risk eylem planı';
   const live=(book?.published||[]).map(r=>({...r,rev:book.published_rev||r.rev||book.rev,updated:book.status==='approved'?book.updated:r.updated}));
   const rows=report?live:pendingRows(approved(),book,unit);
-  const refs=s.books.filter(b=>b.unit>=0).flatMap(b=>b.published||[]).filter(r=>r.data.refer);
+  const lab=s.lab,skip=lab?.skip||{};
+  const reported=s.books.filter(b=>b.unit>=0).flatMap(b=>(b.published||[]).map(r=>({...r,version:b.published_rev}))).filter(r=>r.data.refer);
+  const refs=reported.filter(r=>!skip[r.id]);
   const access=admin?role('finance'):c.manager||role('lead',unit)||!!rows.length&&rows.every(r=>[c.state.leaders?.[r.code],c.state.deputies?.[r.code]].includes(c.state.me));
-  const enabled=!report&&c.state.phases?.riskPlan!==false;
+  const enabled=!report&&(admin&&lab?lab.strategic:c.state.phases?.riskPlan!==false);
   const edit=enabled&&access&&['draft','returned'].includes(status);
   const decision=enabled&&((!admin&&status==='waiting'&&role('head',unit))||(admin&&((status==='board'&&role('board'))||(status==='mayor'&&role('mayor')))));
   const ai=c.ai&&s.allowAI?c.ai:null;
@@ -94,7 +97,7 @@ export function renderPlans(host,c){
   const heading=bar(root);
   el(heading,'span',(report?'Son onaylı plan':statuses[status]+' · Rev. '+(book?.rev||0))+' · '+rows.length+' risk · '+rows.reduce((n,r)=>n+(r.data.actions?.length||0),0)+' eylem');
   if(!report&&book?.note)el(root,'p',book.note,'m-note');
-  if(!report&&!enabled)el(root,'p','Risk planı işlemleri bu çalışma için kapalı.','m-note');
+  if(!report&&!enabled)el(root,'p',lab&&admin?'İdare planı için ikinci tur henüz açılmadı.':'Risk planı işlemleri bu çalışma için kapalı.','m-note');
   if(!report&&status!=='approved'&&live.length)el(root,'small','İzlemede son onaylı plan geçerlidir.');
   const notice=el(root,'p',message,'rpNotice');notice.setAttribute('role','status');
   function feedback(e){
@@ -102,7 +105,7 @@ export function renderPlans(host,c){
    for(const [key,text] of [
     ['stale session','Oturum değişti. Sayfayı yenileyin.'],
     ['source changed','Kaynak birim planı değişti. Sayfayı yenileyip bağlantıları inceleyin.'],
-    ['unlinked risk','Yeni birim bildirimi var. Bildirimleri inceleyin.'],
+    ['appetite','Risk iştahını aşan kayıtlar için kontrol eylemi ekleyin.'],['unlinked risk','Yeni birim bildirimi var. Bildirimleri inceleyin.'],
     ['new risk','Riskler değişti. Son değerlendirmeleri incelemek için sayfayı yenileyin.'],
     ['role or status','Bu işlem için yetkinizi ve planın durumunu kontrol edin.'],
     ['stale','Planın daha yeni bir sürümü var. Sayfayı yenileyin.'],
@@ -115,7 +118,7 @@ export function renderPlans(host,c){
    if(busy)return;
    busy=true;root.setAttribute('aria-busy','true');let written=false;
    try{
-    await c.riskRpc(op,{unit,rev:book?.rev||0,...p});written=true;c.mark(false);
+    await c.riskRpc(op,{unit,rev:book?.rev||0,...p});written=true;if(op==='labIdea')ideaDrafts.delete(p.goal);c.mark([...ideaDrafts.values()].some(Boolean));
     await loadRisk(c);if(root.isConnected)draw((verbs[op]||'İşlem')+' tamamlandı.');
    }catch(e){out.textContent=written?'İşlem kaydedildi. Güncel durumu görmek için sayfayı yenileyin.':feedback(e)}
    finally{busy=false;root.removeAttribute('aria-busy')}
@@ -124,6 +127,7 @@ export function renderPlans(host,c){
    const data=structuredClone(list);
    const used=new Set(admin?refs.flatMap(r=>(r.data.actions||[]).map(a=>a.id)):[]);
    for(const r of data)combineSources(r,admin?refs:[],used);
+   if(send&&lab?.appetite&&data.some(r=>r.data.residualProb*r.data.residualSeverity>lab.appetite&&!r.data.actions?.length))return say('Risk iştahını aşan her risk için eylem ekleyin.');
    if(send){const problem=planProblem(data,admin,refs);if(problem)return say(problem)}
    return run(send?'submit':'save',{rows:data},out);
   }
@@ -149,7 +153,33 @@ export function renderPlans(host,c){
   if(report&&tab!=='matrix'){
    renderRisk(root,{...c,mode:tab,position:{},state:{...c.state,rows:live}});return;
   }
-  if(!rows.length)el(root,'p',report?'Bu kapsamda henüz onaylanmış plan yok.':admin?'Birim bildirimlerini inceleyin veya doğrudan stratejik hedefe bağlı bir risk oluşturun.':'Birim planı için önce bir süreç riski değerlendirmesi onaylanmalı.');
+  if(lab&&tab==='plan'&&!report){
+   if(lab.appetite)el(root,'p','Risk iştahı '+lab.appetite+' · Sınırı aşan risklerde kontrol eylemi zorunludur.');
+   if(admin){
+    const box=el(root,'details','','rpItem');box.open=true;
+    el(box,'summary','2. tur · Stratejik hedefler ve risk önerileri');
+    el(box,'p','2026 yıllık hedefi ve kasım ayı temsili sonuçları. Sapma, gerçekleşen değerden hedef çıkarılarak hesaplanır. H1.2 için düşük değer daha iyidir.');
+    for(const g of goals.filter(g=>lab.goals.includes(g.code))){
+     const item=el(box,'details','','rpItem');
+     const target=g.annual?.[2026],v=g.value,diff=Number.isFinite(v)?Number((v-target).toFixed(2)):NaN,fmt=n=>Number(n).toLocaleString('tr-TR');
+     el(item,'summary',g.code+' · '+g.title+' · '+(Number.isFinite(diff)?'Hedef '+fmt(target)+' / Gerçekleşen '+fmt(v)+' '+g.unit+' / Sapma '+(diff>0?'+':'')+fmt(diff)+(g.unit==='%'?' yüzde puan':' '+g.unit):'Veri yok'));
+     el(item,'p',g.kpi);
+     if(enabled){
+      const idea=el(el(item,'label','Neden, risk olayı ve hedefe etkisi'),'textarea');
+      idea.value=ideaDrafts.get(g.code)||'';
+      idea.oninput=()=>{ideaDrafts.set(g.code,idea.value);c.mark([...ideaDrafts.values()].some(Boolean))};
+      idea.maxLength=2500;idea.rows=3;idea.style.width='100%';
+      if(ai)button(item,'TBBSTR ile incele',()=>ai('Bu hedef için stratejik risk nedenini, olayını ve etkisini değerlendir. '+g.title+' '+g.kpi+' Hedef '+target+' Kasım '+v+' '+idea.value));
+      button(item,'Mali Hizmetlere öner',()=>{const note=idea.value.trim();if(!note)return idea.focus();run('labIdea',{goal:g.code,note})});
+     }
+    }
+    for(const idea of lab.ideas){
+     const line=el(box,'div','','rpLine');el(line,'p',idea.goal+' · '+idea.body);
+     if(edit&&!rows.some(r=>r.data.ideaId===idea.id))button(line,'Öneriden risk oluştur',()=>editor(null,null,idea));
+    }
+   }
+  }
+  if(!rows.length&&!(lab&&admin&&!access))el(root,'p',report?'Bu kapsamda henüz onaylanmış plan yok.':admin?'Birim bildirimlerini inceleyin veya doğrudan stratejik hedefe bağlı bir risk oluşturun.':'Birim planı için önce bir süreç riski değerlendirmesi onaylanmalı.');
   if(rows.length&&tab==='matrix'){
    for(const [fmt,t] of [['pdf','PDF indir'],['xlsx','Excel indir']])button(heading,t,async()=>{try{await exportRiskReport(fmt,opts)}catch{say('Rapor oluşturulamadı.')}});
    renderInsights(root,opts);return
@@ -165,16 +195,25 @@ export function renderPlans(host,c){
    const list=el(root,'details','','rpItem');
    const unlinked=refs.filter(s=>!rows.some(r=>r.sources?.includes(s.id)));
    list.open=edit&&!!unlinked.length;
-   el(list,'summary','Mali Hizmetlere bildirilen riskler · '+refs.length+' bildirim · '+unlinked.length+' eşleştirme bekliyor');
+   el(list,'summary','Mali Hizmetlere bildirilen riskler · '+reported.length+' bildirim · '+unlinked.length+' eşleştirme bekliyor');
+   for(const ref of reported.filter(r=>skip[r.id])){
+    const line=el(list,'div','','rpLine');el(line,'p',ref.data.risk+' · Birimde izlenecek · '+skip[ref.id]);
+    if(edit)button(line,'Yeniden değerlendir',()=>run('labSkip',{id:ref.id,version:ref.version,restore:true}));
+   }
+   if(reported.length>refs.length)list.open=true;
    for(const ref of refs){
     const item=el(list,'div','','rpLine');el(item,'b',name(ref.unit)+' · '+ref.code+' · '+ref.data.risk);el(item,'small',ref.data.referralNote);
     const line=bar(item);
     if(unlinked.includes(ref)){if(edit)button(line,'İdare riskine dönüştür',()=>editor(null,ref))}
     else el(line,'span','İlişkilendirildi');
+    if(lab&&edit&&unlinked.includes(ref))button(line,'Birimde bırak',()=>{
+     const note=prompt('İdare planına almama gerekçesi')?.trim();
+     if(note)run('labSkip',{note,id:ref.id,version:ref.version});
+    });
     button(line,'İncele',()=>detail(ref));
     if(enabled&&role('finance'))button(line,'Görüş iste',()=>{const note=prompt(name(ref.unit)+' biriminden hangi konuda görüş istiyorsunuz?')?.trim();if(note)run('consult',{unit:ref.unit,note:ref.code+' · '+note})});
    }
-   if(!refs.length)el(list,'p','Henüz bildirim yok. Doğrudan stratejik bir risk de tanımlayabilirsiniz.');
+   if(!reported.length)el(list,'p','Henüz bildirim yok. Doğrudan stratejik bir risk de tanımlayabilirsiniz.');
    if(edit&&ai&&refs.length>1)button(list,'TBBSTR ile ortak riskleri incele',()=>ai('Birimlerden bildirilen risklerin ortak nedenlerini ve etkilenen stratejik hedefleri belirle. Kaynakları koruyarak hangi risklerin birlikte ele alınabileceğini gerekçelendir.\n'+refs.map(r=>[r.code,name(r.unit),r.data.risk,r.data.cause,r.data.referralNote].join(' · ')).join('\n')));
   }
   const tools=bar(root);
@@ -191,6 +230,7 @@ export function renderPlans(host,c){
    const d=row.data,p=el(root,'article','','rpItem'),top=bar(p);
    el(top,'b',row.code+' · '+d.risk);
    grade(top,d.residualProb*d.residualSeverity);
+   if(lab?.appetite&&d.residualProb*d.residualSeverity>lab.appetite)el(top,'b','İştah aşıldı');
    if(edit)button(top,'Düzenle',()=>editor(row)).dataset.editPlan=row.id;
    button(top,'Ayrıntılar',()=>detail(row));
    el(p,'small',[name(row.unit),d.processName,d.activityName,admin?(row.sources?.length?row.sources.length+' birim riskiyle bağlantılı':'Doğrudan stratejik risk'):d.refer?(status==='approved'?'Mali Hizmetlere bildirildi':'Mali Hizmetlere bildirilecek risk'):'Birimde izlenir'].filter(Boolean).join(' · '));
@@ -219,10 +259,11 @@ export function renderPlans(host,c){
     }catch{b.disabled=false;say('Sürümler yüklenemedi.')}
    });
   }
-  function editor(original,source){
+  function editor(original,source,idea){
    if(!edit||busy||root.querySelector('.rpDrawer'))return;
    const row=original?structuredClone(original):{id:crypto.randomUUID(),kind:'risk',admin:true,sources:source?[source.id]:[],status:'approved',data:{category:'Stratejik',actions:[],goal:source?.code||'',unit:source?.unit??null}};
    const d=row.data;
+   if(idea)Object.assign(d,{goal:idea.goal,risk:idea.body,ideaId:idea.id});
    if(source)for(const k of ['risk','cause','impact','prob','severity','controls','controlEffect','residualProb','residualSeverity','response'])d[k]=source.data[k];
    if(admin)row.sources=row.sources.filter(id=>refs.some(s=>s.id===id));
    const known=new Set([...(d.linkedIds||[]),...(admin?refs.flatMap(s=>(s.data.actions||[]).map(a=>a.id)):[])]);

@@ -133,6 +133,25 @@ export function renderRisk(host,ctx){
   else if(!allowed.length)el(wrap,'p','Yeni kayıt için yöneticinizin size bir hedef ataması gerekir.','m-sample');
   const scope=box(wrap,'raScope');
   const fields=box(wrap,'raFilters');
+  const lab=ctx.riskState?.lab;
+  if(lab){
+   const assigned=lab.jobs.filter(j=>j.person===state.me);
+   const tasks=el(wrap,'details','','block');
+   tasks.open=!!assigned.length&&writable&&!filters.process;
+   el(tasks,'summary','1. tur · Süreç görevlerim ('+assigned.length+') · 2. tur '+(lab.strategic?'açık':'kapalı'));
+   if(!assigned.length)el(tasks,'p','Grup incelemesi hedef bazında, birim planları müdürlük bazında yürütülür.');
+   for(const job of assigned){
+    const rec=records.find(r=>r.process_id===job.pid);if(!rec)continue;
+    const line=tools(tasks);
+    el(line,'span',rec.data.owner+' · '+rec.data.ref+' · '+rec.data.name+' · '+job.goal);
+    const mine=all.filter(r=>r.author===state.me&&r.data.process===job.pid);
+    el(line,'small',mine.map(r=>states[r.status]).join(', ')||'Başlanmadı');
+    const existing=mine.find(canEdit);
+    if(writable&&member(job.goal))btn(line,existing?'Devam et':'Risk oluştur',()=>edit(existing||null,false,job),'plain');
+   }
+   if(lab.strategic)btn(wrap,'2. tur · Stratejik risk önerileri',()=>ctx.go('riskPlan',null,undefined,{riskFocus:{scope:'admin'}}),'plain');
+   if(lab.appetite)el(wrap,'small','Risk iştahı '+lab.appetite+' · Sınırı aşan kalıntı riskler için eylem gerekli.');
+  }
   const search=el(fields,'input');search.type='search';search.placeholder='Risk veya faaliyet ara';search.setAttribute('aria-label','Risk veya faaliyet ara');
   search.value=filters.term||'';search.oninput=()=>{filters.term=search.value;paint()};
   const controls={};
@@ -282,9 +301,9 @@ export function renderRisk(host,ctx){
    if(reviewable&&reviewing(r.code)&&['submitted','merged'].includes(r.status))
     btn(footer,'Grup değerlendirmesi',()=>{close(true);goReview(true)});
   }
-  function edit(row,copy=false){
+  function edit(row,copy=false,job=null){
    if(!writable||!allowed.length)return;
-   const d=row?structuredClone(row.data):initialDraft({...filterChoices(),goal:filters.goal||ctx.code},records,allowed,activeUnits);
+   const d=row?structuredClone(row.data):initialDraft(job?{goal:job.goal,process:job.pid,unit:job.unit}:{...filterChoices(),goal:filters.goal||ctx.code},records,allowed,activeUnits);
    d.controlEffect??='Değerlendirilmedi';d.category??='Operasyonel';d.additionalGoals??=[];d.actions??=[];
    if(copy){
     d.actions=[];d.reason='';d.urgent=false;delete d.planProposal;
@@ -427,6 +446,7 @@ export function renderRisk(host,ctx){
    function hintEffect(){
     const [before,after]=scores(d);
     warning.textContent=before&&after&&(after>before||after<before&&d.controlEffect==='Kontrol yok'||after>=before&&d.controlEffect==='Etkili')?'Puanları ve kontrol etkinliğini birlikte gözden geçirin. Kalıntı riskin gerekçesini mevcut kontroller alanında belirtin.':'';
+    if(lab?.appetite&&after>lab.appetite)warning.textContent+=' Kalıntı risk iştahı aşılıyor. Planda eylem gerekli.';
     warning.hidden=!warning.textContent;
    }
    hintEffect();
@@ -571,7 +591,7 @@ export function renderRisk(host,ctx){
     lines.unshift(['Amaç ve dayanak','TBB STR Belediyesi, stratejik hedeflere ulaşmayı etkileyen olayları 5018 sayılı Kanun, Kamu İç Kontrol Yönetmeliği ve Kamu Kurumsal Risk Yönetimi Rehberi çerçevesinde izler.'],
      ['Sorumluluklar','Birim risk koordinatörleri faaliyetleri ve kontrolleri belgelendirir. Birim yöneticileri sonuçları değerlendirir. Strateji birimi riskleri birleştirir ve üst yönetime raporlar.'],
      ['Değerlendirme','Olasılık ve etki 1–5 arasında puanlanır. Çarpımları risk puanını verir. Önce kontrol öncesi doğal risk, ardından işleyen kontroller dikkate alınarak kalıntı risk belirlenir.'],
-     ['Öncelik ve cevap','Önerilen eşikler 1–2 çok düşük, 3–5 düşük, 6–11 orta, 12–19 yüksek, 20–25 çok yüksek düzeydir. Yüksek ve çok yüksek riskler öncelikle gözden geçirilir. Risk iştahı üst yönetimce ayrıca belirlenir.'],
+     ['Öncelik ve cevap','Önerilen eşikler 1–2 çok düşük, 3–5 düşük, 6–11 orta, 12–19 yüksek, 20–25 çok yüksek düzeydir. Yüksek ve çok yüksek riskler öncelikle gözden geçirilir. Risk iştahı üst yönetimce ayrıca belirlenir.'+(ctx.riskState?.lab?.appetite?' Bu oturumun sınırı '+ctx.riskState.lab.appetite+' puandır.':'')],
      ['İzleme ve gözden geçirme','Sorumlu birimler eylemlerini ve kalıntı risk değişimini aylık izler. Yeni riskler, kontrol aksaklıkları ve önemli değişiklikler birim yöneticisine iletilir.'])
    }
    for(const [h,t] of lines){el(doc,'h3',h);el(doc,'p',t)}
