@@ -23,9 +23,41 @@ function field(parent,title,data,k,changed,opts){
  if(f.tagName==='SELECT')f.onchange=()=>{if(String(data[k]??'')!==f.value)f.oninput()};
  return f;
 }
+function indicatorSummary(rows){
+ return rows.map(({name,value})=>[name.trim(),value.trim()&&'Hedef: '+value.trim()].filter(Boolean).join(' — ')).join(' • ');
+}
+function indicatorFields(box,a,changed){
+ const legacy=!Array.isArray(a.indicators)||!a.indicators.length||a.indicators.some(r=>!r||typeof r.name!=='string'||typeof r.value!=='string')||indicatorSummary(a.indicators)!==a.indicator;
+ const rows=legacy?[{name:a.indicator||'',value:''}]:a.indicators;
+ const list=el(box,'div');
+ function sync(){a.indicators=rows;a.indicator=indicatorSummary(rows);changed()}
+ function draw(){
+  list.replaceChildren();
+  rows.forEach((r,i)=>{
+   const row=el(list,'div');
+   row.style.cssText='display:flex;flex-wrap:wrap;align-items:end;gap:10px;padding:8px 0';
+   const name=field(row,'Performans göstergesi ve ölçü birimi',r,'name',sync,'text');
+   name.placeholder='Gösterge adı ve ölçü birimi';
+   name.parentElement.style.flex='3 1 250px';
+   const value=field(row,'Hedef değeri',r,'value',sync,'text');
+   value.placeholder='Hedef değeri';
+   value.parentElement.style.flex='1 1 130px';
+   for(const f of [name,value])f.style.cssText='width:100%;min-width:0;box-sizing:border-box';
+   if(rows.length>1)button(row,'Kaldır',()=>{
+    if((r.name||r.value)&&!confirm('Bu göstergeyi ve hedef değerini kaldırmak istiyor musunuz?'))return;
+    rows.splice(i,1);sync();draw();
+   }).className='plain';
+  });
+ }
+ draw();
+ button(box,'+ Gösterge ekle',()=>{
+  rows.push({name:'',value:''});sync();draw();list.lastElementChild.querySelector('input').focus();
+ }).className='plain';
+}
 export function actionCheck(actions){
  if(!Array.isArray(actions)||!actions.length)return 'En az bir eylem ekleyin.';
  for(const [i,a] of actions.entries()){
+  if(Array.isArray(a?.indicators)&&(!a.indicators.length||a.indicators.some(r=>!has(r?.name)||!has(r?.value))))return (i+1)+'. eylemde her gösterge için ad, ölçü birimi ve hedef değeri girin.';
   if(!a||![a.text,a.output,a.indicator].every(has)||!unitOK(a.unit)||!/^\d{4}-\d{2}-\d{2}$/.test(a.due)||!Number.isFinite(Date.parse(a.due))||new Date(a.due).toISOString().slice(0,10)!==a.due)return (i+1)+'. eylem için açıklama, sorumlu, çıktı, gösterge ve tamamlanma tarihini girin.';
   if(a.partners?.some(u=>u===a.unit||!unitOK(u)))return 'İş birliği yapılan müdürlükleri kontrol edin.';
  }
@@ -36,7 +68,7 @@ export function controlCheck(d){
  if(!Number.isInteger(d.score)||d.score<0||d.score>4||!['A','B','C','D'].includes(d.proof))return '0–4 ölçüt ve A–D kanıt puanlarını seçin.';
  return '';
 }
-export function renderActions(host,actions,{people,unit},changed){
+export function renderActions(host,actions,{people,unit,multiIndicators=false},changed){
  const options=people.flatMap((p,i)=>p&&p.active!==false&&unitOK(i)?[[i,p.name]]:[]);
  function draw(){
   host.replaceChildren();
@@ -56,7 +88,8 @@ export function renderActions(host,actions,{people,unit},changed){
     c.onchange=()=>{if(c.checked)a.partners.push(j);else a.partners=a.partners.filter(x=>x!==j);changed();refresh()};
    }
    field(box,'Beklenen çıktı veya belge',a,'output',changed,'text');
-   field(box,'Performans göstergesi ve ölçü birimi',a,'indicator',changed,'text');
+   if(multiIndicators)indicatorFields(box,a,changed);
+   else field(box,'Performans göstergesi ve ölçü birimi',a,'indicator',changed,'text');
    field(box,'Tamamlanma tarihi',a,'due',changed,'date');
    const bar=el(box,'div','','tabs');
    button(bar,'Kopyala',()=>{actions.splice(i+1,0,structuredClone(a));changed();draw()});
