@@ -198,6 +198,23 @@ export function workReview(host,ctx){
    save('return',{id:r.id,rev:r.rev,note:note.value.trim()});
   },'reject');
  }
+ async function refreshComparison(code){
+  if(busy||dirty&&!confirm('Kaydedilmemiş iade gerekçelerinden vazgeçilsin mi?'))return;
+  busy=true;area.inert=true;notice.textContent='Güncel yanıtlar alınıyor…';
+  try{
+   const latest=await rpc('list',{});
+   if(!root.isConnected)return;
+   if(latest?.session!==state.session||latest.me!==state.me||!Array.isArray(latest.rows)||
+      latest.currentSession!=null&&latest.currentSession!==state.session)throw Error();
+   const updated=document.createElement('div');
+   mark(false);delete position.compare;
+   workReview(updated,{...ctx,state:latest,id:null,position,compareCode:code});
+   root.replaceWith(...updated.childNodes);
+  }catch{
+   notice.textContent='Güncel yanıtlar alınamadı. Sayfayı yenileyip tekrar deneyin.';
+   notice.scrollIntoView({block:'nearest'});
+  }finally{busy=false;area.inert=false}
+ }
  function compare(rows,focus){
   if(dirty&&!confirm('Kaydedilmemiş değişikliklerden vazgeçilsin mi?'))return;
   mark(false);
@@ -206,12 +223,19 @@ export function workReview(host,ctx){
   position.compare=initial.id;
   const head=block(area);btn(head,'← Liste',cancel,'plain');
   el(head,'h2',initial.code+' · '+(control?conditions[initial.code]:initial.data.processName));
+  if(control){
+   el(head,'strong',rows.length+' katılımcı yanıtı'+(rows.length===1?' · Bu şart için şu anda tek yanıt incelemede.':''));
+   btn(band(head),'Yanıtları yenile',()=>refreshComparison(initial.code),'plain');
+  }
   el(head,'p',control?'Aynı şart için gelen katkıları seçin. Sonraki adımda idare için tek bir metin ve ortak puan belirleyin.':'Aynı hedef, süreç, birim ve faaliyetteki aynı risk için gelen katkıları seçin. Farklı riskler ayrı değerlendirilir.');
   const old=control&&approved.find(r=>r.code===initial.code);
   if(old)el(head,'p','Bu şart için onaylı bir kayıt var. Yeni onay önceki değerlendirmenin yerini alır. Korunacak bilgileri aşağıdan seçin.');
   const selected=[],picked=[];
+  const cards=control?el(area,'div'):area;
+  if(control)cards.style.cssText='display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));align-items:start';
   for(const r of [...rows,...(old?[old]:[])]){
-   const card=block(area),isOld=r===old;
+   const card=block(cards),isOld=r===old;
+   if(control){card.style.cssText='min-width:0;overflow-wrap:anywhere';el(card,'strong',isOld?'Önceki onay':'Yanıt '+(selected.length+1)+' / '+rows.length)}
    const on=check(card,[isOld?'Önceki onay':r.username,date(r.updated),'Rev. '+r.rev].join(' · '),isOld||control||r===initial);
    const d=r.data;
    selected.push({r,on,isOld});
@@ -345,7 +369,10 @@ export function workReview(host,ctx){
     const desc=control?conditions[first.code]:[d.processName,unit(first.unit),d.activityName,d.risk].join(' · ');
     return [first.code+' · '+desc,group.map(r=>r.username).join('\n'),group.map(({data:d})=>control?d.score+' / '+d.proof:d.prob*d.severity+' → '+d.residualProb*d.residualSeverity).join('\n'),td=>{
      if(locked(first))el(td,'small','Önce mevcut onay sürecini tamamlayın.');
-     else if(openStage('Review'))btn(td,'Karşılaştır',()=>compare(group));
+     else if(openStage('Review')){
+      if(control)el(td,'small',group.length+' yanıt · ');
+      btn(td,'Karşılaştır',()=>control?refreshComparison(first.code):compare(group));
+     }
      else el(td,'small','İnceleme kapalı');
     }];
    }));
@@ -516,7 +543,7 @@ export function workReview(host,ctx){
   paint();
  }
  if(mode==='plan')plan();else if(mode==='results')results();else{
-  const selected=sources.find(r=>r.id===(position.compare||ctx.id));
+  const selected=sources.find(r=>ctx.compareCode?r.code===ctx.compareCode:r.id===(position.compare||ctx.id));
   if(selected&&!locked(selected)&&openStage('Review'))compare(sources.filter(r=>mergeKey(r)===mergeKey(selected)),selected.id);
   else queue();
  }
