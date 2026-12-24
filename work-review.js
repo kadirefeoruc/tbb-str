@@ -1,9 +1,9 @@
-import {actionRound} from './action-round.js?v=action61';
+import {actionRound} from './action-round.js?v=metrics63';
 import {evidenceArchive,evidenceList} from './evidence.js?v=risk55';
 import {conditions} from './conditions.js';
 import {components} from './workshop.js?v=menu60';
 import {exportTables} from './monthly-export.js?v=risk55';
-import {renderActions,controlCheck,actionCheck} from './control-entry.js?v=risk55';
+import {renderActions,controlCheck,actionCheck} from './control-entry.js?v=metrics63';
 import {riskError,responses} from './risk-entry.js?v=risk55';
 
 const normal=s=>String(s??'').trim().replace(/\s+/g,' ').toLocaleLowerCase('tr');
@@ -433,7 +433,7 @@ export function workReview(host,ctx){
   const container=el(card,'div');
   const reason=field(card,'Eylem gerekmiyorsa gerekçesi',plan.reason,null,()=>mark(true));
   const toggle=()=>reason.parentElement.hidden=actions.length>0;
-  renderActions(container,actions,{people:ctx.allUnits??people,unit:r.unit},()=>{mark(true);toggle()});
+  renderActions(container,actions,{people:ctx.allUnits??people,unit:r.unit,multiIndicators:control},()=>{mark(true);toggle()});
   toggle();
   const bar=band(card);
   btn(bar,'Vazgeç',cancel,'plain');
@@ -518,7 +518,7 @@ export function workReview(host,ctx){
    el(cap,'p',(filter?unit(filter):'Tüm müdürlükler')+' · '+rows.length+' eylem');
    const exempt=filter?[]:approved.filter(r=>!r.data.actions?.length&&r.data.reason?.trim());
    if(!rows.length&&!exempt.length){el(cap,'p','Henüz onaylanmış eylem yok.');return}
-   const headings=[control?'Şart':'Hedef',control?'Mevcut durum':'Risk','Eylem','Sorumlu birim','İş birliği','Çıktı','Gösterge','Bitiş'];
+   const headings=[control?'Şart':'Hedef',control?'Mevcut durum':'Risk','Eylem','Sorumlu birim','İş birliği','Çıktı',control?'Göstergeler ve hedef değerleri':'Gösterge','Bitiş'];
    const items=rows.map(({r,a})=>[r.code,control?r.data.text:r.data.risk,a.text,unit(a.unit),(a.partners||[]).map(unit).join(', '),a.output,a.indicator,date(a.due)]);
    const cols=control?['Şart','Genel şart','Mevcut durum','Kanıt','Eksiklik']:['Hedef','Süreç','Birim','Faaliyet','Risk','Neden','Etki','Doğal risk','Kontroller','Kalıntı risk','Yanıt'];
    const records=[...new Set(rows.map(x=>x.r))];
