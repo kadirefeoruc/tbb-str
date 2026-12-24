@@ -1,3 +1,4 @@
+import {riskEventKey} from './risk-tasks.js?v=workshop67';
 import {staleRisk,stepKey} from './flow-risk.js?v=route66';
 export const duties={lead:'Birim koordinatörü',head:'Harcama yetkilisi',finance:'Mali Hizmetler',board:'İç Kontrol İzleme ve Yönlendirme Kurulu',mayor:'Belediye Başkanı'};
 export function roleFor(ctx,role,unit=-1){
@@ -87,10 +88,36 @@ export function accessPanel(host,c){
     el(jobs,'summary','Süreç görevlendirmeleri · '+new Set(lab.jobs.map(j=>j.pid)).size+' süreç');
     const loads=new Map();
     for(const j of lab.jobs)loads.set(j.person,(loads.get(j.person)||0)+1);
-    if(loads.size)el(jobs,'p',loads.size+' katılımcı · '+lab.jobs.length+' görev · Kişi başına '+Math.min(...loads.values())+'–'+Math.max(...loads.values())+' süreç');
-    for(const r of c.records){
-     const group=lab.jobs.filter(j=>j.pid===r.process_id);
-     if(group.length)el(jobs,'p',r.data.owner+' · '+r.data.name+' · '+group[0].goal+' · '+group.map(j=>users.find(x=>x.id===j.person)?.username||'Pasif').join(', '));
+    if(lab.minimumRisks===3){
+     const counters=lab.coverage||[],min=lab.minimumRisks;
+     const done=counters.reduce((n,r)=>n+r.sent,0);
+     const sent=counters.reduce((n,r)=>n+r.risks,0);
+     const userName=id=>users.find(u=>u.id===id)?.username||'Atama yok';
+     el(jobs,'p',loads.size+' katılımcı · Kişi başına 1 süreç ve en az '+min+' farklı risk · Süreç başına 2 katılımcı');
+     el(jobs,'strong',done+' / '+loads.size+' katılımcı tamamladı · '+sent+' risk gönderildi · En az '+min*loads.size+' öneri bekleniyor');
+     el(jobs,'p','Her katılımcının en az 3 farklı risk göndermesi gerekir. Taslaklar ve iade edilenler sayılmaz. Güncel sayıları görmek için sayfayı yenileyin.');
+     const leaders=new Map();
+     for(const a of [...counters].sort((a,b)=>a.goal.localeCompare(b.goal))){
+      const id=c.state.leaders?.[a.goal];
+      if(!leaders.has(id)){
+       const box=el(jobs,'details','','rpItem');
+       el(box,'summary','Grup yöneticisi · '+userName(id));
+       leaders.set(id,box);
+      }
+      const r=c.records.find(r=>r.process_id===a.pid)?.data,box=leaders.get(id);
+      el(box,'b',[a.goal,r?.ref,r?.name||'Süreç yüklenemedi'].filter(Boolean).join(' · '));
+      const counts=lab.jobs.filter(j=>j.pid===a.pid&&j.goal===a.goal).map(j=>{
+       const events=c.state.rows.filter(r=>r.kind==='risk'&&r.author===j.person&&!r.sources?.length&&r.code===j.goal&&r.data.process===j.pid&&['included','submitted'].includes(r.status));
+       return userName(j.person)+' ('+new Set(events.map(e=>riskEventKey(e.data.risk))).size+' / '+min+')';
+      });
+      el(box,'p',counts.join(' · '));
+     }
+    }else{
+     if(loads.size)el(jobs,'p',loads.size+' katılımcı · '+lab.jobs.length+' görev · Kişi başına '+Math.min(...loads.values())+'–'+Math.max(...loads.values())+' süreç');
+     for(const r of c.records){
+      const group=lab.jobs.filter(j=>j.pid===r.process_id);
+      if(group.length)el(jobs,'p',r.data.owner+' · '+r.data.name+' · '+group[0].goal+' · '+group.map(j=>users.find(x=>x.id===j.person)?.username||'Pasif').join(', '));
+     }
     }
    }
    const line=el(section,'p');

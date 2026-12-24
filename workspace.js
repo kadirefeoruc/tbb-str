@@ -1,4 +1,4 @@
-import {trainingProgress} from './risk-tasks.js?v=route66';
+import {trainingProgress} from './risk-tasks.js?v=workshop67';
 import {controlProgress,progressRows} from './control-progress.js';
 import {assessmentTabs} from './prior-control.js';
 import {evidenceArchive} from './evidence.js?v=risk55';
@@ -107,8 +107,9 @@ function dashboard(host,ctx,brief){
  const actions=actionTasks(ctx,(count,note)=>tile('Uyum eylem planı',count,note,()=>go('controlPlan')));
  const progress=trainingProgress(ctx);
  if(progress){
-  const own=progress.tasks.length>0;
-  tile('Risk analizi',progress.done+' / '+progress.total+' süreç',own?'Gönderdiğim / bana atanan →':'Tüm yanıtları gelen / atanan →',()=>go(own?'riskEntry':'riskReview'));
+  const own=progress.tasks.length>0,job=progress.tasks[0];
+  if(job?.minimumRisks)tile('Risk analizi',job.count+' / '+job.minimumRisks+' farklı risk',job.sent?'Hedef tamamlandı · Sürecimi aç →':'Atanan süreç için gönderdiğim / hedef →',()=>go('riskEntry'));
+  else tile('Risk analizi',progress.done+' / '+progress.total+' süreç',own?'Gönderdiğim / bana atanan →':'Tüm yanıtları gelen / atanan →',()=>go(own?'riskEntry':'riskReview'));
  }else tile('Risk analizi',risk+' hedef',manager?'Onaylı riski olan / toplam hedef →':'Risk gönderdiğim / atanan hedef →',()=>go('riskEntry'));
  tile('Devam eden çalışmalar',pending.length+' kayıt',returned.length+' iade · '+(brief?'Görevlerim →':'Devam et →'),()=>brief?go('tasks'):pending.length?open(returned[0]||pending[0]):go('controlEntry'));
  if(manager||[state.leaders,state.deputies].some(m=>Object.values(m||{}).includes(state.me)))tile('İnceleme ve onay',reviews.length+' bekleyen','Grup ve yönetici işlemleri →',()=>brief?go('tasks'):go((reviews[0]?.kind||(!manager&&[state.leaders,state.deputies].some(m=>Object.keys(components).some(k=>m?.[k]===state.me))===false?'risk':'control'))+'Review'));
@@ -139,14 +140,15 @@ function dashboard(host,ctx,brief){
   }
  }
  if(progress?.tasks.length){
-  const tasks=box(host);el(tasks,'h2','Bana atanan süreçler');
+  const tasks=box(host);el(tasks,'h2',progress.tasks[0]?.minimumRisks?'Bana atanan süreç':'Bana atanan süreçler');
   for(const j of progress.tasks){
    const line=box(tasks,'taskLine');
    el(line,'b',[j.flow?.ref,j.flow?.name||'Süreç bulunamadı',j.goal].filter(Boolean).join(' · '));
    const stage=j.pending?.status||j.rows[0]?.status;
-   el(line,'span',status[stage]||'Başlanmadı','flag '+(stage||''));
+   const summary=j.minimumRisks?j.count+' / '+j.minimumRisks+' farklı risk gönderildi'+(j.pending?' · '+status[j.pending.status]:j.sent?' · Hedef tamamlandı':''):status[stage]||'Başlanmadı';
+   el(line,'span',summary,'flag '+(stage||''));
    if(j.flow)button(line,'Süreci aç',()=>go('riskEntry',null,undefined,{riskFocus:{
-    process:j.pid,goal:j.goal,id:j.pending?.id,create:!j.rows.length&&state.phases?.riskEntry===true
+    process:j.pid,goal:j.goal,id:j.pending?.id,create:(j.minimumRisks?!j.sent&&!j.pending:!j.rows.length)&&state.phases?.riskEntry===true
    }}),'plain');
   }
  }
@@ -217,21 +219,30 @@ function settings(host,ctx){
   const part=list.value,control=!!components[part];
   ctx.position.group=part;
   const inTeam=u=>control?u.part===part:state.assignments[part]?.includes(u.id);
-  const candidates=[...state.users].sort((a,b)=>Number(!!inTeam(b))-Number(!!inTeam(a))).map(u=>[u.id,u.username+(inTeam(u)?' · Grup üyesi':'')]);
+  const lab=!control&&ctx.space==='training'&&ctx.riskState?.lab;
+  const fixed=lab?.minimumRisks===3;
+  const participants=new Set(fixed?lab.jobs.map(j=>j.person):[]);
+  const candidates=[...state.users].filter(u=>!participants.has(u.id)).sort((a,b)=>Number(!!inTeam(b))-Number(!!inTeam(a))).map(u=>[u.id,u.username+(inTeam(u)?' · Grup üyesi':'')]);
+  function choices(current){
+   if(!fixed||!current||candidates.some(([id])=>id===current))return candidates;
+   const label=state.users.find(u=>u.id===current)?.username||'Mevcut görevli';
+   return [[current,label+' · Mevcut atama'],...candidates];
+  }
   const leads=box(form,'workLeads');
-  const leader=select(leads,'Grup yöneticisi',[['','Doğrudan yönetici incelemesi'],...candidates]);
+  const leader=select(leads,'Grup yöneticisi',[['','Doğrudan yönetici incelemesi'],...choices(state.leaders[part])]);
   leader.value=state.leaders[part]||'';
-  const deputy=state.deputies?select(leads,'Yedek grup yöneticisi',[['','Seçilmedi'],...candidates]):null;
+  const deputy=state.deputies?select(leads,'Yedek grup yöneticisi',[['','Seçilmedi'],...choices(state.deputies[part])]):null;
   if(deputy){deputy.value=state.deputies[part]||'';deputy.disabled=!leader.value;
    leader.onchange=()=>{deputy.disabled=!leader.value;if(deputy.disabled)deputy.value=''};}
   if(control){
    const n=Object.keys(conditions).filter(k=>k.startsWith(part+' ')).length;
    el(form,'p',components[part]+' · '+n+' genel şart. '+(ctx.space==='training'?'Şartlar grup yöneticisi dışındaki üyelere dağıtılır. Grup yöneticisi ilerlemeyi izler, gelen yanıtları inceler ve ortak değerlendirmeyi yöneticiye gönderir.':state.tasks?'Şartlar bileşen üyeleri arasında otomatik paylaşılır. Her üye aynı bileşendeki diğer şartlara da katkı verebilir.':'Üyeleri Kullanıcılar ekranından belirleyin.'));
    button(form,'Kullanıcılar ve bileşen atamaları',()=>go('user-admin'),'plain');
-  }else el(form,'p','Bu hedefin süreçlerindeki riskleri çalışacak kişileri seçin. Grup yöneticisi ve yedeği önerileri birleştirir. Son onayı yönetici verir.');
+  }else if(fixed)el(form,'p','Katılımcılar süreç görevlerine göre otomatik atanır. Her katılımcı tek bir süreçte en az 3 farklı risk belirler. Grup yöneticisi ve yedeğini süreç görevi olmayan kişilerden seçin.');
+  else el(form,'p','Bu hedefin süreçlerindeki riskleri çalışacak kişileri seçin. Grup yöneticisi ve yedeği önerileri birleştirir. Son onayı yönetici verir.');
   const group=box(form,'assignGrid');
   for(const u of state.users.filter(u=>!control||inTeam(u))){
-   const l=el(group,'label'),cb=el(l,'input');cb.type='checkbox';cb.value=u.id;cb.checked=!!inTeam(u);cb.disabled=control;
+   const l=el(group,'label'),cb=el(l,'input');cb.type='checkbox';cb.value=u.id;cb.checked=!!inTeam(u);cb.disabled=control||fixed;
    const words=el(l,'span',u.username);
    if(control&&state.tasks)el(words,'small',trainingLead({...state,me:u.id},ctx.space)?'Grup yöneticisi · İzleme ve inceleme':Object.keys(conditions).filter(c=>state.tasks[c]===u.id&&c.startsWith(part+' ')).join(' · ')||'Ek katkı');
    else if(ctx.people[u.unit]?.name)el(words,'small',ctx.people[u.unit].name);
@@ -239,7 +250,7 @@ function settings(host,ctx){
   if(!group.children.length)el(group,'small','Atanmış katılımcı yok.');
   form.onchange=()=>{teamDirty=true;markChange();msg.textContent=''};
   button(form,'Görevlendirmeyi kaydet',async()=>{
-   const users=[...group.querySelectorAll('input:checked')].map(c=>c.value);
+   const users=fixed?[...(state.assignments[part]||[])]:[...group.querySelectorAll('input:checked')].map(c=>c.value);
    if(deputy?.value&&(!leader.value||deputy.value===leader.value)){msg.textContent='Grup yöneticisi ve yedeği için farklı iki kişi seçin.';return}
    top.inert=true;
    try{
@@ -248,7 +259,9 @@ function settings(host,ctx){
     if(deputy)state.deputies[part]=deputy.value||null;
     if(!control)state.assignments[part]=users;
     teamDirty=false;markChange();msg.textContent='Görevlendirme kaydedildi.';
-    if(control&&ctx.space==='training'){
+    if(fixed){
+     paint();form.querySelector('[role=status]').textContent='Görevlendirme kaydedildi.';
+    }else if(control&&ctx.space==='training'){
      try{
       const updated=await rpc('list');
       if(!form.isConnected)return;
@@ -336,20 +349,20 @@ export async function workspace(host,ctx,brief=false){
   if(!brief)el(panel,'small',space==='training'?'Eğitim · Oturum '+state.session:'Kurumsal çalışma','muted');
 
   if(home||view==='workSettings'||view.startsWith('risk')){
-   if(view==='workSettings'&&manager)settings(panel,ctx);
-   const {loadRisk,accessPanel,alertPanel}=await import('./risk-link.js?v=route66');
+   const {loadRisk,accessPanel,alertPanel}=await import('./risk-link.js?v=workshop67');
    if(!host.isConnected)return;
    try{await loadRisk(ctx)}catch{
     if(host.isConnected){
      if(home)dashboard(panel,ctx,brief);
+     else if(view==='workSettings'&&manager)settings(panel,ctx);
      el(panel,'p','Risk görevleri yüklenemedi. Sayfayı yenileyin.','warning');
     }
-    if(view!=='riskEntry')return;
+    if(view!=='riskEntry'||space==='training')return;
    }
    if(!host.isConnected)return;
    if(home||view==='workSettings'){
     if(home){dashboard(panel,ctx,brief);alertPanel(panel,ctx)}
-    else if(manager)accessPanel(panel,ctx);
+    else if(manager){settings(panel,ctx);accessPanel(panel,ctx)}
     return;
    }
    alertPanel(panel,ctx);
@@ -366,17 +379,17 @@ export async function workspace(host,ctx,brief=false){
    const {controlEntry}=await import('./control-entry.js?v=risk55');
    if(host.isConnected)assessmentTabs(content,ctx,node=>controlEntry(node,{...ctx,mode:space}));
   }else if(view==='riskPlan'||view==='riskReport'){
-   const {renderPlans}=await import('./risk-plans.js?v=route66');
+   const {renderPlans}=await import('./risk-plans.js?v=workshop67');
    if(host.isConnected)renderPlans(content,ctx);
   }else if(view==='riskEntry'){
    if(manager||reviewAccess(state).riskReview){
-    const {workReview}=await import('./work-review.js?v=route66');
+    const {workReview}=await import('./work-review.js?v=workshop67');
     ctx.review=host=>workReview(host,{...ctx,kind:'risk',mode:'review'});
    }
-   const {renderRisk}=await import('./risk-entry.js?v=route66');
+   const {renderRisk}=await import('./risk-entry.js?v=workshop67');
    if(host.isConnected)renderRisk(content,{...ctx,mode:view.slice(4).toLowerCase()});
   }else{
-   const {workReview}=await import('./work-review.js?v=route66');
+   const {workReview}=await import('./work-review.js?v=workshop67');
    const kind=view.startsWith('control')?'control':'risk';
    if(host.isConnected)workReview(content,{...ctx,kind,mode:view.slice(kind.length).toLowerCase()});
   }

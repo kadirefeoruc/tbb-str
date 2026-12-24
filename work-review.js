@@ -4,7 +4,7 @@ import {conditions} from './conditions.js';
 import {components} from './workshop.js?v=route66';
 import {exportTables} from './monthly-export.js?v=risk55';
 import {renderActions,controlCheck,actionCheck} from './control-entry.js?v=metrics63';
-import {riskError,responses} from './risk-entry.js?v=route66';
+import {riskError,responses} from './risk-entry.js?v=workshop67';
 
 const normal=s=>String(s??'').trim().replace(/\s+/g,' ').toLocaleLowerCase('tr');
 const date=s=>s?new Date(s).toLocaleDateString('tr-TR',{timeZone:'Europe/Istanbul'}):'—';
@@ -87,6 +87,8 @@ export function workReview(host,ctx){
  const leads=k=>manager||!!state.me&&(state.leaders?.[k]===state.me||state.deputies?.[k]===state.me);
  const canReview=r=>leads(part(r));
  const round=control&&ctx.space==='training'&&state.actionRound;
+ const lab=!control&&ctx.space==='training'&&ctx.riskState?.lab;
+ const exercise=lab?.minimumRisks===3;
  const staged=!!state.phases;
  const openStage=name=>!staged||state.phases[kind+name]===true;
  const partLabel=control?'Bileşen':'Stratejik hedef';
@@ -146,6 +148,7 @@ export function workReview(host,ctx){
   const fields=control?
    [['Şart',r.code+' · '+(conditions[r.code]||'')],['Mevcut durum',d.text],['Eksiklik',d.gap],['Ölçüt puanı / Kanıt düzeyi',d.score+' / '+d.proof],['Dayanak belge ve diğer bilgiler',d.evidence]]:
    [['Hedef / süreç / birim / faaliyet',[r.code,d.processName,unit(r.unit),d.activityName].filter(Boolean).join(' → ')],['Risk',d.risk],['Neden',d.cause],['Hedefe etkisi',d.impact],['Mevcut kontroller',d.controls],['Doğal → kalıntı risk',(d.prob*d.severity)+' → '+(d.residualProb*d.residualSeverity)],['Yanıt',d.response]];
+  if(!control&&d.controlProposal)fields.push(['Kontrol eylemi önerisi',d.controlProposal]);
   for(const [label,value] of [...fields,['Gerekçe',d.reason]])if(value){
    const line=el(parent,'div','','wr-note');el(line,'b',label+' · ');line.append(String(value));
   }
@@ -235,10 +238,16 @@ export function workReview(host,ctx){
   }
   if(!control){
    const stat=ctx.riskState?.lab?.coverage?.find(s=>s.pid===initial.data.process&&s.goal===initial.code);
-   el(head,'strong',rows.length+' risk kaydı incelemede'+(stat?' · '+stat.sent+' / '+stat.expected+' katılımcı gönderdi':''));
+   const progress=[rows.length+' risk kaydı incelemede'];
+   if(stat)progress.push(stat.sent+' / '+stat.expected+' katılımcı '+(exercise?'en az 3 farklı risk gönderdi':'gönderdi'));
+   if(exercise&&stat)progress.push('Toplam '+stat.risks+' risk');
+   el(head,'strong',progress.join(' · '));
    btn(band(head),'Yanıtları yenile',()=>refreshComparison(initial.code,initial.data.process),'plain');
   }
-  el(head,'p',control?'Aynı şart için gelen katkıları seçin. Sonraki adımda idare için tek bir metin ve ortak puan belirleyin.':'Aynı hedef, süreç, birim ve faaliyetteki aynı risk için gelen katkıları seçin. Farklı riskler ayrı değerlendirilir.');
+  if(exercise){
+   el(head,'p','Birim, faaliyet ve risk ifadesi aynı olan yanıtları birlikte seçebilirsiniz. Bunlardan biri farklıysa önceki seçim kaldırılır.');
+   rows=[...rows].sort((a,b)=>mergeKey(a).localeCompare(mergeKey(b),'tr'));
+  }else el(head,'p',control?'Aynı şart için gelen katkıları seçin. Sonraki adımda idare için tek bir metin ve ortak puan belirleyin.':'Aynı hedef, süreç, birim ve faaliyetteki aynı risk için gelen katkıları seçin. Farklı riskler ayrı değerlendirilir.');
   const old=control&&approved.find(r=>r.code===initial.code);
   if(old)el(head,'p','Bu şart için onaylı bir kayıt var. Yeni onay önceki değerlendirmenin yerini alır. Korunacak bilgileri aşağıdan seçin.');
   const selected=[],picked=[];
@@ -255,14 +264,22 @@ export function workReview(host,ctx){
    describe(card,r);
    if(control)evidenceList(card,ctx,r);
    if(!staged)for(const a of d.actions||[]){
-    const box=check(card,actionText(a),on.checked);box.disabled=!on.checked;picked.push({r,box,a});
+    const box=check(card,actionText(a),on.checked);box.disabled=!on.checked;picked.push({on,box,a});
    }
-   on.onchange=()=>{for(const x of picked.filter(x=>x.r===r)){x.box.disabled=!on.checked;x.box.checked=on.checked}};
+   on.onchange=()=>{
+    if(exercise&&on.checked)for(const x of selected){
+     if(x.on.checked&&mergeKey(x.r)!==mergeKey(r))x.on.checked=false;
+    }
+    for(const x of picked)if(x.on===on||!x.on.checked){x.box.disabled=!x.on.checked;x.box.checked=x.on.checked}
+    if(exercise)updateSelection();
+   };
    if(!isOld)sendBack(card,r);
    history(card,r);
   }
   const next=block(area);
-  btn(next,'Seçilen yanıtları birleştir',()=>{
+  const selection=exercise&&el(next,'p');
+  if(selection)selection.setAttribute('role','status');
+  const proceed=btn(next,'Seçilen yanıtları birleştir',()=>{
    const active=selected.filter(x=>x.on.checked),rows=active.filter(x=>!x.isOld).map(x=>x.r);
    if(!rows.length){notice.textContent='En az bir yeni yanıt seçin.';return}
    if(!control&&rows.some(r=>mergeKey(r)!==mergeKey(rows[0]))){
@@ -270,7 +287,9 @@ export function workReview(host,ctx){
     notice.scrollIntoView({block:'nearest'});return;
    }
    const data=structuredClone(rows[0].data);
-   for(const k of control?['text','gap','evidence','reason']:['cause','impact','controls','reason']){
+   const keys=control?['text','gap','evidence','reason']:['cause','impact','controls','reason'];
+   if(!control&&(exercise||rows.some(r=>r.data.controlProposal)))keys.push('controlProposal');
+   for(const k of keys){
     data[k]=[...new Set(active.map(x=>x.r.data[k]?.trim()).filter(Boolean))].join('\n');
    }
    data.actions=combineActions(picked.filter(x=>!x.box.disabled&&x.box.checked).map(x=>x.a));
@@ -285,6 +304,13 @@ export function workReview(host,ctx){
    }
    edit(rows,data);
   });
+  function updateSelection(){
+   const active=selected.filter(x=>x.on.checked);
+   selection.textContent=active.length?active.length+' yanıt seçildi · '+active[0].r.data.risk:'Bir risk seçin.';
+   proceed.disabled=!active.length;
+   proceed.textContent=active.length>1?'Seçilen yanıtları birleştir':'Seçilen riski değerlendir';
+  }
+  if(exercise)updateSelection();
  }
  function edit(rows,data,decision=false){
   mark(true);area.replaceChildren();notice.textContent='';
@@ -295,6 +321,12 @@ export function workReview(host,ctx){
   else el(card,'p',[data.processName,data.activityName,unit(first.unit)].join(' · '));
   for(const [key,title] of control?[['text','Mevcut durum'],['gap','Eksiklik']]:[['risk','Risk'],['cause','Neden'],['impact','Sonuç'],['controls','Mevcut kontroller']]){
    field(card,title,data[key],null,v=>data[key]=v);
+  }
+  if(!control&&(exercise||data.controlProposal)){
+   const proposal=field(card,'Kontrol eylemi önerisi',data.controlProposal,null,v=>data.controlProposal=v);
+   proposal.required=exercise;
+   proposal.maxLength=5000;
+   if(proposal.value.length>5000)el(card,'p','Birleşen önerileri en fazla 5.000 karakter olacak şekilde düzenleyin.','warning');
   }
   const tools=band(card);
   if(control){
@@ -320,6 +352,8 @@ export function workReview(host,ctx){
   btn(footer,'Vazgeç',cancel,'plain');
   btn(footer,decision?'Onayla':'Yönetici onayına gönder',()=>{
    if(!staged&&control&&!data.actions.length&&!data.reason?.trim())data.reason='Eylem ihtiyacı plan aşamasında değerlendirilecek.';
+   if(exercise&&!data.controlProposal?.trim()){notice.textContent='Kontrol eylemi önerisini yazın.';return}
+   if(!control&&data.controlProposal?.length>5000){notice.textContent='Kontrol eylemi önerisini 5.000 karaktere kısaltın.';return}
    const error=(control?controlCheck(data):riskError(data,!staged))||(!staged&&data.actions?.length&&actionCheck(data.actions));
    if(error){notice.textContent=error;return}
    if(decision){
@@ -351,16 +385,19 @@ export function workReview(host,ctx){
    });
   }else el(header,'b',choices[0][1]);
   el(header,'p',incoming.length+' katkı grupta · '+pending.length+' kayıt yönetici onayında · '+approved.filter(r=>canReview(r)&&chosen(r)).length+' onaylı '+(control?'şart':'risk'));
-  if(!control&&ctx.space==='training'&&ctx.riskState?.lab?.coverage?.length){
-   const jobs=ctx.riskState.lab.coverage.filter(j=>leads(j.goal)&&(!filter||j.goal===filter));
+  if(lab?.coverage?.length){
+   const jobs=lab.coverage.filter(j=>leads(j.goal)&&(!filter||j.goal===filter));
    const recs=new Map(ctx.records?.map(r=>[r.process_id,r.data]));
    const complete=jobs.filter(j=>j.sent===j.expected).length;
    const summary=el(header,'details');
-   el(summary,'summary','Süreç takibi · '+complete+' / '+jobs.length+' süreçte tüm katılımcılar yanıt verdi');
-   el(summary,'p','Aynı kişinin birden fazla riski tek katılım sayılır. Taslaklar ve iade edilen kayıtlar sayılmaz.');
+   const sum=key=>jobs.reduce((n,j)=>n+j[key],0);
+   const totals=exercise?' süreç tamamlandı · '+sum('sent')+' / '+sum('expected')+' katılımcı tamamladı · '+sum('risks')+' risk gönderildi':' süreçte tüm katılımcılar yanıt verdi';
+   el(summary,'summary','Süreç takibi · '+complete+' / '+jobs.length+totals);
+   el(summary,'p',exercise?'Her iki katılımcı da en az 3 farklı risk gönderdiğinde süreç tamamlanır. Grup çalışmasına alınan riskler sayılır. Taslaklar ve iade edilen kayıtlar sayılmaz.':'Aynı kişinin birden fazla riski tek katılım sayılır. Taslaklar ve iade edilen kayıtlar sayılmaz.');
    const label=j=>recs.get(j.pid)?.ref||'';
-   table(summary,['Süreç','Hedef','Yanıt veren / atanan'],jobs.sort((a,b)=>a.sent-b.sent||label(a).localeCompare(label(b))).map(j=>
-    [[label(j),recs.get(j.pid)?.name].filter(Boolean).join(' · ')||'Süreç bulunamadı',j.goal,j.sent+' / '+j.expected]));
+   const columns=exercise?['Süreç','Hedef','Tamamlayan / atanan','Gönderilen risk']:['Süreç','Hedef','Yanıt veren / atanan'];
+   table(summary,columns,jobs.sort((a,b)=>a.sent-b.sent||label(a).localeCompare(label(b))).map(j=>
+    [[label(j),recs.get(j.pid)?.name].filter(Boolean).join(' · ')||'Süreç bulunamadı',j.goal,j.sent+' / '+j.expected,...(exercise?[j.risks]:[])]));
   }
   if(control&&ctx.space==='training'&&!manager&&choices.some(([k])=>state.leaders?.[k]===state.me)){
    btn(header,'Grup takibine git',()=>ctx.go('controlEntry'),'plain');

@@ -1,4 +1,4 @@
-import {myRiskTasks} from './risk-tasks.js?v=route66';
+import {myRiskTasks,riskEventKey} from './risk-tasks.js?v=workshop67';
 import {categories,effectiveness,labels as states,gradeLabels as levels,band,isStep,score as scores,riskGoals,allowedGoals,filterRows,statistics,initialDraft,riskPrompt} from './risk-analysis.js?v=route66';
 import {staleRisk,stepKey,stepSnapshot} from './flow-risk.js?v=route66';
 import {evidenceEditor} from './evidence.js?v=risk55';
@@ -54,6 +54,9 @@ function facts(p,d){
  for(const [label,v] of [['Neden',d.cause],['Hedefe etkisi',d.impact],['Doğal risk',grade(before)],['Mevcut kontroller',d.controls],['Kalıntı risk',grade(after)],['Risk cevabı',d.response]]){
   const line=el(p,'p');el(line,'b',label+' · ');line.append(v||'—');
  }
+ if(d.controlProposal?.trim()){
+  const line=el(p,'p');el(line,'b','Kontrol eylemi önerisi · ');line.append(d.controlProposal);
+ }
 }
 export function renderRisk(host,ctx){
  const {state,manager,goals,records,mode,space,position={}}=ctx;
@@ -94,6 +97,10 @@ export function renderRisk(host,ctx){
  }
  function drawAnalysis(){
   container.classList.add('riskAnalysis');
+  const lab=space==='training'&&ctx.riskState?.lab;
+  const mineJobs=()=>myRiskTasks(state,lab,records,manager);
+  const assignment=mineJobs().find(j=>j.minimumRisks);
+  const inScope=r=>!assignment||(r.data.process===assignment.pid&&r.code===assignment.goal&&r.data.goal===assignment.goal);
   const f=ctx.focus||{}, filters=position.riskFilters??={process:f.process||'',goal:f.goal||'',unit:f.unit??'',activity:f.activity??'',stepKey:f.stepKey||''};
   const layer=box(container,'raBase'),toolbar=box(layer,'raTop');
   let reviewPane,groupToggle,listToggle;
@@ -107,7 +114,7 @@ export function renderRisk(host,ctx){
   const canReadEvidence=r=>manager||r.author===state.me||!['draft','returned'].includes(r.status)&&
    (reviewing(r.code)||ctx.riskState?.roles?.some(role=>role.user===state.me&&role.unit===r.unit));
   const aiAllowed=ctx.ai&&(ctx.riskState?.allowAI??space!=='training');
-  const canEdit=r=>writable&&r.author===state.me&&member(r.code)&&!r.sources?.length&&['draft','returned'].includes(r.status);
+  const canEdit=r=>writable&&inScope(r)&&r.author===state.me&&member(r.code)&&!r.sources?.length&&['draft','returned'].includes(r.status);
   const atStep=()=>records.find(r=>r.process_id===filters.process)?.data.nodes.find(n=>n.id===filters.activity&&(!filters.stepKey||stepKey(n)===filters.stepKey));
   function filterChoices(){
    if(!filters.process&&!filters.goal&&filters.unit===''&&filters.activity==='')return {};
@@ -134,27 +141,29 @@ export function renderRisk(host,ctx){
   else if(!allowed.length)el(wrap,'p','Yeni kayıt için yöneticinizin size bir hedef ataması gerekir.','m-sample');
   const scope=box(wrap,'raScope');
   const fields=box(wrap,'raFilters');
-  const lab=space==='training'&&ctx.riskState?.lab;
-  const mineJobs=()=>myRiskTasks(state,lab,records);
   const ownGoals=new Map(mineJobs().map(j=>[j.pid,j.goal]));
   let updateTasks=()=>{};
   if(lab){
    const tasks=el(wrap,'details','','block');
-   tasks.open=!!mineJobs().length&&writable&&!filters.process;
+   tasks.open=!!assignment||!!mineJobs().length&&writable&&!filters.process;
    const caption=el(tasks,'summary'),lines=box(tasks,'');
    updateTasks=()=>{
     const assigned=mineJobs();
     tasks.hidden=!assigned.length;
     if(!assigned.length)return;
-    caption.textContent='1. tur · Süreç görevlerim · '+assigned.filter(j=>j.sent).length+' / '+assigned.length+' gönderildi';
+    const task=assigned[0];
+    caption.textContent=assignment?'1. tur · Süreç görevim · '+task.count+' / '+task.minimumRisks+' farklı risk gönderildi'+(task.sent?' · Hedef tamamlandı':'')
+     :'1. tur · Süreç görevlerim · '+assigned.filter(j=>j.sent).length+' / '+assigned.length+' gönderildi';
     lines.replaceChildren();
-    el(lines,'p','Her süreci iki kişi inceler. Süreç ve ana hedef atanmıştır. Riski gördüğünüz birimi ve adımı seçin.');
+    el(lines,'p',assignment?'Size atanan süreçte en az 3 farklı risk belirleyin. Her risk için birim ve adımı seçin, puanlayın ve kontrol eylemi önerin. Her kaydı ayrı ayrı gönderin.'
+     :'Her süreci iki kişi inceler. Süreç ve ana hedef atanmıştır. Riski gördüğünüz birimi ve adımı seçin.');
     for(const job of assigned){
      const line=tools(lines),p=job.flow;
      if(!p){el(line,'span',job.goal+' · Atanan süreç yüklenemedi. Sayfayı yenileyin.');continue}
      el(line,'span',[p.owner,p.ref,p.name,job.goal].join(' · '));
-     el(line,'small',job.rows.map(r=>states[r.status]).join(', ')||'Başlanmadı');
      const existing=job.pending;
+     if(!assignment)el(line,'small',job.rows.map(r=>states[r.status]).join(', ')||'Başlanmadı');
+     else if(existing)el(line,'small',states[existing.status]+' · '+(existing.data.risk||'İsimsiz taslak'));
      if(writable&&member(job.goal))btn(line,existing?'Devam et':job.sent?'Ek risk oluştur':'Risk oluştur',()=>edit(existing||null,false,job),'plain');
     }
    };
@@ -206,10 +215,14 @@ export function renderRisk(host,ctx){
    const current=filterChoices();
    const flow=flowFor(current),step=atStep();
    const match=allowed.some(g=>(!current.goal||g.code===current.goal)&&(!current.process||flow?.data.targets.includes(g.code)));
-   const mismatch=current.process&&(!flow||!match||(current.activity!=null&&!step));
+   const offTask=assignment&&(current.process&&current.process!==assignment.pid||current.goal&&current.goal!==assignment.goal);
+   const unavailable=assignment&&(!assignment.flow?.targets.includes(assignment.goal)||!member(assignment.goal));
+   const mismatch=offTask||unavailable||current.process&&(!flow||!match||(current.activity!=null&&!step));
    create.disabled=!!mismatch;
    noGoal.hidden=!mismatch||create.hidden;
-   noGoal.textContent=!flow||current.activity!=null&&!step?'Süreç veya adım değişti. Güncel akışı seçin.':'Bu süreç için size atanmış hedef bulunmuyor. Hedef filtrenizi veya görevlerinizi kontrol edin.';
+   noGoal.textContent=offTask?'Yalnızca size atanan süreç ve ana hedef için risk oluşturabilirsiniz. “Süreç görevim” bölümünden devam edin.'
+    :unavailable?'Atanan süreç veya hedef yüklenemedi. Sayfayı yenileyin.'
+    :!flow||current.activity!=null&&!step?'Süreç veya adım değişti. Güncel akışı seçin.':'Bu süreç için size atanmış hedef bulunmuyor. Hedef filtrenizi veya görevlerinizi kontrol edin.';
    scope.hidden=!step;
    scope.textContent=step?[flow?.data.ref,step.unit,step.k===2?'Karar':'Faaliyet',step.label].join(' · '):'';
    clear.hidden=!Object.values(filters).some(v=>v!==''&&v!=null);
@@ -218,7 +231,7 @@ export function renderRisk(host,ctx){
    if(!items.length){
     const empty=box(listRoot,'raEmpty');
     el(empty,'strong',clear.hidden?'Henüz risk kaydı yok.':'Bu seçime uygun kayıt yok.');
-    if(!create.hidden&&!create.disabled)el(empty,'p',step?'Bu adım için “Yeni risk” düğmesini kullanın.':'“Yeni risk” ile bir süreç ve faaliyet seçin veya süreç haritasındaki bir adımdan başlayın.');
+    if(!create.hidden&&!create.disabled)el(empty,'p',step?'Bu adım için “Yeni risk” düğmesini kullanın.':assignment?'“Yeni risk” ile atanan süreçteki birimi ve adımı seçin.':'“Yeni risk” ile bir süreç ve faaliyet seçin veya süreç haritasındaki bir adımdan başlayın.');
     return;
    }
    const t=el(listRoot,'table'),head=t.createTHead().insertRow(),body=t.createTBody();
@@ -306,7 +319,7 @@ export function renderRisk(host,ctx){
    if(evidence&&canReadEvidence(r))evidenceEditor(body,ctx,{getRow:()=>r,locked:true});
    history(body,r);
    if(aiAllowed)btn(footer,'TBBSTR ile incele',()=>ctx.ai(riskPrompt(d,flowFor(d),goals.find(g=>g.code===r.code),'Riski ve kontrolün etkinliğini değerlendir.')),'plain');
-   if(writable&&member(r.code)&&(r.author===state.me||r.status==='approved'&&stale))
+   if(writable&&inScope(r)&&member(r.code)&&(r.author===state.me||r.status==='approved'&&stale))
     btn(footer,stale?'Yeniden değerlendir':'Kopyala',()=>{close(true);edit(r,true)},stale?'primary':'plain');
    if(reviewable&&reviewing(r.code)&&['submitted','merged'].includes(r.status))
     btn(footer,'Grup değerlendirmesi',()=>{close(true);goReview(true)});
@@ -314,6 +327,10 @@ export function renderRisk(host,ctx){
   function edit(row,copy=false,job=null){
    if(!writable||!allowed.length)return;
    const focus=filterChoices();
+   if(assignment){
+    if(row&&!inScope(row)||!assignment.flow?.targets.includes(assignment.goal)||!member(assignment.goal))return;
+    job=assignment;
+   }
    if(!job)job=mineJobs().find(j=>j.pid===(row?row.data.process:focus.process)&&(!row||row.code===j.goal));
    const focusedStep=!row&&focus.process===job?.pid&&focus.activity!=null;
    const primary=job?.flow?.nodes.find(n=>n.id===3&&n.k===1&&n.unit===activeUnits.find(u=>u.id===job.unit)?.key);
@@ -377,7 +394,7 @@ export function renderRisk(host,ctx){
    }
    function sync(){
     const goal=allowed.find(g=>g.code===d.goal);
-    const processes=goal?records.filter(r=>r.data.targets.includes(goal.code)&&(!ownGoals.has(r.process_id)||ownGoals.get(r.process_id)===goal.code)):[];
+    const processes=goal?records.filter(r=>(!assignment||assignment.pid===r.process_id)&&r.data.targets.includes(goal.code)&&(!ownGoals.has(r.process_id)||ownGoals.get(r.process_id)===goal.code)):[];
     const flow=processes.find(r=>r.process_id===d.process),p=flow?.data;
     const units=p?activeUnits.filter(u=>p.units.includes(u.key)&&p.nodes.some(n=>isStep(n)&&n.unit===u.key)):[];
     const selected=units.find(u=>u.id===d.unit);
@@ -413,7 +430,7 @@ export function renderRisk(host,ctx){
      d.process&&!p||d.unit!=null&&!selected||d.activity!=null&&!n?'Süreç değişti. Birim ve faaliyet seçimini yenileyin.':'';
    }
    sync();
-   const valid=()=>!stale&&member(d.goal)&&goalPicker.value!==''&&procedure.value!==''&&dep.value!==''&&activity.value!=='';
+   const valid=()=>!stale&&(!assignment||d.process===assignment.pid&&d.goal===assignment.goal)&&member(d.goal)&&goalPicker.value!==''&&procedure.value!==''&&dep.value!==''&&activity.value!=='';
    const info=box(body,'raInline');
    select(info,'Risk kategorisi',categories.map(x=>[x,x]),d.category,v=>{d.category=v;contextFor(d,contextId);changedField()},null);
    const urgency=el(info,'label','','raCheck raUrgent'),urgent=el(urgency,'input');
@@ -445,6 +462,10 @@ export function renderRisk(host,ctx){
    text('risk','Risk olayı','Bu adımda ne ters gidebilir?');
    text('impact','Hedefe olası etkisi','Hangi gösterge nasıl etkilenir?','raFull');
    text('controls','Mevcut kontroller ve kanıtları','Kim, ne sıklıkta, hangi kayıtla kontrol ediyor? Kontrol yoksa belirtin.','raFull');
+   if(assignment){
+    text('controlProposal','Kontrol eylemi önerisi','Riski azaltmak için kim, hangi önlemi almalı? Göndermek için zorunludur.','raFull');
+    editors.controlProposal.required=true;
+   }
    const rating=box(body,'raPair');
    
    for(const [i,label,hint] of [[0,'Doğal risk','Kontrol yokken'],[1,'Kalıntı risk','Mevcut kontrollerle']]){
@@ -492,7 +513,9 @@ export function renderRisk(host,ctx){
     const proposed=el(el(feedback,'label','Öneriyi gözden geçirin'),'textarea');proposed.rows=4;
     clearProposal=()=>{feedback.hidden=true;proposed.value=''};
     const row=box(feedback,'raPair');
-    const to=select(row,'Eklenecek alan',[['risk','Risk olayı'],['cause','Neden'],['impact','Hedefe etkisi'],['controls','Mevcut kontroller']],'risk',()=>{},null);
+    const destinations=[['risk','Risk olayı'],['cause','Neden'],['impact','Hedefe etkisi'],['controls','Mevcut kontroller']];
+    if(assignment)destinations.push(['controlProposal','Kontrol eylemi önerisi']);
+    const to=select(row,'Eklenecek alan',destinations,'risk',()=>{},null);
     btn(row,'Alana ekle',()=>{
      if(feedback.hidden||!active||!panel.isConnected||busy||docBusy)return;
      const t=editors[to.value],value=[t.value.trim(),proposed.value.trim()].filter(Boolean).join('\n');
@@ -539,6 +562,14 @@ export function renderRisk(host,ctx){
      if(legacy&&!riskError(d))legacy.open=true;
      note.textContent=error;return;
     }
+    if(send&&assignment){
+     if(!d.controlProposal?.trim()){
+      note.textContent='Grup yöneticisine göndermek için kontrol eylemi önerinizi yazın.';editors.controlProposal.focus();return;
+     }
+     if(mineJobs()[0].sentEvents.has(riskEventKey(d.risk))){
+      note.textContent='Bu risk olayını daha önce gönderdiniz. Farklı bir risk olayı yazın.';editors.risk.focus();return;
+     }
+    }
     const id=saved?.id,rev=saved?.rev,v=version;
     const data=structuredClone(d);
     lock(true);if(send)body.inert=true;
@@ -554,7 +585,12 @@ export function renderRisk(host,ctx){
      if(!panel.isConnected)return;
      updateTasks();
      if(v===version){dirty=false;status.textContent='Taslak kaydedildi · Revizyon '+saved.rev}
-     if(send){active=false;close(true);reviewPane?.replaceChildren();paint('Risk değerlendirmesi grup yöneticisine gönderildi.')}
+     if(send){
+      active=false;close(true);reviewPane?.replaceChildren();
+      const task=assignment&&mineJobs()[0];
+      const next=task?(task.sent?' En az 3 farklı risk hedefine ulaştınız. İsterseniz ek risk oluşturabilirsiniz.':' '+(task.minimumRisks-task.count)+' farklı risk daha gönderin.'):'';
+      paint('Risk değerlendirmesi grup yöneticisine gönderildi.'+next);
+     }
      return saved;
     }catch{
      status.textContent='Kayıt bekliyor.';

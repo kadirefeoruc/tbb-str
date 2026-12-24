@@ -1,6 +1,6 @@
 import {renderActions,actionCheck} from './control-entry.js?v=risk55';
-import {renderRisk,responses} from './risk-entry.js?v=route66';
-import {loadRisk,roleFor} from './risk-link.js?v=route66';
+import {renderRisk,responses} from './risk-entry.js?v=workshop67';
+import {loadRisk,roleFor} from './risk-link.js?v=workshop67';
 import {renderInsights,exportRiskReport} from './risk-insights.js?v=route66';
 
 const statuses={draft:'Taslak',waiting:'Harcama yetkilisi onayında',board:'İç Kontrol İzleme ve Yönlendirme Kurulunda',mayor:'Belediye Başkanı onayında',returned:'Düzeltme bekliyor',approved:'Onaylandı'};
@@ -138,8 +138,12 @@ export function renderPlans(host,c){
   function facts(p,r){
    const d=r.data;
    el(p,'b',d.risk);el(p,'small',[r.code,name(r.unit),d.processName,d.activityName,d.category].filter(Boolean).join(' · '));
-   for(const [k,t] of [['cause','Neden'],['impact','Hedefe etkisi'],['controls','Mevcut kontroller'],['controlEffect','Kontrol etkinliği'],['response','Risk cevabı'],['referralNote','Bildirim gerekçesi']]){
-    if(d[k]){el(p,'strong',t);el(p,'p',d[k])}
+   for(const [k,t] of [['cause','Neden'],['impact','Hedefe etkisi'],['controls','Mevcut kontroller'],['controlEffect','Kontrol etkinliği'],['response','Risk cevabı'],['controlProposal','Kontrol eylemi önerisi'],['referralNote','Bildirim gerekçesi']]){
+    if(d[k]){
+     el(p,'strong',t);
+     const text=el(p,'p',d[k]);
+     if(k==='controlProposal')text.style.whiteSpace='pre-line';
+    }
    }
    const b=bar(p);el(b,'span','Doğal');grade(b,d.prob*d.severity);el(b,'span','Kalıntı');grade(b,d.residualProb*d.residualSeverity);
   }
@@ -328,8 +332,24 @@ export function renderPlans(host,c){
     panel.append(explain);explain.hidden=!d.refer;field('referralNote','Etkilenen hedef ve bildirim gerekçesi',explain);
    }
    el(panel,'h3',admin?'İdare eylemleri':'Kontrol eylemleri');
+   const proposal=!admin&&d.controlProposal?.trim();
+   const actionOptions={people:names,unit:d.unit??row.unit};
+   if(proposal)button(panel,'Öneriyi eyleme aktar',()=>{
+    let index=d.actions.findIndex(a=>a.text?.trim()===proposal);
+    if(index<0){
+     index=d.actions.findIndex(a=>!a.text?.trim());
+     if(index<0){
+      const owner=options.find(([id])=>id===actionOptions.unit)?.[0]??options[0]?.[0]??null;
+      index=d.actions.push({unit:owner,partners:[],output:'',indicator:'',due:''})-1;
+     }
+     d.actions[index].text=proposal;
+     change();
+     renderActions(actions,d.actions,actionOptions,change);
+    }
+    actions.querySelectorAll('textarea')[index]?.focus();
+   });
    const actions=el(panel,'div');
-   renderActions(actions,d.actions,{people:names,unit:d.unit??row.unit},change);
+   renderActions(actions,d.actions,actionOptions,change);
    field('reason','Eylem öngörülmüyorsa gerekçesi');
    const error=el(panel,'p','','rpNotice');error.setAttribute('role','alert');
    const finish=bar(panel);
