@@ -1,6 +1,6 @@
 import {renderActions,actionCheck} from './control-entry.js?v=risk55';
 import {renderRisk,responses} from './risk-entry.js?v=task75';
-import {loadRisk,roleFor} from './risk-link.js?v=task73';
+import {loadRisk,roleFor} from './risk-link.js?v=task77';
 import {renderInsights,exportRiskReport} from './risk-insights.js?v=route66';
 
 const statuses={draft:'Taslak',waiting:'Harcama yetkilisi onayında',board:'İç Kontrol İzleme ve Yönlendirme Kurulunda',mayor:'Belediye Başkanı onayında',returned:'Düzeltme bekliyor',approved:'Onaylandı'};
@@ -82,7 +82,7 @@ export function renderPlans(host,c){
   const reported=s.books.filter(b=>b.unit>=0).flatMap(b=>(b.published||[]).map(r=>({...r,version:b.published_rev}))).filter(r=>r.data.refer);
   const refs=reported.filter(r=>!skip[r.id]);
   const access=admin?role('finance'):c.manager||role('lead',unit)||!!rows.length&&rows.every(r=>[c.state.leaders?.[r.code],c.state.deputies?.[r.code]].includes(c.state.me));
-  const enabled=!report&&(admin&&lab?lab.strategic:c.state.phases?.riskPlan!==false);
+  const enabled=!report&&(admin&&lab?lab.plan_open:c.state.phases?.riskPlan!==false);
   const edit=enabled&&access&&['draft','returned'].includes(status);
   const decision=enabled&&((!admin&&status==='waiting'&&role('head',unit))||(admin&&((status==='board'&&role('board'))||(status==='mayor'&&role('mayor')))));
   const ai=c.ai&&s.allowAI?c.ai:null;
@@ -101,7 +101,7 @@ export function renderPlans(host,c){
   const heading=bar(root);
   el(heading,'span',(report?'Son onaylı plan':statuses[status]+' · Rev. '+(book?.rev||0))+' · '+rows.length+' risk · '+rows.reduce((n,r)=>n+(r.data.actions?.length||0),0)+' eylem');
   if(!report&&book?.note)el(root,'p',book.note,'m-note');
-  if(!report&&!enabled)el(root,'p',lab&&admin?'İdare planı için ikinci tur henüz açılmadı.':'Risk planı işlemleri bu çalışma için kapalı.','m-note');
+  if(!report&&!enabled)el(root,'p',lab&&admin?'İdare planını düzenleme aşaması kapalı.':'Risk planı işlemleri bu çalışma için kapalı.','m-note');
   if(!report&&status!=='approved'&&live.length)el(root,'small','İzlemede son onaylı plan geçerlidir.');
   const notice=el(root,'p',message,'rpNotice');notice.setAttribute('role','status');
   function feedback(e){
@@ -161,6 +161,49 @@ export function renderPlans(host,c){
   if(report&&tab!=='matrix'){
    renderRisk(root,{...c,mode:tab,position:{},state:{...c.state,rows:live}});return;
   }
+  function review(host,i){
+   const card=el(host,'section','','rpItem');
+   const label={submitted:'Grupta',returned:'Katılımcıya iade',pending:'Yönetici onayında',revision:'Gruba iade',approved:'Onaylandı',included:'Birleştirildi'};
+   el(card,'b',i.goal+' · '+(label[i.stage]||'Grupta'));
+   el(card,'p',i.body);
+   if(i.proposal)el(card,'p','Grup önerisi · '+i.proposal);
+   if(i.feedback)el(card,'p','İade gerekçesi · '+i.feedback);
+   const group=i.reviewer&&lab.review_open&&['submitted','revision'].includes(i.stage);
+   const boss=c.manager&&lab.approve_open&&i.stage==='pending';
+   const own=i.mine&&lab.strategic&&i.stage==='returned';
+   if(!group&&!boss&&!own)return;
+   const checks=[];
+   if(group)for(const j of lab.ideas.filter(j=>j.goal===i.goal&&j.id!==i.id&&j.stage==='submitted')){
+    const line=el(card,'label');line.style.display='block';const cb=el(line,'input');cb.type='checkbox';line.append(' Birleştir · '+j.body);checks.push([cb,j]);
+   }
+   function input(label,value){
+    const area=el(el(card,'label',label),'textarea');area.style.width='100%';area.rows=3;area.maxLength=2500;area.value=value;return area;
+   }
+   const act=(action,field)=>{
+    const note=field?.value.trim()||'';
+    if(field&&!note)return field.focus();
+    const others=action==='send'?checks.filter(([cb])=>cb.checked).map(([,j])=>({id:j.id,version:j.version})):[];
+    run('ideaReview',{action,note,id:i.id,version:i.version,others});
+   };
+   if(group||own){
+    const area=input(group?'Yöneticiye iletilecek ortak metin':'Düzeltilmiş öneri',i.proposal||i.body);
+    for(const [cb,j] of checks)cb.onchange=()=>{area.value=cb.checked?area.value+'\n'+j.body:area.value.replace('\n'+j.body,'')};
+    button(card,group?'Yönetici onayına gönder':'Gruba yeniden gönder',()=>act(group?'send':'resubmit',area),true);
+   }
+   if(boss)button(card,'Onayla',()=>act('approve'),true);
+   if(boss||group&&i.stage==='submitted'){
+    const d=el(card,'details');el(d,'summary',boss?'Gruba iade':'Katılımcıya iade');
+    const why=input('İade gerekçesi','');button(d,'İade et',()=>act(boss?'return':'back',why));
+   }
+  }
+  if(admin&&lab&&!report&&tab==='plan'&&(c.manager||lab.ideas.some(i=>i.reviewer))){
+   const panel=el(root,'section','','block');
+   el(panel,'h3',c.manager?'2. tur · Yönetici onayı':'2. tur · Grup değerlendirmesi');
+   const queue=lab.ideas.filter(i=>c.manager?i.stage==='pending':i.reviewer&&['submitted','revision'].includes(i.stage)).sort((a,b)=>a.goal.localeCompare(b.goal));
+   if(!(c.manager?lab.approve_open:lab.review_open))el(panel,'p','Bu aşama kapalı.');
+   if(!queue.length)el(panel,'p','Bekleyen öneri yok.');
+   queue.forEach(i=>review(panel,i));
+  }
   if(assigned&&admin&&lab&&!report&&tab==='plan'&&!access&&!decision){
    const g=goals.find(g=>g.code===assigned.goal&&lab.goals.includes(g.code));
    if(!g)return say('Atanan hedef yüklenemedi. Sayfayı yenileyin.');
@@ -169,12 +212,12 @@ export function renderPlans(host,c){
    el(pane,'h3','2. tur · '+g.code+' · '+g.title);
    const metrics=el(pane,'details');el(metrics,'summary','2026 hedefleri ve kasım ayı temsili sonuçları');
    for(const m of g.indicators||[g])el(metrics,'p',m.kpi+' · Hedef '+m.annual[2026]+' / Kasım '+m.value+' '+m.unit);
-   const sent=lab.ideas.filter(i=>i.goal===g.code);
+   const sent=lab.ideas.filter(i=>i.goal===g.code&&i.mine!==false);
    if(sent.length){
     const history=el(pane,'details');el(history,'summary','Gönderilen stratejik riskler ('+sent.length+')');
-    sent.forEach(i=>el(history,'p',i.body));
+    history.open=sent.some(i=>i.stage==='returned');sent.forEach(i=>review(history,i));
    }
-   if(enabled){
+   if(lab.strategic){
     const form=el(pane,'section');
     const open=button(pane,'Başka bir risk öner',()=>{open.hidden=true;form.hidden=false;idea.focus()},true);
     form.hidden=!!sent.length&&!ideaDrafts.has(g.code);open.hidden=!form.hidden;
@@ -184,7 +227,7 @@ export function renderPlans(host,c){
     const buttons=bar(form);
     if(ai)button(buttons,'TBBSTR ile incele',()=>ai('Stratejik riski değerlendir. '+g.title+' '+idea.value));
     const norm=t=>t.trim().replace(/\s+/gu,' ').toLocaleLowerCase('tr-TR');
-    button(buttons,'Mali Hizmetlere öner',async()=>{
+    button(buttons,'Gruba gönder',async()=>{
      const note=idea.value.trim();
      if(!note||sent.some(i=>norm(i.body)===norm(note))){say(note?'Bu risk daha önce gönderildi. Farklı bir risk yazın.':'Risk açıklamasını yazın.');idea.focus();return}
      form.inert=true;await run('labIdea',{goal:g.code,note});form.inert=false;
@@ -205,16 +248,16 @@ export function renderPlans(host,c){
      el(item,'summary',g.code+' · '+g.title+' · '+(Number.isFinite(diff)?'Hedef '+fmt(target)+' / Gerçekleşen '+fmt(v)+' '+g.unit+' / Sapma '+(diff>0?'+':'')+fmt(diff)+(g.unit==='%'?' yüzde puan':' '+g.unit):'Veri yok'));
      el(item,'p','Sonuç · '+g.kpi);
      for(const m of g.indicators?.slice(1)||[])el(item,'p',m.type+' · '+m.kpi+' · Hedef '+fmt(m.annual[2026])+' / Kasım '+fmt(m.value)+' '+m.unit);
-     if(enabled){
+     if(lab.strategic){
       const idea=el(el(item,'label','Neden, risk olayı ve hedefe etkisi'),'textarea');
       idea.value=ideaDrafts.get(g.code)||'';
       idea.oninput=()=>{ideaDrafts.set(g.code,idea.value);c.mark([...ideaDrafts.values()].some(Boolean))};
       idea.maxLength=2500;idea.rows=3;idea.style.width='100%';
       if(ai)button(item,'TBBSTR ile incele',()=>ai('Bu hedef için stratejik risk nedenini, olayını ve etkisini değerlendir. '+g.title+' '+g.kpi+' Hedef '+target+' Kasım '+v+' '+idea.value));
-      button(item,'Mali Hizmetlere öner',()=>{const note=idea.value.trim();if(!note)return idea.focus();run('labIdea',{goal:g.code,note})});
+      button(item,'Gruba gönder',()=>{const note=idea.value.trim();if(!note)return idea.focus();run('labIdea',{goal:g.code,note})});
      }
     }
-    for(const idea of lab.ideas){
+    for(const original of lab.ideas.filter(i=>i.stage==='approved')){const idea={...original,body:original.proposal};
      const line=el(box,'div','','rpLine');el(line,'p',idea.goal+' · '+idea.body);
      if(edit&&!rows.some(r=>r.data.ideaId===idea.id))button(line,'Öneriden risk oluştur',()=>editor(null,null,idea));
     }

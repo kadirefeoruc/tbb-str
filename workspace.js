@@ -133,6 +133,12 @@ function dashboard(host,ctx,brief){
   }
   return;
  }
+ const secondLab=ctx.riskState?.lab;
+ if(secondLab&&(manager||secondLab.coverage?.length||secondLab.ideas?.some(i=>i.reviewer))){
+  const area=box(host,'block');
+  el(area,'h3','2. tur · Stratejik riskler');
+  button(area,manager?'Yönetici onayı ve idare planı':'Stratejik riskleri değerlendir',()=>go('riskPlan',null,undefined,{riskFocus:{scope:'admin'}}),'plain');
+ }
  if(progress?.tasks[0]?.minimumRisks){
   const job=progress.tasks[0],lab=ctx.riskState.lab,g=goals.find(g=>g.code===job.goal);
   const panel=box(host,'block myWorkshop');
@@ -145,7 +151,7 @@ function dashboard(host,ctx,brief){
   el(panel,'hr');
   el(panel,'h2','2. tur · İdare risk kontrol eylem planı');
   el(panel,'b',job.goal+' · '+(g?.title||'Stratejik hedef'));
-  el(panel,'p',lab.strategic?'Hedefin gerçekleşmesini engelleyebilecek riskleri ayrı ayrı Mali Hizmetlere önerin.':'Yönetici ikinci turu açtığında stratejik risk önerebilirsiniz.');
+  el(panel,'p',lab.strategic?'Hedefin gerçekleşmesini engelleyebilecek riskleri ayrı ayrı grup sorumlusuna gönderin.':'Yönetici ikinci turu açtığında stratejik risk önerebilirsiniz.');
   button(panel,'Stratejik risk öner',()=>go('riskPlan',null,undefined,{riskFocus:{scope:'admin'}}),'primary').disabled=!lab.strategic;
  }else if(progress?.tasks.length){
   const tasks=box(host);el(tasks,'h2',progress.tasks[0]?.minimumRisks?'Bana atanan süreç':'Bana atanan süreçler');
@@ -215,15 +221,18 @@ function settings(host,ctx){
  const stages=box(host,'block workSettings');el(stages,'h2','Atölye yönetimi');
  if(state.phases){
   el(stages,'p','İşaretli aşamalar açıktır. Aşamayı kapattığınızda kayıtlar korunur ve yalnızca okunabilir.');
-  const grid=box(stages,'phaseGrid'),fields={};
+  const grid=box(stages,'phaseGrid'),fields={},lab=ctx.space==='training'&&ctx.riskState?.lab;
+  const extra=lab?[['strategic','Stratejik risk tespiti'],['review_open','Grup değerlendirmesi'],['approve_open','Yönetici onayı'],['plan_open','İdare risk kontrol eylem planı']]:[];
+  if(lab)grid.style.gridTemplateColumns='repeat(auto-fit,minmax(min(100%,260px),1fr))';
+  const current=k=>extra.some(([name])=>name===k)?lab[k]:state.phases[k];
   for(const [title,rows] of [
    ['İç kontrol',[['controlEntry','Mevcut durum analizi'],['controlReview','Grup değerlendirmesi'],['controlApprove','Yönetici onayı'],['controlPlan','Uyum eylem planı']]],
-   ['Kurumsal risk',[['riskEntry','Risk tespiti'],['riskReview','Grup değerlendirmesi'],['riskApprove','Yönetici onayı'],['riskPlan',ctx.space==='training'?'Birim risk eylem planı':'Risk kontrol eylem planı']]],
-   ['İzleme',[['monitor','Eylemlerin izlenmesi']]]]){
+   [lab?'1. Tur · Birim Risk Eylem Planı':'Kurumsal risk',[['riskEntry','Risk tespiti'],['riskReview','Grup değerlendirmesi'],['riskApprove','Yönetici onayı'],['riskPlan',ctx.space==='training'?'Birim risk eylem planı':'Risk kontrol eylem planı']]],
+   ...(lab?[['2. Tur · İdare Risk Kontrol Eylem Planı',extra]]:[]),['İzleme',[['monitor','Eylemlerin izlenmesi']]]]){
    const panel=box(grid,'phasePanel');el(panel,'b',title);
    for(const [name,label] of rows){
     const l=el(panel,'label'),cb=el(l,'input');fields[name]=cb;
-    cb.type='checkbox';cb.name=name;cb.checked=!!state.phases[name];l.append(label);
+    cb.type='checkbox';cb.name=name;cb.checked=!!current(name);l.append(label);
    }
   }
   const line=box(stages,'taskLine');
@@ -231,7 +240,11 @@ function settings(host,ctx){
    const phases={...state.phases,...Object.fromEntries(Object.entries(fields).map(([key,n])=>[key,n.checked]))};
    stages.inert=true;
    try{
-    await rpc('phases',{phases});state.phases=phases;phaseDirty=false;markChange();
+    if(lab){
+     const flags={};for(const [k] of extra){flags[k]=phases[k];delete phases[k]}
+     await ctx.riskRpc('labSettings',{phases,...flags});Object.assign(lab,flags);
+    }else await rpc('phases',{phases});
+    state.phases=phases;phaseDirty=false;markChange();
     savePhases.disabled=true;note.textContent='Aşamalar kaydedildi.';
    }catch{note.textContent='Aşamalar kaydedilemedi. Oturumu kontrol edin.'}
    finally{stages.inert=false}
@@ -239,7 +252,7 @@ function settings(host,ctx){
   const note=el(line,'small');note.setAttribute('role','status');
   savePhases.disabled=true;
   grid.onchange=()=>{
-   phaseDirty=Object.entries(fields).some(([key,n])=>n.checked!==state.phases[key]);
+   phaseDirty=Object.entries(fields).some(([key,n])=>n.checked!==!!current(key));
    savePhases.disabled=!phaseDirty;note.textContent=phaseDirty?'Kaydedilmemiş değişiklik var.':'';markChange();
   };
  }else el(stages,'p','Aşama yönetimi için sunucu güncellemesi gerekiyor.','warning');
@@ -385,7 +398,7 @@ export async function workspace(host,ctx,brief=false){
 
   if(view==='entryStatus')return await entryStatus(panel,ctx);
   if(home||view==='workSettings'||view.startsWith('risk')){
-   const {loadRisk,accessPanel,alertPanel}=await import('./risk-link.js?v=task73');
+   const {loadRisk,accessPanel,alertPanel}=await import('./risk-link.js?v=task77');
    if(!host.isConnected)return;
    try{await loadRisk(ctx)}catch{
     if(host.isConnected){
@@ -415,7 +428,7 @@ export async function workspace(host,ctx,brief=false){
    const {controlEntry}=await import('./control-entry.js?v=risk55');
    if(host.isConnected)assessmentTabs(content,ctx,node=>controlEntry(node,{...ctx,mode:space}));
   }else if(view==='riskPlan'||view==='riskReport'){
-   const {renderPlans}=await import('./risk-plans.js?v=task75');
+   const {renderPlans}=await import('./risk-plans.js?v=task77');
    if(host.isConnected)renderPlans(content,ctx);
   }else if(view==='riskEntry'){
    if(manager||reviewAccess(state).riskReview){
