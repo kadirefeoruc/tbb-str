@@ -16,7 +16,7 @@ import {previewDoc,editDoc} from './unit-docs.js?v=route65';
 import {buildInstitution,reference,types,firstDay,checkDocument,restoredTree} from './institution.js?v=plan69';
 import {revisionPanel} from './revision-panel.js?v=org42';
 import {workspaceViews,menuGroups,reviewAccess,navigation,helpBar} from './navigation.js?v=action61';
-import {workspace} from './workspace.js?v=plan69';
+import {workspace} from './workspace.js?v=task70';
 import {catalogRisk} from './flow-risk.js?v=route66';
 import {riskBridge} from './risk-link.js?v=workshop67';
 import {pageModel,identity,editCopy,isPageText} from './page-copy.js?v=str41';
@@ -245,6 +245,17 @@ export function createPortal(request){
   const initial=initialState;initialState=null;
   return workspace(host,{
    view,go,manager,role,people,allUnits:institution.units,goals,records,token:session,request,assignment,space,refreshState,
+   taskFlow(actions,parent,p){
+    const panel=box(parent,'fenChart');panel.hidden=true;
+    const toggle=button(actions,'Süreci aç',()=>{
+     panel.hidden=!panel.hidden;
+     if(!panel.hidden&&!panel.childElementCount)lanes(panel,p,unitName);
+     toggle.textContent=panel.hidden?'Süreci aç':'Şemayı kapat';
+     toggle.setAttribute('aria-expanded',String(!panel.hidden));
+     if(!panel.hidden)panel.scrollIntoView({block:'nearest'});
+    });
+    toggle.setAttribute('aria-expanded','false');
+   },
    year,focus:refreshState.riskFocus,setRiskContext:r=>{if(host.isConnected){refreshState.riskContext=r;bridge.refreshAssistant?.()}},code:track,id:filter,draft,enabled,initial,clearDraft:()=>{draft={}},
    onState:state=>{
     const access=reviewAccess(state);

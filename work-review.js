@@ -4,7 +4,7 @@ import {conditions} from './conditions.js';
 import {components} from './workshop.js?v=plan69';
 import {exportTables} from './monthly-export.js?v=risk55';
 import {renderActions,controlCheck,actionCheck} from './control-entry.js?v=metrics63';
-import {riskError,responses} from './risk-entry.js?v=plan69';
+import {riskError,responses} from './risk-entry.js?v=task70';
 
 const normal=s=>String(s??'').trim().replace(/\s+/g,' ').toLocaleLowerCase('tr');
 const date=s=>s?new Date(s).toLocaleDateString('tr-TR',{timeZone:'Europe/Istanbul'}):'—';

@@ -108,12 +108,27 @@ function dashboard(host,ctx,brief){
  const progress=trainingProgress(ctx);
  if(progress){
   const own=progress.tasks.length>0,job=progress.tasks[0];
-  if(job?.minimumRisks)tile('Risk analizi',job.count+' / '+job.minimumRisks+' farklı risk',job.sent?'Hedef tamamlandı · Sürecimi aç →':'Atanan süreç için gönderdiğim / hedef →',()=>go('riskEntry'));
+  if(job?.minimumRisks)tile('Risk analizi',job.count+' / '+job.minimumRisks+' farklı risk',job.sent?'Hedef tamamlandı · Risk analizine git →':'Atanan süreç için gönderdiğim / hedef →',()=>go('riskEntry'));
   else tile('Risk analizi',progress.done+' / '+progress.total+' süreç',own?'Gönderdiğim / bana atanan →':'Tüm yanıtları gelen / atanan →',()=>go(own?'riskEntry':'riskReview'));
  }else tile('Risk analizi',risk+' hedef',manager?'Onaylı riski olan / toplam hedef →':'Risk gönderdiğim / atanan hedef →',()=>go('riskEntry'));
  tile('Devam eden çalışmalar',pending.length+' kayıt',returned.length+' iade · '+(brief?'Görevlerim →':'Devam et →'),()=>brief?go('tasks'):pending.length?open(returned[0]||pending[0]):go('controlEntry'));
  if(manager||[state.leaders,state.deputies].some(m=>Object.values(m||{}).includes(state.me)))tile('İnceleme ve onay',reviews.length+' bekleyen','Grup ve yönetici işlemleri →',()=>brief?go('tasks'):go((reviews[0]?.kind||(!manager&&[state.leaders,state.deputies].some(m=>Object.keys(components).some(k=>m?.[k]===state.me))===false?'risk':'control'))+'Review'));
  if(brief)return;
+ if(progress?.tasks.length){
+  const tasks=box(host);el(tasks,'h2',progress.tasks[0]?.minimumRisks?'Bana atanan süreç':'Bana atanan süreçler');
+  for(const j of progress.tasks){
+   const line=box(tasks,'taskLine');
+   el(line,'b',[j.flow?.owner,j.flow?.ref,j.flow?.name||'Süreç bulunamadı',j.goal].filter(Boolean).join(' · '));
+   const stage=j.pending?.status||j.rows[0]?.status;
+   const summary=j.minimumRisks?j.count+' / '+j.minimumRisks+' farklı risk gönderildi'+(j.pending?' · '+status[j.pending.status]:j.sent?' · Hedef tamamlandı':''):status[stage]||'Başlanmadı';
+   el(line,'span',summary,'flag '+(stage||''));
+   const actions=box(line,'tabs');
+   if(j.flow)ctx.taskFlow(actions,tasks,j.flow);
+   if(j.flow)button(actions,'Risk analizine git',()=>go('riskEntry',null,undefined,{riskFocus:{
+    process:j.pid,goal:j.goal,id:j.pending?.id,create:(j.minimumRisks?!j.sent&&!j.pending:!j.rows.length)&&state.phases?.riskEntry===true
+   }}),'plain');
+  }
+ }
  monthSummary(host,ctx);
  if(assignment)el(host,'p',assignmentText(assignment,ctx.allUnits));
  if(manager&&ctx.space==='training'&&state.controlProgress?.length)controlProgress(host,ctx);
@@ -137,19 +152,6 @@ function dashboard(host,ctx,brief){
    el(line,'b',(primary?'':'Ek katkı · ')+r.code+' · '+conditions[r.code]);
    el(line,'span',labels[stage]||'Başlanmadı','flag '+(stage||''));
    button(line,'Şartı aç',()=>go('controlPlan',null,undefined,{track:r.code,filter:r.id}),'plain');
-  }
- }
- if(progress?.tasks.length){
-  const tasks=box(host);el(tasks,'h2',progress.tasks[0]?.minimumRisks?'Bana atanan süreç':'Bana atanan süreçler');
-  for(const j of progress.tasks){
-   const line=box(tasks,'taskLine');
-   el(line,'b',[j.flow?.ref,j.flow?.name||'Süreç bulunamadı',j.goal].filter(Boolean).join(' · '));
-   const stage=j.pending?.status||j.rows[0]?.status;
-   const summary=j.minimumRisks?j.count+' / '+j.minimumRisks+' farklı risk gönderildi'+(j.pending?' · '+status[j.pending.status]:j.sent?' · Hedef tamamlandı':''):status[stage]||'Başlanmadı';
-   el(line,'span',summary,'flag '+(stage||''));
-   if(j.flow)button(line,'Süreci aç',()=>go('riskEntry',null,undefined,{riskFocus:{
-    process:j.pid,goal:j.goal,id:j.pending?.id,create:(j.minimumRisks?!j.sent&&!j.pending:!j.rows.length)&&state.phases?.riskEntry===true
-   }}),'plain');
   }
  }
  if(!progress&&!manager&&!targets.length&&!reviewAccess(state).riskReview)el(host,'p','Risk çalışması için henüz hedef atanmamış. Grup yöneticinizden görevlendirme isteyin.','muted');
@@ -379,17 +381,17 @@ export async function workspace(host,ctx,brief=false){
    const {controlEntry}=await import('./control-entry.js?v=risk55');
    if(host.isConnected)assessmentTabs(content,ctx,node=>controlEntry(node,{...ctx,mode:space}));
   }else if(view==='riskPlan'||view==='riskReport'){
-   const {renderPlans}=await import('./risk-plans.js?v=plan69');
+   const {renderPlans}=await import('./risk-plans.js?v=task70');
    if(host.isConnected)renderPlans(content,ctx);
   }else if(view==='riskEntry'){
    if(manager||reviewAccess(state).riskReview){
-    const {workReview}=await import('./work-review.js?v=plan69');
+    const {workReview}=await import('./work-review.js?v=task70');
     ctx.review=host=>workReview(host,{...ctx,kind:'risk',mode:'review'});
    }
-   const {renderRisk}=await import('./risk-entry.js?v=plan69');
+   const {renderRisk}=await import('./risk-entry.js?v=task70');
    if(host.isConnected)renderRisk(content,{...ctx,mode:view.slice(4).toLowerCase()});
   }else{
-   const {workReview}=await import('./work-review.js?v=plan69');
+   const {workReview}=await import('./work-review.js?v=task70');
    const kind=view.startsWith('control')?'control':'risk';
    if(host.isConnected)workReview(content,{...ctx,kind,mode:view.slice(kind.length).toLowerCase()});
   }

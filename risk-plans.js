@@ -1,5 +1,5 @@
 import {renderActions,actionCheck} from './control-entry.js?v=risk55';
-import {renderRisk,responses} from './risk-entry.js?v=plan69';
+import {renderRisk,responses} from './risk-entry.js?v=task70';
 import {loadRisk,roleFor} from './risk-link.js?v=workshop67';
 import {renderInsights,exportRiskReport} from './risk-insights.js?v=route66';
 

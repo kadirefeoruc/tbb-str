@@ -161,6 +161,7 @@ export function renderRisk(host,ctx){
      const line=tools(lines),p=job.flow;
      if(!p){el(line,'span',job.goal+' · Atanan süreç yüklenemedi. Sayfayı yenileyin.');continue}
      el(line,'span',[p.owner,p.ref,p.name,job.goal].join(' · '));
+     ctx.taskFlow(line,lines,p);
      const existing=job.pending;
      if(!assignment)el(line,'small',job.rows.map(r=>states[r.status]).join(', ')||'Başlanmadı');
      else if(existing)el(line,'small',states[existing.status]+' · '+(existing.data.risk||'İsimsiz taslak'));
