@@ -4,7 +4,7 @@ import {assessmentTabs} from './prior-control.js';
 import {evidenceArchive} from './evidence.js?v=risk55';
 import {conditions} from './conditions.js';
 import {components,assignmentText} from './workshop.js?v=plan69';
-import {menuGroups,reviewAccess} from './navigation.js?v=action61';
+import {menuGroups,reviewAccess} from './navigation.js?v=task74';
 import {baseItems,available,stateAt,canonicalCode,dueMonth} from './monthly-model.js?v=plan69';
 
 function el(parent,tag,text='',cls=''){
@@ -383,6 +383,7 @@ export async function workspace(host,ctx,brief=false){
   panel.replaceChildren();
   if(!brief)el(panel,'small',space==='training'?'Eğitim · Oturum '+state.session:'Kurumsal çalışma','muted');
 
+  if(view==='entryStatus')return await entryStatus(panel,ctx);
   if(home||view==='workSettings'||view.startsWith('risk')){
    const {loadRisk,accessPanel,alertPanel}=await import('./risk-link.js?v=task73');
    if(!host.isConnected)return;
@@ -434,4 +435,53 @@ export async function workspace(host,ctx,brief=false){
   el(panel,'p','Çalışma kayıtlarına erişilemedi. Bağlantınızı ve oturumunuzu kontrol edin.','warning');
   button(panel,'Tekrar dene',()=>go(view),'plain');
  }
+}
+
+async function entryStatus(panel,ctx){
+ if(!ctx.manager)return;
+ if(ctx.space!=='training'||ctx.state.session!==1){
+  el(panel,'p','Risk atölyesi için Eğitim · Oturum 1 seçin.');return;
+ }
+ const loading=el(panel,'p','Güncel durum alınıyor…');
+ const {people,teams,at}=await ctx.request('/rest/v1/rpc/str_entry_status',{method:'POST',token:ctx.token,body:{sn_:ctx.state.session}});
+ if(!panel.isConnected)return;
+ loading.remove();
+ const name=id=>ctx.state.users.find(u=>u.id===id)?.username||'Atama bulunamadı';
+ const time=d=>d?new Date(d).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul',dateStyle:'short',timeStyle:'short'}):'Giriş kaydı yok';
+ const sum=(rows,key)=>rows.reduce((s,p)=>s+p[key],0);
+ const done=p=>p.sent>=3;
+ const flows=new Map(ctx.records.map(r=>[r.process_id,r.data]));
+ const batches=new Map();
+ for(const p of people){if(!batches.has(p.pid))batches.set(p.pid,[]);batches.get(p.pid).push(p)}
+ el(panel,'p','Son güncelleme · '+time(at)+' (Türkiye saati) · Güncel veriler için sol üstteki yenile düğmesini kullanın.','muted');
+ const info=box(panel,'block');
+ el(info,'h2','Katılımcılar · '+people.length);
+ el(info,'p',people.filter(p=>p.sent).length+' kişi risk gönderdi · '+sum(people,'sent')+' operasyonel risk · '+sum(people,'draft')+' taslak · '+people.filter(p=>p.ideas).length+' kişiden '+sum(people,'ideas')+' stratejik öneri');
+ el(info,'p',[...batches.values()].filter(a=>a.every(done)).length+' / '+batches.size+' süreç tamamlandı. Bir süreçte her katılımcının en az üç farklı risk göndermesi gerekir.');
+ el(info,'small','Gruplar ilk turdaki risk girişine göre sıralanır. Son giriş, sistemdeki son oturum açma zamanıdır.','muted');
+ function section(label,headers,rows){
+  const card=box(panel,'block');el(card,'h3',label+' ('+rows.length+')');
+  if(!rows.length)return;
+  const scroller=box(card,'statusScroll');scroller.style.overflowX='auto';
+  const table=el(scroller,'table');table.style.cssText='width:100%;border-collapse:collapse;font-size:15px';
+  const header=table.createTHead().insertRow(),body=table.createTBody();
+  for(const h of headers)el(header,'th',h).scope='col';
+  for(const values of rows){const tr=body.insertRow();for(const v of values)el(tr,'td',String(v))}
+  for(const cell of table.querySelectorAll('th,td'))cell.style.cssText='padding:10px;text-align:left;border-bottom:1px solid #e3e6ef;'+(cell.tagName==='TH'?'background:#eef0fa;color:#403e83;':'')+(cell.cellIndex===1?'min-width:220px;':'white-space:nowrap;');
+ }
+ const sorted=people.sort((a,b)=>name(a.person).localeCompare(name(b.person),'tr'));
+ const group=p=>done(p)?0:p.sent||p.back?1:p.draft?2:3;
+ ['Tamamlayanlar','Devam edenler','Yalnızca taslakta kalanlar','Hiç risk girişi yapmayanlar'].forEach((title,i)=>{
+  section(title,['Kullanıcı','Müdürlük ve süreç','Hedef','Grup sorumlusu','Gönderilen','Taslak','İade','Stratejik öneri','Son giriş'],sorted.filter(p=>group(p)===i).map(p=>{
+   const f=flows.get(p.pid);
+   return [name(p.person),[ctx.allUnits[p.dept]?.name,f?.ref,f?.name].filter(Boolean).join(' · '),p.goal,name(p.leader),p.sent,p.draft,p.back,p.ideas,time(p.login)];
+  }));
+ });
+ section('Grup sorumluları',['Sorumlu','Hedefler','Tamamlayan / atanan','Grupta bekleyen','Yöneticiye iletilen','Onay bekleyen','Onaylanan','Stratejik öneri'],teams.sort((a,b)=>name(a.leader).localeCompare(name(b.leader),'tr')).map(t=>{
+  const members=people.filter(p=>p.leader===t.leader);
+  return [name(t.leader),t.goals.join(', '),members.filter(done).length+' / '+members.length,t.waiting,t.pending+t.approved,t.pending,t.approved,sum(members,'ideas')];
+ }));
+ const end=box(panel,'block');el(end,'h3','Yönetici onayı');
+ el(end,'p',sum(teams,'approved')+' onaylanan · '+sum(teams,'pending')+' onay bekleyen · '+sum(teams,'waiting')+' grup incelemesinde');
+ el(end,'small','Yöneticiye iletilen toplamına onaylananlar dahildir. Birden fazla katkı tek riskte birleştirilebilir.','muted');
 }

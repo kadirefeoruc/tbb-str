@@ -1,5 +1,5 @@
-import {pageInfo} from './page-info.js?v=action61';
-export const workspaceViews=['tasks','controlEntry','controlReview','controlResults','controlPlan','riskEntry','riskReview','riskMatrix','riskPlan','riskReport','riskStrategy','workSettings'];
+import {pageInfo} from './page-info.js?v=task74';
+export const workspaceViews=['tasks','controlEntry','controlReview','controlResults','controlPlan','riskEntry','riskReview','riskMatrix','riskPlan','riskReport','riskStrategy','entryStatus','workSettings'];
 const groups=[
  ['home','Yönetim paneli',[['home','Genel bakış'],['tasks','Görevlerim']]],
  ['org','Kurumsal yapı',[['org','Organizasyon'],['units','Müdürlükler']]],
@@ -7,7 +7,7 @@ const groups=[
  ['catalog','Süreç yönetimi',[['catalog','Süreçler'],['hierarchy','Süreç hiyerarşisi ve raporlama'],['flows','Akış panosu']]],
  ['control','İç kontrol',[['controlEntry','Mevcut durum analizi'],['control','Şart kataloğu'],['controlReview','Grup değerlendirmesi'],['controlResults','Değerlendirme sonuçları'],['controlPlan','Uyum eylem planı']]],
  ['risk','Risk yönetimi',[['riskEntry','Risk analizi'],['riskPlan','Risk kontrol eylem planı'],['riskReport','İzleme ve raporlama']]],
- ['monthly','Veri girişi ve izleme',[['monthly','Performans gerçekleşmeleri'],['budgetEntry','Bütçe gerçekleşmeleri'],['controlMonth','İç kontrol eylem gerçekleşmeleri'],['riskMonth','Risk eylem gerçekleşmeleri'],['processMonth','Süreç göstergeleri'],['queue','Onay bekleyen işlemler'],['extraTime','Ek süre talepleri']]],
+ ['monthly','Veri girişi ve izleme',[['entryStatus','Veri girişi durum bilgisi'],['monthly','Performans gerçekleşmeleri'],['budgetEntry','Bütçe gerçekleşmeleri'],['controlMonth','İç kontrol eylem gerçekleşmeleri'],['riskMonth','Risk eylem gerçekleşmeleri'],['processMonth','Süreç göstergeleri'],['queue','Onay bekleyen işlemler'],['extraTime','Ek süre talepleri']]],
  ['report','Yönetim raporları',[['goalReport','Stratejik plan izleme'],['performanceReport','Performans programı izleme'],['budgetReport','Bütçe izleme'],['comparison','Performans ve bütçe karşılaştırması'],['report','Aylık izleme ve eylem raporları'],['publicActions','Yayımlanan eylem planları']]],
  ['settings','Sistem yönetimi',[['user-admin','Kullanıcılar'],['workSettings','Çalışma grupları'],['settings','Aylık izleme yetkileri'],['editorial','Kamuoyu yayınları']]]
 ];
@@ -16,6 +16,7 @@ export function reviewAccess(state){
  return {controlLead:!!state?.me&&Object.entries(state.leaders||{}).some(([k,id])=>id===state.me&&!k.startsWith('H')),controlReview:[...allowed].some(key=>!key.startsWith('H')),riskReview:[...allowed].some(key=>key.startsWith('H'))};
 }
 export const menuGroups=(manager,enabled=true,access)=>groups.filter(([key])=>manager||key!=='settings').map(([key,name,links])=>[key,name,links.filter(([id])=>{
+ if(id==='entryStatus'&&!manager)return false;
  if(!enabled&&id!=='tasks'&&workspaceViews.includes(id))return false;
  return manager||access?.[id]!==false;
 })]).map(g=>g[0]==='risk'&&!enabled?[g[0],g[1],[['risk','Örnek risk analizi']]]:g);
