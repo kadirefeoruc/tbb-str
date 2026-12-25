@@ -456,7 +456,7 @@ async function entryStatus(panel,ctx){
   el(panel,'p','Risk atölyesi için Eğitim · Oturum 1 seçin.');return;
  }
  const loading=el(panel,'p','Güncel durum alınıyor…');
- const {people,teams,at}=await ctx.request('/rest/v1/rpc/str_entry_status',{method:'POST',token:ctx.token,body:{sn_:ctx.state.session}});
+ const {people,teams,at,ideas=[],steps=[],round2,book}=await ctx.request('/rest/v1/rpc/str_entry_status',{method:'POST',token:ctx.token,body:{sn_:ctx.state.session}});
  if(!panel.isConnected)return;
  loading.remove();
  const name=id=>ctx.state.users?.find(u=>u.id===id)?.username||people.find(p=>p.person===id)?.username||teams.find(t=>t.leader===id)?.username||'Atama bulunamadı';
@@ -468,6 +468,58 @@ async function entryStatus(panel,ctx){
  const batches=new Map();
  for(const p of people){if(!batches.has(p.pid))batches.set(p.pid,[]);batches.get(p.pid).push(p)}
  el(panel,'p','Son güncelleme · '+time(at)+' (Türkiye saati) · Güncel veriler için sol üstteki yenile düğmesini kullanın.','muted');
+ const tabs=box(panel,'tabs'),target=panel;
+ const one=button(tabs,'1. Tur · Birim risk eylem planı',()=>show(false));
+ const two=button(tabs,'2. Tur · İdare risk kontrol eylem planı',()=>show(true));
+ const first=box(target,'statusFirst'),second=box(target,'statusSecond');
+ panel=first;
+ function show(active){
+  ctx.position.statusRound=active?2:1;
+  first.hidden=active;second.hidden=!active;
+  one.className=active?'plain':'primary';two.className=active?'primary':'plain';
+  if(active&&!second.childElementCount)strategicStatus();
+ }
+ function strategicStatus(){
+  panel=second;
+  const labels={submitted:'Grupta bekliyor',included:'Birleştirildi',returned:'Katılımcıya iade',pending:'Yönetici onayında',revision:'Gruba iade',approved:'Onaylandı'};
+  const operations={send:'Yöneticiye gönderdi',back:'Katılımcıya iade etti',resubmit:'Yeniden gönderdi',approve:'Onayladı',return:'Gruba iade etti'};
+  const plan={draft:'Taslak',returned:'Düzeltme bekliyor',board:'Kurulda',mayor:'Başkan onayında',approved:'Onaylandı'};
+  const linked=id=>book?.linked?.includes(id);
+  const count=(a,...keys)=>a.filter(i=>keys.includes(i.stage)).length;
+  const stage=i=>linked(i.id)?'Plana eklendi':labels[i.stage]||i.stage;
+  const own=p=>ideas.filter(i=>i.person===p.person&&i.goal===p.goal);
+  const summary=box(panel,'block');
+  el(summary,'h2','İdare risk kontrol eylem planı');
+  const open=Object.entries({entry:'Stratejik risk tespiti',review:'Grup değerlendirmesi',approval:'Yönetici onayı',plan:'İdare planı'}).filter(([k])=>round2?.[k]).map(([,v])=>v);
+  el(summary,'p',open.length?'Açık aşamalar · '+open.join(' · '):'Tüm aşamalar kapalı');
+  el(summary,'p',people.filter(p=>own(p).length).length+' / '+people.length+' katılımcı öneri gönderdi · '+ideas.length+' öneri · '+count(ideas,'pending')+' yönetici onayında · '+count(ideas,'approved')+' onaylandı');
+  el(summary,'small','Gönderilmemiş metinler izlenemez. Birleştirilen öneriler tek risk olarak onaya gider.','muted');
+  const states=a=>Object.keys(labels).filter(k=>count(a,k)).map(k=>labels[k]+' ('+count(a,k)+')').join(' · ');
+  const stamp=i=>steps.find(s=>s.idea===i.id)?.at||i.created;
+  for(const [label,test] of [['Düzeltme beklenen katılımcılar',a=>count(a,'returned')],['Öneri gönderenler',a=>a.length&&!count(a,'returned')],['Henüz öneri göndermeyenler',a=>!a.length]]){
+   section(label,['Katılımcı','Durum','Hedef','Grup sorumlusu','Öneri','Son işlem'],sorted.filter(p=>test(own(p))).map(p=>{
+    const a=own(p);return [name(p.person),states(a)||'Gönderim yok',p.goal,name(p.leader),a.length,a.length?time(a.map(stamp).sort().pop()):'—'];
+   }));
+  }
+  section('Grup sorumluları',['Sorumlu','Hedefler','Grupta bekleyen','Birleştirilen','Katılımcıya iade','Gruba iade','Onay bekleyen','Onaylanan'],teams.map(t=>{
+   const a=ideas.filter(i=>t.goals.includes(i.goal));return [name(t.leader),t.goals.join(', '),...['submitted','included','returned','revision','pending','approved'].map(k=>count(a,k))];
+  }));
+  const end=box(panel,'block');
+  el(end,'h3','Yönetici onayı ve plan');
+  el(end,'p',count(ideas,'pending')+' onay bekleyen · '+count(ideas,'revision')+' gruba iade · '+count(ideas,'approved')+' onaylanan');
+  if(ctx.manager)el(end,'p',book?(plan[book.status]||book.status)+' · '+book.risks+' risk · '+book.actions+' eylem · '+time(book.updated):'Henüz kayıtlı idare planı yok.');
+  const details=box(panel,'block');el(details,'h3','Öneriler ve işlem geçmişi ('+ideas.length+')');
+  for(const i of ideas){
+   const d=el(details,'details');d.style.cssText='padding:12px 0;border-bottom:1px solid #ddd;overflow-wrap:anywhere';
+   el(d,'summary',i.goal+' · '+i.author+' · '+stage(i)+' · '+i.body);
+   const parent=ideas.find(j=>j.id===i.parent);
+   if(parent)el(d,'p','Birleştirildiği kayıt · '+stage(parent)+' · '+(parent.proposal||parent.body));
+   if(i.proposal)el(d,'p','Grup metni · '+i.proposal);
+   if(i.feedback)el(d,'p','İade gerekçesi · '+i.feedback);
+   for(const h of steps.filter(h=>h.idea===i.id))el(d,'p',time(h.at)+' · '+h.who+' · '+operations[h.action]);
+   el(d,'p',time(i.created)+' · '+i.author+' · Öneri gönderdi');
+  }
+ }
  const info=box(panel,'block');
  el(info,'h2','Katılımcılar · '+people.length);
  el(info,'p',people.filter(p=>p.sent).length+' kişi risk gönderdi · '+sum(people,'sent')+' operasyonel risk · '+sum(people,'draft')+' taslak · '+people.filter(p=>p.ideas).length+' kişiden '+sum(people,'ideas')+' stratejik öneri');
@@ -498,4 +550,5 @@ async function entryStatus(panel,ctx){
  const end=box(panel,'block');el(end,'h3','Yönetici onayı');
  el(end,'p',sum(teams,'approved')+' onaylanan · '+sum(teams,'pending')+' onay bekleyen · '+sum(teams,'waiting')+' grup incelemesinde');
  el(end,'small','Yöneticiye iletilen toplamına onaylananlar dahildir. Birden fazla katkı tek riskte birleştirilebilir.','muted');
+ show(ctx.position.statusRound===2);
 }
