@@ -149,6 +149,7 @@ export function workReview(host,ctx){
    [['Şart',r.code+' · '+(conditions[r.code]||'')],['Mevcut durum',d.text],['Eksiklik',d.gap],['Ölçüt puanı / Kanıt düzeyi',d.score+' / '+d.proof],['Dayanak belge ve diğer bilgiler',d.evidence]]:
    [['Hedef / süreç / birim / faaliyet',[r.code,d.processName,unit(r.unit),d.activityName].filter(Boolean).join(' → ')],['Risk',d.risk],['Neden',d.cause],['Hedefe etkisi',d.impact],['Mevcut kontroller',d.controls],['Doğal → kalıntı risk',(d.prob*d.severity)+' → '+(d.residualProb*d.residualSeverity)],['Yanıt',d.response]];
   if(!control&&d.controlProposal)fields.push(['Kontrol eylemi önerisi',d.controlProposal]);
+  if(r.sources?.length&&d.groupComment)fields.push(['Grup sorumlusunun açıklaması',d.groupComment]);
   for(const [label,value] of [...fields,['Gerekçe',d.reason]])if(value){
    const line=el(parent,'div','','wr-note');el(line,'b',label+' · ');line.append(String(value));
   }
@@ -348,6 +349,14 @@ export function workReview(host,ctx){
    el(selection,'h3','İdare planına önerilecek eylemler');
    renderActions(el(selection,'div'),data.actions,{...ctx,unit:first.unit},()=>mark(true));
   }
+  if(!decision){
+   delete data.groupComment;
+   const note=field(card,'Değişiklik açıklaması (isteğe bağlı)','',null,v=>{
+    if(v.trim())data.groupComment=v.trim();else delete data.groupComment;
+   });
+   note.maxLength=1500;
+   note.placeholder='Metni veya puanı neden değiştirdiğinizi açıklayın. Açıklama ortak kayıtla birlikte yöneticiye iletilir.';
+  }else if(data.groupComment)el(card,'p','Grup sorumlusunun açıklaması · '+data.groupComment,'wr-note');
   const footer=band(area);
   btn(footer,'Vazgeç',cancel,'plain');
   btn(footer,decision?'Onayla':'Yönetici onayına gönder',()=>{
