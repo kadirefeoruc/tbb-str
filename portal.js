@@ -16,9 +16,9 @@ import {previewDoc,editDoc} from './unit-docs.js?v=route65';
 import {buildInstitution,reference,types,firstDay,checkDocument,restoredTree} from './institution.js?v=plan69';
 import {revisionPanel} from './revision-panel.js?v=org42';
 import {workspaceViews,menuGroups,reviewAccess,navigation,helpBar} from './navigation.js?v=action61';
-import {workspace} from './workspace.js?v=task72';
+import {workspace} from './workspace.js?v=task73';
 import {catalogRisk} from './flow-risk.js?v=route66';
-import {riskBridge} from './risk-link.js?v=workshop67';
+import {riskBridge,riskInbox} from './risk-link.js?v=task73';
 import {pageModel,identity,editCopy,isPageText} from './page-copy.js?v=str41';
 import {attainment,unitAttainment,unitMeasures,summarize,strategicMeasure,overview} from './budget-progress.js?v=plan69';
 import {publicGuide} from './public-guide.js?v=menu60';
@@ -244,7 +244,7 @@ export function createPortal(request){
   const host=box(root,brief?'workTasks':'workspace');
   const initial=initialState;initialState=null;
   return workspace(host,{
-   view,go,manager,role,people,allUnits:institution.units,goals,records,token:session,request,assignment,space,refreshState,
+   updateBell,view,go,manager,role,people,allUnits:institution.units,goals,records,token:session,request,assignment,space,refreshState,
    taskFlow(actions,parent,p){
     const panel=box(parent,'fenChart');panel.hidden=true;
     const toggle=button(actions,'Süreci aç',()=>{
@@ -481,6 +481,15 @@ export function createPortal(request){
   dialog.replaceChildren();const close=button(dialog,'×',()=>dialog.close(),'closePanel');close.setAttribute('aria-label','Kapat');
   el(dialog,'h2',title);dialog.showModal();
  }
+ function updateBell(n){
+  const bell=tools.querySelector('[aria-label="Bildirimler"]');if(!bell)return;
+  bell.querySelector('sup')?.remove();
+  bell.title=n?'Bildirimler · '+n+' acil bildirim':'Bildirimler';
+  if(n){
+   bell.style.position='relative';
+   el(bell,'sup',String(n)).style.cssText='position:absolute;right:0;top:0;background:#b42337;color:white;border-radius:12px;font:bold 12px/18px sans-serif;min-width:18px';
+  }
+ }
  function setup(){
   help.update();
   tools.replaceChildren();
@@ -496,6 +505,7 @@ export function createPortal(request){
   }).append('Ara');
   quick('alert','Bildirimler',()=>{
    panel('Bildirimler');
+   if(session)riskInbox(el(dialog,'section'),{request,token:session,space,manager,updateBell});
    el(dialog,'p','Yayımlanan stratejik gösterge sonucu · '+(live?.strategy.count??0));
    el(dialog,'p','Yayımlanan aylık birim özeti · '+summary.length);
    if(session){el(dialog,'p','Aylık giriş dönemi ayın ilk beş günüdür. Beşinci gün tatilse süre ilk iş günü sonuna kadar uzar.');
@@ -532,6 +542,10 @@ export function createPortal(request){
  function home(){
   const h=box(root,'hero dashHead');
   el(h,'h1',session?'Çalışma alanım':'Genel bakış');
+  if(session&&space==='training'){
+   el(h,'span','Eğitim · Oturum ilerlemesi','tag');
+   button(h,'Görevlerim →',()=>go('tasks'),'primary');mountWork(true);return;
+  }
   el(h,'span','Dönem ve kapsam kartlarda belirtilmiştir','tag');
   button(h,'Yayımlanan sonuçlar →',()=>go('publicActions'));
   if(session){button(h,'Görevlerim →',()=>go('tasks'),'primary');mountWork(true)}

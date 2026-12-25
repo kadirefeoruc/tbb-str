@@ -139,21 +139,54 @@ export function accessPanel(host,c){
  }
  paint();
 }
+export async function riskInbox(host,c){
+ host.textContent='Acil bildirimler yükleniyor…';
+ try{
+  const call=(op,p)=>c.request('/rest/v1/rpc/str_workspace',{token:c.token,method:'POST',body:{op,p}});
+  const state=await call('list',{mode:c.space});c.state=state;
+  const rpc=(op,p={})=>query(c,op,p);
+  const s=await rpc('state');if(!host.isConnected)return;
+  c.riskState=s;
+  const urgent=s.alerts.filter(a=>!a.ack);
+  host.replaceChildren();
+  const title=el(host,'h3');
+  function count(){
+   const n=urgent.filter(a=>!a.ack).length;
+   title.textContent=n?'Acil risk bildirimleri ('+n+')':'Bekleyen acil bildirim yok.';
+   if(host.isConnected)c.updateBell(n);
+  }
+  count();
+  for(const a of urgent){
+   const row=el(host,'div');row.style.cssText='border-bottom:1px solid #ccd3e0;padding:12px 0;overflow-wrap:anywhere';
+   el(row,'b',a.code);el(row,'p',a.risk);
+   const lead=[state.leaders?.[a.code],state.deputies?.[a.code]].includes(state.me);
+   if(c.manager||lead||roleFor(c,'finance')||roleFor(c,'head',a.unit)||roleFor(c,'lead',a.unit)){
+    const ack=button(row,'Gördüm',async()=>{
+     ack.disabled=true;
+     try{await rpc('ack',{id:a.id});a.ack=true;row.remove();count()}
+     catch{ack.disabled=false;ack.textContent='Tekrar dene'}
+    });
+   }
+  }
+ }catch{host.textContent='Acil bildirimler alınamadı. Bildirimleri yeniden açın.'}
+}
 export function alertPanel(host,c){
  const s=c.riskState;if(!s)return;
- const urgent=s.alerts.filter(a=>!a.ack);
- const stale=c.state.rows.filter(r=>r.kind==='risk'&&s.changed.includes(r.id)&&!['included','rejected'].includes(r.status));
- const pending=s.books.filter(b=>b.status==='waiting'&&roleFor(c,'head',b.unit)||b.status==='board'&&roleFor(c,'board')||b.status==='mayor'&&roleFor(c,'mayor'));
- if(!urgent.length&&!stale.length&&!pending.length)return;
- const wrap=el(host,'details','','rpAlert');wrap.open=!!urgent.length;
- el(wrap,'summary',[urgent.length&&urgent.length+' acil bildirim',stale.length&&stale.length+' süreç değişikliği',pending.length&&pending.length+' plan onayda'].filter(Boolean).join(' · '));
- for(const a of urgent){
-  const row=el(wrap,'div',a.code+' · '+a.risk,'rpBar');
-  const lead=[c.state.leaders?.[a.code],c.state.deputies?.[a.code]].includes(c.state.me);
-  if(c.manager||lead||roleFor(c,'finance')||roleFor(c,'head',a.unit)||roleFor(c,'lead',a.unit))button(row,'Gördüm',async()=>{
-   try{await c.riskRpc('ack',{id:a.id});row.textContent='Bildirim alındı.'}catch{row.textContent='Bildirim güncellenemedi. Sayfayı yenileyin.'}
-  });
+ c.updateBell?.(s.alerts.filter(a=>!a.ack).length);
+ if(c.view==='riskEntry'){
+  const stale=c.state.rows.filter(r=>r.kind==='risk'&&s.changed.includes(r.id)&&!['draft','included','rejected'].includes(r.status));
+  if(stale.length){
+   const wrap=el(host,'details','','rpAlert');
+   el(wrap,'summary','Süreç adımı değişen riskler ('+stale.length+')');
+   for(const r of stale){
+    const row=el(wrap,'div');row.style.cssText='padding:12px 0;border-bottom:1px solid #ccd3e0;overflow-wrap:anywhere';
+    el(row,'b',r.code+' · '+(r.data.processName||'Süreç'));el(row,'p',r.data.risk);
+    button(row,'Yeniden değerlendir',()=>c.go('riskEntry',null,undefined,{riskFocus:{id:r.id}}));
+   }
+  }
  }
- for(const r of stale)button(wrap,(r.data.risk||r.code)+' · Yeniden değerlendir',()=>c.go('riskEntry',null,undefined,{riskFocus:{id:r.id}}));
+ const pending=s.books.filter(b=>b.status==='waiting'&&roleFor(c,'head',b.unit)||b.status==='board'&&roleFor(c,'board')||b.status==='mayor'&&roleFor(c,'mayor'));
+ if(!pending.length)return;
+ const wrap=el(host,'details','','rpAlert');el(wrap,'summary',pending.length+' plan onayda');
  for(const b of pending)button(wrap,(c.allUnits[b.unit]?.name||'İdare')+' · Planı incele',()=>c.go('riskPlan',null,undefined,{riskFocus:{unit:b.unit}}));
 }

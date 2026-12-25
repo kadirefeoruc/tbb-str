@@ -116,7 +116,23 @@ function dashboard(host,ctx,brief){
  }else tile('Risk analizi',risk+' hedef',manager?'Onaylı riski olan / toplam hedef →':'Risk gönderdiğim / atanan hedef →',()=>go('riskEntry'));
  tile('Devam eden çalışmalar',pending.length+' kayıt',returned.length+' iade · '+(brief?'Görevlerim →':'Devam et →'),()=>brief?go('tasks'):pending.length?open(returned[0]||pending[0]):go('controlEntry'));
  if(manager||[state.leaders,state.deputies].some(m=>Object.values(m||{}).includes(state.me)))tile('İnceleme ve onay',reviews.length+' bekleyen','Grup ve yönetici işlemleri →',()=>brief?go('tasks'):go((reviews[0]?.kind||(!manager&&[state.leaders,state.deputies].some(m=>Object.keys(components).some(k=>m?.[k]===state.me))===false?'risk':'control'))+'Review'));
- if(brief)return;
+ if(brief){
+  if(ctx.space==='training'){
+   const lab=ctx.riskState?.lab,coverage=lab?.coverage||[];
+   const line=box(host,'block trainingProgress');
+   el(line,'b','Oturum '+state.session+(lab?' · '+(lab.strategic?'2. tur · İdare risk kontrol eylem planı':'1. tur · Birim risk eylem planı'):''));
+   if(coverage.length){
+    const sum=k=>coverage.reduce((n,j)=>n+(j[k]||0),0);
+    const total=sum('expected'),done=sum('sent');
+    el(line,'p',done+' / '+total+' katılımcı tamamladı · '+sum('risks')+' operasyonel risk gönderildi');
+    const bar=el(line,'progress');bar.max=total||1;bar.value=done;bar.style.width='100%';bar.setAttribute('aria-label','İlk turu tamamlayan katılımcılar');
+   }else if(progress?.tasks[0]?.minimumRisks){
+    const j=progress.tasks[0];el(line,'p',(j.flow?.name||j.goal)+' · '+j.count+' / '+j.minimumRisks+' risk gönderildi');
+   }
+   if(lab?.strategic)el(line,'p',(lab.ideas||[]).length+' stratejik risk önerisi');
+  }
+  return;
+ }
  if(progress?.tasks[0]?.minimumRisks){
   const job=progress.tasks[0],lab=ctx.riskState.lab,g=goals.find(g=>g.code===job.goal);
   const panel=box(host,'block myWorkshop');
@@ -368,7 +384,7 @@ export async function workspace(host,ctx,brief=false){
   if(!brief)el(panel,'small',space==='training'?'Eğitim · Oturum '+state.session:'Kurumsal çalışma','muted');
 
   if(home||view==='workSettings'||view.startsWith('risk')){
-   const {loadRisk,accessPanel,alertPanel}=await import('./risk-link.js?v=workshop67');
+   const {loadRisk,accessPanel,alertPanel}=await import('./risk-link.js?v=task73');
    if(!host.isConnected)return;
    try{await loadRisk(ctx)}catch{
     if(host.isConnected){
@@ -398,7 +414,7 @@ export async function workspace(host,ctx,brief=false){
    const {controlEntry}=await import('./control-entry.js?v=risk55');
    if(host.isConnected)assessmentTabs(content,ctx,node=>controlEntry(node,{...ctx,mode:space}));
   }else if(view==='riskPlan'||view==='riskReport'){
-   const {renderPlans}=await import('./risk-plans.js?v=task71');
+   const {renderPlans}=await import('./risk-plans.js?v=task73');
    if(host.isConnected)renderPlans(content,ctx);
   }else if(view==='riskEntry'){
    if(manager||reviewAccess(state).riskReview){
