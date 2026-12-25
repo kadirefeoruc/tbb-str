@@ -492,7 +492,7 @@ async function entryStatus(panel,ctx){
   el(summary,'h2','İdare risk kontrol eylem planı');
   const open=Object.entries({entry:'Stratejik risk tespiti',review:'Grup değerlendirmesi',approval:'Yönetici onayı',plan:'İdare planı'}).filter(([k])=>round2?.[k]).map(([,v])=>v);
   el(summary,'p',open.length?'Açık aşamalar · '+open.join(' · '):'Tüm aşamalar kapalı');
-  el(summary,'p',people.filter(p=>own(p).length).length+' / '+people.length+' katılımcı öneri gönderdi · '+ideas.length+' öneri · '+count(ideas,'pending')+' yönetici onayında · '+count(ideas,'approved')+' onaylandı');
+  el(summary,'p',people.filter(p=>own(p).length).length+' / '+people.length+' katılımcı öneri gönderdi · '+people.filter(p=>!own(p).length).length+' kişi henüz göndermedi · '+ideas.length+' öneri · '+count(ideas,'pending')+' yönetici onayında · '+count(ideas,'approved')+' onaylandı');
   el(summary,'small','Gönderilmemiş metinler izlenemez. Birleştirilen öneriler tek risk olarak onaya gider.','muted');
   const states=a=>Object.keys(labels).filter(k=>count(a,k)).map(k=>labels[k]+' ('+count(a,k)+')').join(' · ');
   const stamp=i=>steps.find(s=>s.idea===i.id)?.at||i.created;
