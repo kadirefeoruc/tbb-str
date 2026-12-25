@@ -13,10 +13,10 @@ const groups=[
 ];
 export function reviewAccess(state){
  const allowed=new Set([state?.leaders,state?.deputies].flatMap(group=>Object.entries(group||{}).filter(([,id])=>id&&id===state.me).map(([scope])=>scope)));
- return {controlLead:!!state?.me&&Object.entries(state.leaders||{}).some(([k,id])=>id===state.me&&!k.startsWith('H')),controlReview:[...allowed].some(key=>!key.startsWith('H')),riskReview:[...allowed].some(key=>key.startsWith('H'))};
+ return {entryStatus:!!state?.me&&Object.entries(state.leaders||{}).some(([k,id])=>k.startsWith('H')&&id===state.me),controlLead:!!state?.me&&Object.entries(state.leaders||{}).some(([k,id])=>id===state.me&&!k.startsWith('H')),controlReview:[...allowed].some(key=>!key.startsWith('H')),riskReview:[...allowed].some(key=>key.startsWith('H'))};
 }
 export const menuGroups=(manager,enabled=true,access)=>groups.filter(([key])=>manager||key!=='settings').map(([key,name,links])=>[key,name,links.filter(([id])=>{
- if(id==='entryStatus'&&!manager)return false;
+ if(id==='entryStatus'&&!manager&&!access?.entryStatus)return false;
  if(!enabled&&id!=='tasks'&&workspaceViews.includes(id))return false;
  return manager||access?.[id]!==false;
 })]).map(g=>g[0]==='risk'&&!enabled?[g[0],g[1],[['risk','Örnek risk analizi']]]:g);

@@ -4,7 +4,7 @@ import {assessmentTabs} from './prior-control.js';
 import {evidenceArchive} from './evidence.js?v=risk55';
 import {conditions} from './conditions.js';
 import {components,assignmentText} from './workshop.js?v=plan69';
-import {menuGroups,reviewAccess} from './navigation.js?v=task74';
+import {menuGroups,reviewAccess} from './navigation.js?v=task76';
 import {baseItems,available,stateAt,canonicalCode,dueMonth} from './monthly-model.js?v=plan69';
 
 function el(parent,tag,text='',cls=''){
@@ -349,7 +349,7 @@ export async function workspace(host,ctx,brief=false){
   return request('/rest/v1/rpc/str_workspace',{token,method:'POST',body:{op,p:{...p,mode:space}}});
  };
  const home=brief||view==='tasks';
- const group=menuGroups(manager).find(([, ,links])=>links.some(([key])=>key===view));
+ const group=menuGroups(manager,true,{entryStatus:true}).find(([, ,links])=>links.some(([key])=>key===view));
  if(!group)return;
  if(!brief)el(host,'h1',group[2].find(([key])=>key===view)[1]);
  const panel=box(host,'workContent');
@@ -438,7 +438,7 @@ export async function workspace(host,ctx,brief=false){
 }
 
 async function entryStatus(panel,ctx){
- if(!ctx.manager)return;
+ if(!ctx.manager&&!reviewAccess(ctx.state).entryStatus)return;
  if(ctx.space!=='training'||ctx.state.session!==1){
   el(panel,'p','Risk atölyesi için Eğitim · Oturum 1 seçin.');return;
  }
@@ -446,7 +446,8 @@ async function entryStatus(panel,ctx){
  const {people,teams,at}=await ctx.request('/rest/v1/rpc/str_entry_status',{method:'POST',token:ctx.token,body:{sn_:ctx.state.session}});
  if(!panel.isConnected)return;
  loading.remove();
- const name=id=>ctx.state.users.find(u=>u.id===id)?.username||'Atama bulunamadı';
+ const name=id=>ctx.state.users?.find(u=>u.id===id)?.username||people.find(p=>p.person===id)?.username||teams.find(t=>t.leader===id)?.username||'Atama bulunamadı';
+ if(!ctx.manager)el(panel,'p','Yalnızca sorumlu olduğunuz grubun verileri gösteriliyor.','muted');
  const time=d=>d?new Date(d).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul',dateStyle:'short',timeStyle:'short'}):'Giriş kaydı yok';
  const sum=(rows,key)=>rows.reduce((s,p)=>s+p[key],0);
  const done=p=>p.sent>=3;
