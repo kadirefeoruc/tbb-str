@@ -133,6 +133,7 @@ function dashboard(host,ctx,brief){
   }
   return;
  }
+ if(ctx.space==='training')trainingRating(host,ctx);
  const secondLab=ctx.riskState?.lab;
  if(secondLab&&(manager||secondLab.coverage?.length||secondLab.ideas?.some(i=>i.reviewer))){
   const area=box(host,'block');
@@ -551,4 +552,52 @@ async function entryStatus(panel,ctx){
  el(end,'p',sum(teams,'approved')+' onaylanan · '+sum(teams,'pending')+' onay bekleyen · '+sum(teams,'waiting')+' grup incelemesinde');
  el(end,'small','Yöneticiye iletilen toplamına onaylananlar dahildir. Birden fazla katkı tek riskte birleştirilebilir.','muted');
  show(ctx.position.statusRound===2);
+}
+
+function trainingRating(host,ctx){
+ const card=box(host,'block trainingRating');
+ el(card,'h3','Eğitim değerlendirmesi');
+ const body=el(card,'div'),feedback=el(card,'small','Yükleniyor…');
+ feedback.setAttribute('role','status');
+ let busy=false;
+ async function load(score=null,details=false){
+  if(busy)return;
+  busy=true;body.inert=true;
+  try{
+   const data=await ctx.request('/rest/v1/rpc/str_training_rating',{method:'POST',token:ctx.token,body:{session_no:ctx.state.session,score,details}});
+   if(!card.isConnected)return;
+   body.replaceChildren();
+   const row=box(body,'taskLine');
+   if(!data.owner){
+    el(body,'p','Puanınızı adınızla yalnızca eğitmen görebilir. Katılımcılar genel ortalamayı görür.','muted');
+    const stars=el(row,'div');stars.style.display='flex';
+    for(let n=1;n<=5;n++){
+     const selected=n<=data.mine;
+     const star=button(stars,selected?'★':'☆',()=>load(n),'plain');
+     star.setAttribute('aria-label',n+' yıldız');star.title=n+' yıldız';star.setAttribute('aria-pressed',String(n===data.mine));
+     star.style.cssText='font-size:34px;line-height:1;width:44px;height:46px;padding:0;color:'+(selected?'#af6700':'#6456b7');
+    }
+   }
+   el(row,'b',data.count?'Ortalama '+data.average.toLocaleString('tr-TR',{minimumFractionDigits:2})+' / 5 · '+data.count+' oy':'Henüz oy yok');
+   button(row,'Yenile',()=>load(null,details),'plain');
+   if(data.owner){
+    const toggle=button(body,details?'Puan listesini kapat ▴':'Katılımcı puanlarını göster ▾',()=>load(null,!details),'plain');
+    toggle.setAttribute('aria-expanded',String(details));
+    if(details){
+     const table=el(body,'table');table.style.cssText='max-width:620px;width:100%;text-align:left';
+     const head=table.createTHead().insertRow(),rows=table.createTBody();
+     for(const label of ['Katılımcı','Puan'])el(head,'th',label);
+     for(const item of data.list){
+      const tr=rows.insertRow();el(tr,'td',item.name);el(tr,'td','★'.repeat(item.score)+' · '+item.score+'/5');
+     }
+    }
+   }
+   feedback.textContent=data.owner?'':data.mine?'Puanınız '+data.mine+'/5 · Başka bir yıldız seçerek değiştirebilirsiniz.':'Puan vermek için bir yıldız seçin.';
+  }catch(e){
+   if(e?.code==='42501'){card.remove();return}
+   feedback.textContent='Değerlendirme doğrulanamadı. ';
+   button(feedback,'Tekrar yükle',()=>load(),'plain');
+  }finally{busy=false;body.inert=false}
+ }
+ load();
 }
