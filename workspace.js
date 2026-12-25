@@ -415,17 +415,17 @@ export async function workspace(host,ctx,brief=false){
    const {controlEntry}=await import('./control-entry.js?v=risk55');
    if(host.isConnected)assessmentTabs(content,ctx,node=>controlEntry(node,{...ctx,mode:space}));
   }else if(view==='riskPlan'||view==='riskReport'){
-   const {renderPlans}=await import('./risk-plans.js?v=task73');
+   const {renderPlans}=await import('./risk-plans.js?v=task75');
    if(host.isConnected)renderPlans(content,ctx);
   }else if(view==='riskEntry'){
    if(manager||reviewAccess(state).riskReview){
-    const {workReview}=await import('./work-review.js?v=task72');
+    const {workReview}=await import('./work-review.js?v=task75');
     ctx.review=host=>workReview(host,{...ctx,kind:'risk',mode:'review'});
    }
-   const {renderRisk}=await import('./risk-entry.js?v=task71');
+   const {renderRisk}=await import('./risk-entry.js?v=task75');
    if(host.isConnected)renderRisk(content,{...ctx,mode:view.slice(4).toLowerCase()});
   }else{
-   const {workReview}=await import('./work-review.js?v=task72');
+   const {workReview}=await import('./work-review.js?v=task75');
    const kind=view.startsWith('control')?'control':'risk';
    if(host.isConnected)workReview(content,{...ctx,kind,mode:view.slice(kind.length).toLowerCase()});
   }

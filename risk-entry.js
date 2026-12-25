@@ -214,6 +214,19 @@ export function renderRisk(host,ctx){
    b.textContent=i<0?'—':n+' · '+levels[i].split(' · ')[1];
    b.title=label+' · '+grade(n);
   }
+  const removable=r=>r?.status==='draft'&&canEdit(r)&&!ctx.riskState?.alerts?.some(a=>a.id===r.id);
+  async function discard(r,b,finish,fail){
+   if(!removable(r)||b.disabled||!confirm('“'+(r.data.risk||'İsimsiz taslak')+'” taslağı silinsin mi? Bu işlem ekrandan geri alınamaz.'))return;
+   b.disabled=true;
+   try{
+    const ok=await ctx.request('/rest/v1/rpc/str_discard_risk',{method:'POST',token:ctx.token,body:{md:space,sn_:state.session,item:r.id,revision:r.rev}});
+    if(ok!==true)throw Error();
+   }catch{b.disabled=false;fail('Silme doğrulanamadı. Sayfayı yenileyip kaydı kontrol edin.');return}
+   for(const rows of [all,state.rows]){
+    const i=rows.findIndex(x=>x.id===r.id);if(i>=0)rows.splice(i,1);
+   }
+   finish();updateTasks();paint('Taslak silindi.');
+  }
   function paint(message){
    const items=filterRows(all,filters),nums=statistics(items);
    if(message){note.textContent=message;note.hidden=false}
@@ -259,6 +272,10 @@ export function renderRisk(host,ctx){
     const [raw,residual]=scores(d);
     showGrade(tds[2],'Doğal risk',raw);showGrade(tds[3],'Kalıntı risk',residual);
     el(tds[4],'span',states[r.status]||r.status,'raState').dataset.state=r.status;
+    if(removable(r)){
+     const del=btn(tds[4],'Taslağı sil',()=>discard(r,del,()=>{},m=>paint(m)),'plain');
+     del.style.color='#ac2138';
+    }
     if(d.urgent)el(tds[4],'small','Acil','raFlag');
     if(changed(r))el(tds[4],'small','Süreç değişti','raFlag');
    }
@@ -552,10 +569,16 @@ export function renderRisk(host,ctx){
    el(example,'p','Doğal risk 4 × 4 = 16. Günlük stok kontrolü ve erken sipariş kaydı gecikme olasılığını azaltır. Kalıntı risk 2 × 4 = 8. Risk cevabı “Kontrol etmek”.');
    const note=el(footer,'div','','m-note');note.setAttribute('role','alert');
    const bar=box(footer,'raSave'),status=el(bar,'small');status.setAttribute('role','status');
+   const remove=btn(bar,'Taslağı sil',()=>{
+    if(busy||docBusy||!removable(saved))return;
+    discard(saved,remove,()=>{active=false;clearTimeout(timer);close(true)},m=>{lock(false);body.inert=false;note.textContent=m});
+    if(remove.disabled){clearTimeout(timer);lock(true);body.inert=true}
+   },'plain');
+   remove.hidden=!removable(saved);remove.style.color='#ac2138';
    const draft=btn(bar,'Taslak kaydet',()=>save(),'plain');
    const submit=btn(bar,'Grup yöneticisine gönder',()=>save(true));
    function lock(value){
-    busy=value;mark();submit.disabled=draft.disabled=exit.disabled=busy||docBusy;
+    busy=value;remove.disabled=busy||docBusy;mark();submit.disabled=draft.disabled=exit.disabled=busy||docBusy;
     if(notify)notify.disabled=busy||docBusy||notified;
    }
    function changedField(){
@@ -589,7 +612,7 @@ export function renderRisk(host,ctx){
     try{
      const result=await ctx.rpc(send?'submit':'save',{kind:'risk',code:d.goal,unit:d.unit,data,...(id?{id,rev}:{})});
      if(!result?.id||!result.rev)throw Error('Kayıt doğrulanamadı.');
-     saved=result;position.riskId=saved.id;
+     saved=result;remove.hidden=!removable(saved);position.riskId=saved.id;
      for(const rows of [all,state.rows]){
       const i=rows.findIndex(r=>r.id===saved.id);
       if(i<0)rows.unshift(saved);else rows[i]=saved;
