@@ -142,6 +142,11 @@ export function renderRisk(host,ctx){
   const scope=box(wrap,'raScope');
   const fields=box(wrap,'raFilters');
   const ownGoals=new Map(mineJobs().map(j=>[j.pid,j.goal]));
+  if(assignment){
+   create.style.display='none';
+   const more=el(wrap,'details');el(more,'summary','Kayıtları filtrele');more.append(fields);
+   more.open=!!filters.term||!!filters.status||!!filters.level;
+  }
   let updateTasks=()=>{};
   if(lab){
    const tasks=el(wrap,'details','','block');
@@ -152,6 +157,7 @@ export function renderRisk(host,ctx){
     tasks.hidden=!assigned.length;
     if(!assigned.length)return;
     const task=assigned[0];
+    if(assignment)tasks.open=true;
     caption.textContent=assignment?'1. tur · Süreç görevim · '+task.count+' / '+task.minimumRisks+' farklı risk gönderildi'+(task.sent?' · Hedef tamamlandı':'')
      :'1. tur · Süreç görevlerim · '+assigned.filter(j=>j.sent).length+' / '+assigned.length+' gönderildi';
     lines.replaceChildren();
@@ -165,10 +171,14 @@ export function renderRisk(host,ctx){
      const existing=job.pending;
      if(!assignment)el(line,'small',job.rows.map(r=>states[r.status]).join(', ')||'Başlanmadı');
      else if(existing)el(line,'small',states[existing.status]+' · '+(existing.data.risk||'İsimsiz taslak'));
-     if(writable&&member(job.goal))btn(line,existing?'Devam et':job.sent?'Ek risk oluştur':'Risk oluştur',()=>edit(existing||null,false,job),'plain');
+     if(writable&&member(job.goal)){
+      const label=existing?'Devam et':job.sent?'Ek risk oluştur':job.count?(job.count+1)+'. riski oluştur':'Risk oluştur';
+      btn(line,label,()=>edit(existing||null,false,job));
+     }
     }
    };
    updateTasks();
+   if(assignment)wrap.append(fields.parentElement);
    if(lab.strategic)btn(wrap,'2. tur · Stratejik risk önerileri',()=>ctx.go('riskPlan',null,undefined,{riskFocus:{scope:'admin'}}),'plain');
    if(lab.appetite)el(wrap,'small','Risk iştahı '+lab.appetite+' · Sınırı aşan kalıntı riskler için eylem gerekli.');
   }
@@ -232,7 +242,7 @@ export function renderRisk(host,ctx){
    if(!items.length){
     const empty=box(listRoot,'raEmpty');
     el(empty,'strong',clear.hidden?'Henüz risk kaydı yok.':'Bu seçime uygun kayıt yok.');
-    if(!create.hidden&&!create.disabled)el(empty,'p',step?'Bu adım için “Yeni risk” düğmesini kullanın.':assignment?'“Yeni risk” ile atanan süreçteki birimi ve adımı seçin.':'“Yeni risk” ile bir süreç ve faaliyet seçin veya süreç haritasındaki bir adımdan başlayın.');
+    if(!create.hidden&&!create.disabled)el(empty,'p',step?'Bu adım için “Yeni risk” düğmesini kullanın.':assignment?'Yukarıdaki süreç görevinden devam edin.':'“Yeni risk” ile bir süreç ve faaliyet seçin veya süreç haritasındaki bir adımdan başlayın.');
     return;
    }
    const t=el(listRoot,'table'),head=t.createTHead().insertRow(),body=t.createTBody();

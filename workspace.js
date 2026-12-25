@@ -108,13 +108,30 @@ function dashboard(host,ctx,brief){
  const progress=trainingProgress(ctx);
  if(progress){
   const own=progress.tasks.length>0,job=progress.tasks[0];
-  if(job?.minimumRisks)tile('Risk analizi',job.count+' / '+job.minimumRisks+' farklı risk',job.sent?'Hedef tamamlandı · Risk analizine git →':'Atanan süreç için gönderdiğim / hedef →',()=>go('riskEntry'));
+  if(job?.minimumRisks){
+   const second=ctx.riskState.lab.strategic;
+   tile('Risk atölyesi',second?'2. tur · '+job.goal:'1. tur · '+(job.flow?.ref||'Süreç'),brief?'Görevlerim →':'Atanan süreç ve hedef ↓',()=>brief?go('tasks'):host.querySelector('.myWorkshop')?.scrollIntoView({block:'start'}));
+  }
   else tile('Risk analizi',progress.done+' / '+progress.total+' süreç',own?'Gönderdiğim / bana atanan →':'Tüm yanıtları gelen / atanan →',()=>go(own?'riskEntry':'riskReview'));
  }else tile('Risk analizi',risk+' hedef',manager?'Onaylı riski olan / toplam hedef →':'Risk gönderdiğim / atanan hedef →',()=>go('riskEntry'));
  tile('Devam eden çalışmalar',pending.length+' kayıt',returned.length+' iade · '+(brief?'Görevlerim →':'Devam et →'),()=>brief?go('tasks'):pending.length?open(returned[0]||pending[0]):go('controlEntry'));
  if(manager||[state.leaders,state.deputies].some(m=>Object.values(m||{}).includes(state.me)))tile('İnceleme ve onay',reviews.length+' bekleyen','Grup ve yönetici işlemleri →',()=>brief?go('tasks'):go((reviews[0]?.kind||(!manager&&[state.leaders,state.deputies].some(m=>Object.keys(components).some(k=>m?.[k]===state.me))===false?'risk':'control'))+'Review'));
  if(brief)return;
- if(progress?.tasks.length){
+ if(progress?.tasks[0]?.minimumRisks){
+  const job=progress.tasks[0],lab=ctx.riskState.lab,g=goals.find(g=>g.code===job.goal);
+  const panel=box(host,'block myWorkshop');
+  el(panel,'h2','1. tur · Birim risk eylem planı');
+  el(panel,'b',[job.flow?.owner||ctx.allUnits[job.unit]?.name,job.flow?.ref,job.flow?.name||'Süreç yüklenemedi. Sayfayı yenileyin.'].filter(Boolean).join(' · '));
+  el(panel,'p',job.count+' farklı risk gönderildi · En az '+job.minimumRisks+' risk. '+(job.sent?'Asgari sayı tamamlandı.':'Süreç adımlarında oluşabilecek riskleri tek tek gönderin.'));
+  const actions=box(panel,'tabs');
+  if(job.flow)ctx.taskFlow(actions,panel,job.flow);
+  button(actions,'Risk analizine git',()=>go('riskEntry',null,undefined,{riskFocus:{process:job.pid,goal:job.goal}}),'plain');
+  el(panel,'hr');
+  el(panel,'h2','2. tur · İdare risk kontrol eylem planı');
+  el(panel,'b',job.goal+' · '+(g?.title||'Stratejik hedef'));
+  el(panel,'p',lab.strategic?'Hedefin gerçekleşmesini engelleyebilecek riskleri ayrı ayrı Mali Hizmetlere önerin.':'Yönetici ikinci turu açtığında stratejik risk önerebilirsiniz.');
+  button(panel,'Stratejik risk öner',()=>go('riskPlan',null,undefined,{riskFocus:{scope:'admin'}}),'primary').disabled=!lab.strategic;
+ }else if(progress?.tasks.length){
   const tasks=box(host);el(tasks,'h2',progress.tasks[0]?.minimumRisks?'Bana atanan süreç':'Bana atanan süreçler');
   for(const j of progress.tasks){
    const line=box(tasks,'taskLine');
@@ -381,17 +398,17 @@ export async function workspace(host,ctx,brief=false){
    const {controlEntry}=await import('./control-entry.js?v=risk55');
    if(host.isConnected)assessmentTabs(content,ctx,node=>controlEntry(node,{...ctx,mode:space}));
   }else if(view==='riskPlan'||view==='riskReport'){
-   const {renderPlans}=await import('./risk-plans.js?v=task70');
+   const {renderPlans}=await import('./risk-plans.js?v=task71');
    if(host.isConnected)renderPlans(content,ctx);
   }else if(view==='riskEntry'){
    if(manager||reviewAccess(state).riskReview){
-    const {workReview}=await import('./work-review.js?v=task70');
+    const {workReview}=await import('./work-review.js?v=task71');
     ctx.review=host=>workReview(host,{...ctx,kind:'risk',mode:'review'});
    }
-   const {renderRisk}=await import('./risk-entry.js?v=task70');
+   const {renderRisk}=await import('./risk-entry.js?v=task71');
    if(host.isConnected)renderRisk(content,{...ctx,mode:view.slice(4).toLowerCase()});
   }else{
-   const {workReview}=await import('./work-review.js?v=task70');
+   const {workReview}=await import('./work-review.js?v=task71');
    const kind=view.startsWith('control')?'control':'risk';
    if(host.isConnected)workReview(content,{...ctx,kind,mode:view.slice(kind.length).toLowerCase()});
   }

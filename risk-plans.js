@@ -1,5 +1,5 @@
 import {renderActions,actionCheck} from './control-entry.js?v=risk55';
-import {renderRisk,responses} from './risk-entry.js?v=task70';
+import {renderRisk,responses} from './risk-entry.js?v=task71';
 import {loadRisk,roleFor} from './risk-link.js?v=workshop67';
 import {renderInsights,exportRiskReport} from './risk-insights.js?v=route66';
 
@@ -66,6 +66,10 @@ export function renderPlans(host,c){
  let selected=c.focus?.unit>=0?Number(c.focus.unit):first;
  let unit=c.focus?.scope==='admin'||c.focus?.unit===-1?-1:selected;
  const ideaDrafts=new Map();
+ const assigned=c.space==='training'&&!c.manager&&c.riskState.lab?.minimumRisks===3&&c.riskState.lab.jobs.find(j=>j.person===c.state.me);
+ if(assigned&&!report&&c.focus?.unit==null&&c.focus?.scope!=='admin'){
+  selected=assigned.unit;unit=c.riskState.lab.strategic?-1:selected;
+ }
  let tab=report?c.focus?.report||'matrix':'plan',busy=false;
  const root=el(host,'section','','rpDesk monthly');
  function draw(message=''){
@@ -156,6 +160,38 @@ export function renderPlans(host,c){
   }
   if(report&&tab!=='matrix'){
    renderRisk(root,{...c,mode:tab,position:{},state:{...c.state,rows:live}});return;
+  }
+  if(assigned&&admin&&lab&&!report&&tab==='plan'&&!access&&!decision){
+   const g=goals.find(g=>g.code===assigned.goal&&lab.goals.includes(g.code));
+   if(!g)return say('Atanan hedef yüklenemedi. Sayfayı yenileyin.');
+   heading.hidden=true;
+   const pane=el(root,'section','','block');
+   el(pane,'h3','2. tur · '+g.code+' · '+g.title);
+   const metrics=el(pane,'details');el(metrics,'summary','2026 hedefleri ve kasım ayı temsili sonuçları');
+   for(const m of g.indicators||[g])el(metrics,'p',m.kpi+' · Hedef '+m.annual[2026]+' / Kasım '+m.value+' '+m.unit);
+   const sent=lab.ideas.filter(i=>i.goal===g.code);
+   if(sent.length){
+    const history=el(pane,'details');el(history,'summary','Gönderilen stratejik riskler ('+sent.length+')');
+    sent.forEach(i=>el(history,'p',i.body));
+   }
+   if(enabled){
+    const form=el(pane,'section');
+    const open=button(pane,'Başka bir risk öner',()=>{open.hidden=true;form.hidden=false;idea.focus()},true);
+    form.hidden=!!sent.length&&!ideaDrafts.has(g.code);open.hidden=!form.hidden;
+    const idea=el(el(form,'label','Hangi nedenle ne olabilir? Bu durum hedefi nasıl etkiler?'),'textarea');
+    idea.rows=4;idea.maxLength=2500;idea.style.width='100%';idea.value=ideaDrafts.get(g.code)||'';
+    idea.oninput=()=>{ideaDrafts.set(g.code,idea.value);c.mark(!!idea.value)};
+    const buttons=bar(form);
+    if(ai)button(buttons,'TBBSTR ile incele',()=>ai('Stratejik riski değerlendir. '+g.title+' '+idea.value));
+    const norm=t=>t.trim().replace(/\s+/gu,' ').toLocaleLowerCase('tr-TR');
+    button(buttons,'Mali Hizmetlere öner',async()=>{
+     const note=idea.value.trim();
+     if(!note||sent.some(i=>norm(i.body)===norm(note))){say(note?'Bu risk daha önce gönderildi. Farklı bir risk yazın.':'Risk açıklamasını yazın.');idea.focus();return}
+     form.inert=true;await run('labIdea',{goal:g.code,note});form.inert=false;
+    },true);
+   }
+   button(pane,'Görevlerime dön',()=>c.go('tasks'));
+   return;
   }
   if(lab&&tab==='plan'&&!report){
    if(lab.appetite)el(root,'p','Risk iştahı '+lab.appetite+' · Sınırı aşan risklerde kontrol eylemi zorunludur.');
